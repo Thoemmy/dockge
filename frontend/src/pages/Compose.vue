@@ -847,19 +847,12 @@ export default {
 </script>
 
 <style scoped lang="scss">
-@import "../styles/vars.scss";
-
 .terminal {
     height: 200px;
 }
 
-.editor-box {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 14px;
-}
-
 .agent-name {
-    font-size: 13px;
-    color: $dark-font-color3;
+    font-size: var(--dk-font-size-sm);
+    color: var(--dk-color-text-muted);
 }
 </style>

@@ -69,11 +69,10 @@ export default defineComponent({
          * @returns {void}
          */
         updateThemeColorMeta() {
-            if (this.theme === "dark") {
-                document.querySelector("#theme-color").setAttribute("content", "#161B22");
-            } else {
-                document.querySelector("#theme-color").setAttribute("content", "#5cdd8b");
-            }
+            // The colour comes from the `--dk-theme-color` design token (styles/tokens.scss)
+            const tokenColor = getComputedStyle(document.body).getPropertyValue("--dk-theme-color").trim();
+            const fallback = (this.theme === "dark") ? "#161B22" : "#5cdd8b";
+            document.querySelector("#theme-color").setAttribute("content", tokenColor || fallback);
         }
     }
 });

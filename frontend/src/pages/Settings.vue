@@ -175,8 +175,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../styles/vars.scss";
-
 .shadow-box-settings {
     padding: 20px;
     min-height: calc(100vh - 155px);
@@ -196,7 +194,7 @@ footer {
     }
 
     .menu-item {
-        border-radius: 10px;
+        border-radius: var(--dk-radius-md);
         margin: 0.5em;
         padding: 0.7em 1em;
         cursor: pointer;
@@ -205,51 +203,36 @@ footer {
     }
 
     .menu-item:hover {
-        background: $highlight-white;
-
-        .dark & {
-            background: $dark-header-bg;
-        }
+        background: var(--dk-color-menu-active);
     }
 
     .active .menu-item {
-        background: $highlight-white;
-        border-left: 4px solid $primary;
+        background: var(--dk-color-menu-active);
+        border-left: 4px solid var(--dk-color-accent);
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
-
-        .dark & {
-            background: $dark-header-bg;
-        }
     }
 }
 
 .settings-content {
     .settings-content-header {
         width: calc(100% + 20px);
-        border-bottom: 1px solid #dee2e6;
-        border-radius: 0 10px 0 0;
+        background: var(--dk-color-surface-header);
+        border-bottom: var(--dk-border-width-header) solid var(--dk-color-header-border);
+        border-radius: 0 var(--dk-radius-md) 0 0;
         margin-top: -20px;
         margin-right: -20px;
         padding: 12.5px 1em;
-        font-size: 26px;
-
-        .dark & {
-            background: $dark-header-bg;
-            border-bottom: 0;
-        }
+        font-size: var(--dk-font-size-h2);
 
         .mobile & {
             padding: 15px 0 0 0;
-
-            .dark & {
-                background-color: transparent;
-            }
+            background-color: transparent;
         }
     }
 }
 
 .logout {
-    color: $danger !important;
+    color: var(--dk-color-danger) !important;
 }
 </style>

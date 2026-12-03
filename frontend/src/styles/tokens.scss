@@ -1,0 +1,189 @@
+/*
+ * Design tokens
+ *
+ * The single source of truth for colours, spacing, radii, typography,
+ * shadows, motion and stacking order. Every value is a CSS custom property
+ * prefixed with `--dk-`, so it can be switched per theme at runtime and read
+ * from both SCSS and TypeScript.
+ *
+ * - Light values live on `:root` / `.light`, dark values on `.dark`
+ *   (the theme class is set on <body> and on the layout root, see mixins/theme.ts).
+ * - Prefer semantic tokens (`--dk-color-surface`) over raw colours in components.
+ * - Where a light value matches Bootstrap's default, it points at Bootstrap's
+ *   own variable, so light mode keeps rendering exactly as Bootstrap does.
+ * - `vars.scss` still exists for values Bootstrap needs at compile time
+ *   (e.g. `$primary` for its colour maps). Don't use it in new code.
+ */
+
+:root,
+.light {
+    // ---------------------------------------------------------------
+    // Colour: backgrounds & surfaces
+    // ---------------------------------------------------------------
+    --dk-color-bg: var(--bs-body-bg);                     // page background
+    --dk-color-surface: #fff;                             // cards (.shadow-box), modals, menus
+    --dk-color-surface-sunken: var(--bs-body-bg);         // inputs, list groups, wells
+    --dk-color-surface-header: transparent;               // card / panel header strips
+    --dk-color-surface-disabled: var(--bs-secondary-bg);  // disabled inputs
+    --dk-color-surface-readonly: var(--bs-body-bg);       // readonly inputs
+    --dk-color-surface-translucent: rgba(255, 255, 255, 0.2); // sticky bars over content
+
+    // Interaction states for list rows and menu items
+    --dk-color-hover: #e7faec;
+    --dk-color-selected: #cdf8f4;
+    --dk-color-menu-active: #e7faec;
+
+    // ---------------------------------------------------------------
+    // Colour: borders
+    // ---------------------------------------------------------------
+    --dk-color-border: var(--bs-border-color);
+    --dk-color-border-strong: #ced4da;                    // input-like outlines (code editor, outline buttons)
+    --dk-color-header-border: var(--bs-border-color);     // line under header strips
+    --dk-border-width-header: 1px;
+    --dk-color-modal-border: var(--bs-border-color);
+
+    // ---------------------------------------------------------------
+    // Colour: text
+    // ---------------------------------------------------------------
+    --dk-color-text: var(--bs-body-color);
+    --dk-color-text-strong: var(--bs-body-color);         // titles in the header
+    --dk-color-text-muted: #575c62;                       // hints, form help, placeholders
+    --dk-color-text-subtle: #6c757d;                      // secondary metadata
+    --dk-color-text-faint: #c1c1c1;                       // inactive nav items, icons
+    --dk-color-text-on-accent: #fff;                      // text on accent backgrounds
+    --dk-color-text-code: #000;                           // inline <code>
+
+    // ---------------------------------------------------------------
+    // Colour: brand, feedback & status
+    // ---------------------------------------------------------------
+    --dk-color-accent: #74c2ff;
+    --dk-color-accent-highlight: #9dd1ff;
+    --dk-gradient-accent: linear-gradient(135deg, #74c2ff 0%, #74c2ff 75%, #86e6a9);
+    --dk-gradient-accent-active: linear-gradient(135deg, #74c2ff 0%, #74c2ff 50%, #86e6a9);
+
+    --dk-color-success: #4caf50;
+    --dk-color-warning: #f8a306;
+    --dk-color-danger: #dc3545;
+    --dk-color-maintenance: #1747f5;
+    --dk-color-connection-lost: crimson;
+
+    // Stack / container status
+    --dk-color-status-active: var(--dk-color-accent);
+    --dk-color-status-exited: var(--dk-color-danger);
+    --dk-color-status-inactive: var(--dk-color-text-subtle);
+
+    // ---------------------------------------------------------------
+    // Colour: components
+    // ---------------------------------------------------------------
+    --dk-color-btn-neutral: #f5f5f5;
+    --dk-color-btn-neutral-hover: #ededed;
+    --dk-color-btn-neutral-text: var(--bs-body-color);
+
+    // Code editors (CodeMirror uses a dark syntax theme in both modes)
+    --dk-color-code-bg: #0d1117;
+    --dk-color-code-bg-raised: #2c2f38;                 // code editor inside settings pages
+    --dk-color-code-text: #b1b8c0;
+    --dk-color-code-selection: rgba(116, 194, 255, 0.24);
+
+    --dk-color-scrollbar: #ccc;
+    --dk-color-editable-bg: rgba(239, 239, 239, 0.7);
+    --dk-color-editable-bg-hover: rgba(239, 239, 239, 0.8);
+    --dk-color-editable-bg-focus: rgba(245, 245, 245, 0.9);
+
+    // <meta name="theme-color">, read by mixins/theme.ts
+    --dk-theme-color: #5cdd8b;
+
+    // ---------------------------------------------------------------
+    // Shadows
+    // ---------------------------------------------------------------
+    --dk-shadow-card: 0 15px 70px rgba(0, 0, 0, 0.1);
+    --dk-shadow-overlay: 0 15px 70px rgba(0, 0, 0, 0.1);   // modals, popovers
+    --dk-shadow-nav: 0 15px 47px 0 rgba(0, 0, 0, 0.05), 0 5px 14px 0 rgba(0, 0, 0, 0.05);
+
+    // ---------------------------------------------------------------
+    // Shape & spacing (theme-independent)
+    // ---------------------------------------------------------------
+    --dk-radius-xs: 6px;
+    --dk-radius-sm: 8px;
+    --dk-radius-md: 10px;
+    --dk-radius-lg: 16px;
+    --dk-radius-xl: 19px;
+    --dk-radius-pill: 50rem;
+
+    --dk-space-1: 4px;
+    --dk-space-2: 8px;
+    --dk-space-3: 12px;
+    --dk-space-4: 16px;
+    --dk-space-5: 20px;
+    --dk-space-6: 24px;
+    --dk-space-8: 32px;
+    --dk-space-10: 40px;
+
+    // ---------------------------------------------------------------
+    // Typography (theme-independent)
+    // ---------------------------------------------------------------
+    --dk-font-sans: BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    --dk-font-mono: "JetBrains Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+    --dk-font-size-xs: 12px;
+    --dk-font-size-sm: 13px;
+    --dk-font-size-md: 14px;
+    --dk-font-size-base: 16px;
+    --dk-font-size-lg: 20px;
+    --dk-font-size-h2: 26px;
+    --dk-font-size-h1: 32px;
+
+    // ---------------------------------------------------------------
+    // Motion (theme-independent)
+    // ---------------------------------------------------------------
+    --dk-ease-in: cubic-bezier(0.54, 0.78, 0.55, 0.97);
+    --dk-ease-out: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    --dk-ease-in-out: cubic-bezier(0.79, 0.14, 0.15, 0.86);
+    --dk-duration-fast: 0.15s;
+    --dk-duration: 0.2s;
+
+    // ---------------------------------------------------------------
+    // Stacking order (theme-independent)
+    // ---------------------------------------------------------------
+    --dk-z-sticky: 100;
+    --dk-z-nav: 1000;
+    --dk-z-banner: 99999;
+}
+
+.dark {
+    --dk-color-bg: #090c10;
+    --dk-color-surface: #0d1117;
+    --dk-color-surface-sunken: #070a10;
+    --dk-color-surface-header: #161b22;
+    --dk-color-surface-disabled: #232f3b;
+    --dk-color-surface-readonly: #232f3b;
+    --dk-color-surface-translucent: rgba(22, 27, 34, 0.9);
+
+    --dk-color-hover: #070a10;
+    --dk-color-selected: #070a10;
+    --dk-color-menu-active: #161b22;
+
+    --dk-color-border: #1d2634;
+    --dk-color-border-strong: #1d2634;
+    --dk-color-header-border: transparent;
+    --dk-border-width-header: 0;
+    --dk-color-modal-border: #0d1117;
+
+    --dk-color-text: #b1b8c0;
+    --dk-color-text-strong: #f0f6fc;
+    --dk-color-text-on-accent: #020b05;
+    --dk-color-text-code: #b1b8c0;
+
+    --dk-color-btn-neutral: #161b22;
+    --dk-color-btn-neutral-hover: #101419;
+    --dk-color-btn-neutral-text: #b1b8c0;
+
+    --dk-color-scrollbar: #1d2634;
+    --dk-color-editable-bg: transparent;
+    --dk-color-editable-bg-hover: transparent;
+    --dk-color-editable-bg-focus: transparent;
+
+    --dk-theme-color: #161b22;
+
+    --dk-shadow-overlay: 0 15px 70px rgb(0 0 0);
+}

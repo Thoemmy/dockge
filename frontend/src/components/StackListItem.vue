@@ -116,8 +116,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../styles/vars.scss";
-
 .small-padding {
     padding-left: 5px !important;
     padding-right: 5px !important;
@@ -133,25 +131,25 @@ export default {
     display: flex;
     align-items: center;
     min-height: 52px;
-    border-radius: 10px;
-    transition: all ease-in-out 0.15s;
+    border-radius: var(--dk-radius-md);
+    transition: all ease-in-out var(--dk-duration-fast);
     width: 100%;
     padding: 5px 8px;
     &.disabled {
         opacity: 0.3;
     }
     &:hover {
-        background-color: $highlight-white;
+        background-color: var(--dk-color-hover);
     }
     &.active {
-        background-color: #cdf8f4;
+        background-color: var(--dk-color-selected);
     }
     .title {
         margin-top: -4px;
     }
     .endpoint {
-        font-size: 12px;
-        color: $dark-font-color3;
+        font-size: var(--dk-font-size-xs);
+        color: var(--dk-color-text-muted);
     }
 }
 
@@ -160,7 +158,7 @@ export default {
 }
 
 .animated {
-    transition: all 0.2s $easing-in;
+    transition: all var(--dk-duration) var(--dk-ease-in);
 }
 
 .select-input-wrapper {

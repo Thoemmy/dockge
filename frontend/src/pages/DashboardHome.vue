@@ -324,8 +324,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../styles/vars";
-
 .num {
     font-size: 30px;
 
@@ -333,11 +331,11 @@ export default {
     display: block;
 
     &.active {
-        color: $primary;
+        color: var(--dk-color-status-active);
     }
 
     &.exited {
-        color: $danger;
+        color: var(--dk-color-status-exited);
     }
 }
 
@@ -360,7 +358,7 @@ table {
 
 .docker-run {
     border: none;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: var(--dk-font-mono);
     font-size: 15px;
 }
 

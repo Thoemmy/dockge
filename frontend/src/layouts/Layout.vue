@@ -156,8 +156,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../styles/vars.scss";
-
 .nav-link {
     &.status-page {
         background-color: rgba(255, 255, 255, 0.1);
@@ -165,14 +163,14 @@ export default {
 }
 
 .bottom-nav {
-    z-index: 1000;
+    z-index: var(--dk-z-nav);
     position: fixed;
     bottom: 0;
     height: calc(60px + env(safe-area-inset-bottom));
     width: 100%;
     left: 0;
-    background-color: #fff;
-    box-shadow: 0 15px 47px 0 rgba(0, 0, 0, 0.05), 0 5px 14px 0 rgba(0, 0, 0, 0.05);
+    background-color: var(--dk-color-surface);
+    box-shadow: var(--dk-shadow-nav);
     text-align: center;
     white-space: nowrap;
     padding: 0 10px env(safe-area-inset-bottom);
@@ -183,24 +181,36 @@ export default {
         display: inline-block;
         height: 100%;
         padding: 8px 10px 0;
-        font-size: 13px;
-        color: #c1c1c1;
+        font-size: var(--dk-font-size-sm);
+        color: var(--dk-color-text-faint);
         overflow: hidden;
         text-decoration: none;
 
         &.router-link-exact-active, &.active {
-            color: $primary;
+            color: var(--dk-color-accent);
             font-weight: bold;
         }
 
         div {
-            font-size: 20px;
+            font-size: var(--dk-font-size-lg);
         }
     }
 }
 
 main {
     min-height: calc(100vh - 160px);
+}
+
+header {
+    background-color: var(--dk-color-surface-header);
+
+    span {
+        color: var(--dk-color-text-strong);
+    }
+
+    .dark & {
+        border-bottom-color: var(--dk-color-surface-header) !important;
+    }
 }
 
 .title {
@@ -213,11 +223,11 @@ main {
 
 .lost-connection {
     padding: 5px;
-    background-color: crimson;
+    background-color: var(--dk-color-connection-lost);
     color: white;
     position: fixed;
     width: 100%;
-    z-index: 99999;
+    z-index: var(--dk-z-banner);
 }
 
 // Profile Pic Button with Dropdown
@@ -238,12 +248,14 @@ main {
     }
 
     .dropdown-menu {
-        transition: all 0.2s;
+        transition: all var(--dk-duration);
         padding-left: 0;
         padding-bottom: 0;
         margin-top: 8px !important;
-        border-radius: 16px;
+        border-radius: var(--dk-radius-lg);
         overflow: hidden;
+        background-color: var(--dk-color-surface);
+        color: var(--dk-color-text);
 
         .dropdown-divider {
             margin: 0;
@@ -252,29 +264,29 @@ main {
         }
 
         .dropdown-item-text {
-            font-size: 14px;
+            font-size: var(--dk-font-size-md);
             padding-bottom: 0.7rem;
         }
 
         .dropdown-item {
             padding: 0.7rem 1rem;
+
+            &:not(.active) {
+                color: var(--dk-color-text);
+            }
         }
 
         .dark & {
-            background-color: $dark-bg;
-            color: $dark-font-color;
-            border-color: $dark-border-color;
+            border-color: var(--dk-color-border);
 
             .dropdown-item {
-                color: $dark-font-color;
-
                 &.active {
-                    color: $dark-font-color2;
-                    background-color: $highlight !important;
+                    color: var(--dk-color-text-on-accent);
+                    background-color: var(--dk-color-accent-highlight) !important;
                 }
 
                 &:hover {
-                    background-color: $dark-bg2;
+                    background-color: var(--dk-color-surface-sunken);
                 }
             }
         }
@@ -285,28 +297,13 @@ main {
         align-items: center;
         justify-content: center;
         color: white;
-        background-color: $primary;
+        background-color: var(--dk-color-accent);
         width: 24px;
         height: 24px;
         margin-right: 5px;
-        border-radius: 50rem;
+        border-radius: var(--dk-radius-pill);
         font-weight: bold;
         font-size: 10px;
-    }
-}
-
-.dark {
-    header {
-        background-color: $dark-header-bg;
-        border-bottom-color: $dark-header-bg !important;
-
-        span {
-            color: #f0f6fc;
-        }
-    }
-
-    .bottom-nav {
-        background-color: $dark-bg;
     }
 }
 </style>
