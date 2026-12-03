@@ -388,8 +388,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../styles/vars.scss";
-
 .shadow-box {
     height: calc(100vh - 150px);
     position: sticky;
@@ -402,16 +400,12 @@ export default {
 }
 
 .list-header {
-    border-bottom: 1px solid #dee2e6;
-    border-radius: 10px 10px 0 0;
+    background-color: var(--dk-color-surface-header);
+    border-bottom: var(--dk-border-width-header) solid var(--dk-color-header-border);
+    border-radius: var(--dk-radius-md) var(--dk-radius-md) 0 0;
     margin: -10px;
     margin-bottom: 10px;
     padding: 10px;
-
-    .dark & {
-        background-color: $dark-header-bg;
-        border-bottom: 0;
-    }
 }
 
 .header-top {
@@ -440,7 +434,7 @@ export default {
 
 .search-icon {
     padding: 10px;
-    color: #c0c0c0;
+    color: var(--dk-color-text-faint);
 
     // Clear filter button (X)
     svg[data-icon="times"] {
@@ -485,7 +479,7 @@ export default {
     cursor: pointer;
     font-size: 14px;
     font-weight: 500;
-    color: $dark-font-color3;
+    color: var(--dk-color-text-muted);
     padding-left: 10px;
     padding-right: 10px;
     display: flex;

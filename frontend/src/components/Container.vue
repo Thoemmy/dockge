@@ -384,14 +384,12 @@ export default defineComponent({
 </script>
 
 <style scoped lang="scss">
-@import "../styles/vars";
-
 .container {
     .image {
         font-size: 0.8rem;
-        color: #6c757d;
+        color: var(--dk-color-text-subtle);
         .tag {
-            color: #33383b;
+            color: var(--dk-color-text);
         }
     }
 
@@ -406,7 +404,7 @@ export default defineComponent({
 
     .stats {
         font-size: 0.8rem;
-        color: #6c757d;
+        color: var(--dk-color-text-subtle);
     }
 }
 </style>

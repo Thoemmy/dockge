@@ -195,10 +195,8 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@import "../styles/vars.scss";
-
 .list-group {
-    background-color: $dark-bg2;
+    background-color: var(--dk-color-surface-sunken);
 
     li {
         display: flex;
@@ -207,13 +205,13 @@ export default {
 
         .domain-input {
             flex-grow: 1;
-            background-color: $dark-bg2;
+            background-color: var(--dk-color-surface-sunken);
             border: none;
-            color: $dark-font-color;
+            color: var(--dk-color-text);
             outline: none;
 
             &::placeholder {
-                color: #1d2634;
+                color: var(--dk-color-text-muted);
             }
         }
     }
@@ -221,7 +219,7 @@ export default {
 
 .delete {
     text-decoration: underline;
-    font-size: 13px;
+    font-size: var(--dk-font-size-sm);
     cursor: pointer;
 }
 </style>
