@@ -3,7 +3,7 @@
         <div class="row">
             <div v-if="!$root.isMobile" class="col-12 col-md-4 col-xl-3">
                 <div>
-                    <router-link to="/compose" class="btn btn-primary mb-3"><font-awesome-icon icon="plus" /> {{ $t("compose") }}</router-link>
+                    <DkButton to="/compose" variant="primary" icon="plus" class="mb-3">{{ $t("compose") }}</DkButton>
                 </div>
                 <StackList :scrollbar="true" />
             </div>
@@ -19,10 +19,12 @@
 <script>
 
 import StackList from "../components/StackList.vue";
+import DkButton from "../components/ui/DkButton.vue";
 
 export default {
     components: {
         StackList,
+        DkButton,
     },
     data() {
         return {

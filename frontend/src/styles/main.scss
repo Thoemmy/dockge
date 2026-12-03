@@ -1,6 +1,5 @@
 @import "vars.scss";
 @import "bootstrap/scss/bootstrap";
-@import "bootstrap-vue-next/dist/bootstrap-vue-next.css";
 @import "tokens.scss";
 
 /*
@@ -64,6 +63,22 @@ textarea.form-control {
     --bs-list-group-border-color: var(--dk-color-border);
 }
 
+// Dropdown menus (DkMenu renders Bootstrap's .dropdown-menu markup)
+.dropdown-menu {
+    --bs-dropdown-bg: var(--dk-color-surface);
+    --bs-dropdown-color: var(--dk-color-text);
+    --bs-dropdown-link-color: var(--dk-color-text);
+}
+
+.dark .dropdown-menu {
+    --bs-dropdown-border-color: var(--dk-color-border);
+    --bs-dropdown-divider-bg: var(--dk-color-border);
+    --bs-dropdown-link-hover-color: var(--dk-color-text);
+    --bs-dropdown-link-hover-bg: var(--dk-color-surface-sunken);
+    --bs-dropdown-link-active-color: var(--dk-color-text-on-accent);
+    --bs-dropdown-link-active-bg: var(--dk-color-accent-highlight);
+}
+
 // optgroup
 optgroup {
     color: #b1b1b1;
@@ -94,11 +109,6 @@ optgroup {
 .modal-header,
 .modal-footer {
     border-color: var(--dk-color-modal-border);
-}
-
-.VuePagination__count {
-    font-size: var(--dk-font-size-sm);
-    text-align: center;
 }
 
 .shadow-box {
@@ -302,9 +312,6 @@ optgroup {
  * counterpart, so they can't be expressed as a token swap.
  */
 .dark {
-    background-color: var(--dk-color-bg);
-    color: var(--dk-color-text);
-
     mark, .mark {
         background-color: #b6ad86;
     }
@@ -328,29 +335,9 @@ optgroup {
         color: var(--dk-color-text);
     }
 
-    a:not(.btn),
-    .table,
-    .nav-link {
-        color: var(--dk-color-text);
-
-        &.btn-info {
-            color: white;
-        }
-    }
-
-    .incident a,
-    .bg-maintenance a {
-        color: inherit;
-    }
-
     .form-select:disabled {
         color: rgba(177, 184, 192, 0.7);
         background-color: var(--dk-color-surface);
-    }
-
-    .table-hover > tbody > tr:hover > * {
-        --bs-table-accent-bg: var(--dk-color-surface-sunken);
-        color: var(--dk-color-text);
     }
 
     .nav-pills .nav-link.active, .nav-pills .show > .nav-link {
@@ -386,17 +373,6 @@ optgroup {
         &:hover {
             opacity: 0.6;
         }
-    }
-
-    // Pagination
-    .page-item.disabled .page-link,
-    .page-link {
-        background-color: var(--dk-color-surface);
-        border-color: var(--dk-color-border);
-    }
-
-    .page-link {
-        color: var(--dk-color-text);
     }
 
     .form-floating > label {

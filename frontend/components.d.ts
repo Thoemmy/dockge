@@ -11,14 +11,16 @@ declare module 'vue' {
     Appearance: typeof import('./src/components/settings/Appearance.vue')['default']
     ArrayInput: typeof import('./src/components/ArrayInput.vue')['default']
     ArraySelect: typeof import('./src/components/ArraySelect.vue')['default']
-    BButton: typeof import('bootstrap-vue-next')['BButton']
-    BDropdown: typeof import('bootstrap-vue-next')['BDropdown']
-    BDropdownItem: typeof import('bootstrap-vue-next')['BDropdownItem']
-    BFormGroup: typeof import('bootstrap-vue-next')['BFormGroup']
-    BFormInput: typeof import('bootstrap-vue-next')['BFormInput']
-    BModal: typeof import('bootstrap-vue-next')['BModal']
     Confirm: typeof import('./src/components/Confirm.vue')['default']
     Container: typeof import('./src/components/Container.vue')['default']
+    DkBadge: typeof import('./src/components/ui/DkBadge.vue')['default']
+    DkButton: typeof import('./src/components/ui/DkButton.vue')['default']
+    DkButtonGroup: typeof import('./src/components/ui/DkButtonGroup.vue')['default']
+    DkCard: typeof import('./src/components/ui/DkCard.vue')['default']
+    DkMenu: typeof import('./src/components/ui/DkMenu.vue')['default']
+    DkMenuDivider: typeof import('./src/components/ui/DkMenuDivider.vue')['default']
+    DkMenuItem: typeof import('./src/components/ui/DkMenuItem.vue')['default']
+    DkModal: typeof import('./src/components/ui/DkModal.vue')['default']
     DockerStat: typeof import('./src/components/DockerStat.vue')['default']
     General: typeof import('./src/components/settings/General.vue')['default']
     GlobalEnv: typeof import('./src/components/settings/GlobalEnv.vue')['default']
@@ -33,8 +35,5 @@ declare module 'vue' {
     Terminal: typeof import('./src/components/Terminal.vue')['default']
     TwoFADialog: typeof import('./src/components/TwoFADialog.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']
-  }
-  export interface ComponentCustomProperties {
-    vBModal: typeof import('bootstrap-vue-next')['vBModal']
   }
 }
