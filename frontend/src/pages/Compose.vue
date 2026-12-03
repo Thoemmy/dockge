@@ -10,62 +10,53 @@
             </h1>
 
             <div v-if="stack.isManagedByDockge" class="mb-3">
-                <div class="btn-group me-2" role="group">
-                    <button v-if="isEditMode" class="btn btn-primary" :disabled="processing" @click="deployStack">
-                        <font-awesome-icon icon="rocket" class="me-1" />
+                <DkButtonGroup class="me-2">
+                    <DkButton v-if="isEditMode" variant="primary" icon="rocket" :disabled="processing" @click="deployStack">
                         {{ $t("deployStack") }}
-                    </button>
+                    </DkButton>
 
-                    <button v-if="isEditMode" class="btn btn-normal" :disabled="processing" @click="saveStack">
-                        <font-awesome-icon icon="save" class="me-1" />
+                    <DkButton v-if="isEditMode" icon="save" :disabled="processing" @click="saveStack">
                         {{ $t("saveStackDraft") }}
-                    </button>
+                    </DkButton>
 
-                    <button v-if="!isEditMode" class="btn btn-secondary" :disabled="processing" @click="enableEditMode">
-                        <font-awesome-icon icon="pen" class="me-1" />
+                    <DkButton v-if="!isEditMode" variant="secondary" icon="pen" :disabled="processing" @click="enableEditMode">
                         {{ $t("editStack") }}
-                    </button>
+                    </DkButton>
 
-                    <button v-if="!isEditMode && !active" class="btn btn-primary" :disabled="processing" @click="startStack">
-                        <font-awesome-icon icon="play" class="me-1" />
+                    <DkButton v-if="!isEditMode && !active" variant="primary" icon="play" :disabled="processing" @click="startStack">
                         {{ $t("startStack") }}
-                    </button>
+                    </DkButton>
 
-                    <button v-if="!isEditMode && active" class="btn btn-normal " :disabled="processing" @click="restartStack">
-                        <font-awesome-icon icon="rotate" class="me-1" />
+                    <DkButton v-if="!isEditMode && active" icon="rotate" :disabled="processing" @click="restartStack">
                         {{ $t("restartStack") }}
-                    </button>
+                    </DkButton>
 
-                    <button v-if="!isEditMode" class="btn btn-normal" :disabled="processing" @click="updateStack">
-                        <font-awesome-icon icon="cloud-arrow-down" class="me-1" />
+                    <DkButton v-if="!isEditMode" icon="cloud-arrow-down" :disabled="processing" @click="updateStack">
                         {{ $t("updateStack") }}
-                    </button>
+                    </DkButton>
 
-                    <button v-if="!isEditMode && active" class="btn btn-normal" :disabled="processing" @click="stopStack">
-                        <font-awesome-icon icon="stop" class="me-1" />
+                    <DkButton v-if="!isEditMode && active" icon="stop" :disabled="processing" @click="stopStack">
                         {{ $t("stopStack") }}
-                    </button>
+                    </DkButton>
 
-                    <BDropdown right text="" variant="normal">
-                        <BDropdownItem @click="downStack">
-                            <font-awesome-icon icon="stop" class="me-1" />
+                    <DkMenu class="btn-group" :aria-label="$t('More actions')">
+                        <DkMenuItem icon="stop" @click="downStack">
                             {{ $t("downStack") }}
-                        </BDropdownItem>
-                    </BDropdown>
-                </div>
+                        </DkMenuItem>
+                    </DkMenu>
+                </DkButtonGroup>
 
-                <button v-if="isEditMode && !isAdd" class="btn btn-normal" :disabled="processing" @click="discardStack">{{ $t("discardStack") }}</button>
-                <button v-if="!isEditMode" class="btn btn-danger" :disabled="processing" @click="showDeleteDialog = !showDeleteDialog">
-                    <font-awesome-icon icon="trash" class="me-1" />
+                <DkButton v-if="isEditMode && !isAdd" :disabled="processing" @click="discardStack">{{ $t("discardStack") }}</DkButton>
+                <DkButton v-if="!isEditMode" variant="danger" icon="trash" :disabled="processing" @click="showDeleteDialog = !showDeleteDialog">
                     {{ $t("deleteStack") }}
-                </button>
+                </DkButton>
             </div>
 
             <!-- URLs -->
             <div v-if="urls.length > 0" class="mb-3">
-                <a v-for="(urlItem, index) in urls" :key="index" target="_blank" :href="urlItem.url">
-                    <span class="badge bg-secondary me-2">{{ urlItem.display }}</span>
-                </a>
+                <DkBadge v-for="(urlItem, index) in urls" :key="index" tone="secondary" class="me-2" :href="urlItem.url" target="_blank">
+                    {{ urlItem.display }}
+                </DkBadge>
             </div>
 
             <!-- Progress Terminal -->
@@ -238,9 +229,9 @@
             </div>
 
             <!-- Delete Dialog -->
-            <BModal v-model="showDeleteDialog" :cancelTitle="$t('cancel')" :okTitle="$t('deleteStack')" okVariant="danger" @ok="deleteDialog">
+            <DkModal v-model="showDeleteDialog" :aria-label="$t('deleteStack')" :cancel-title="$t('cancel')" :ok-title="$t('deleteStack')" ok-variant="danger" @ok="deleteDialog">
                 {{ $t("deleteStackMsg") }}
-            </BModal>
+            </DkModal>
         </div>
     </transition>
 </template>
@@ -253,7 +244,6 @@ import { dracula as editorTheme } from "thememirror";
 import { lineNumbers, EditorView } from "@codemirror/view";
 import { parseDocument, Document } from "yaml";
 
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import {
     COMBINED_TERMINAL_COLS,
     COMBINED_TERMINAL_ROWS,
@@ -263,8 +253,13 @@ import {
     PROGRESS_TERMINAL_ROWS,
     RUNNING
 } from "../../../common/util-common";
-import { BModal } from "bootstrap-vue-next";
 import NetworkInput from "../components/NetworkInput.vue";
+import DkButton from "../components/ui/DkButton.vue";
+import DkButtonGroup from "../components/ui/DkButtonGroup.vue";
+import DkBadge from "../components/ui/DkBadge.vue";
+import DkMenu from "../components/ui/DkMenu.vue";
+import DkMenuItem from "../components/ui/DkMenuItem.vue";
+import DkModal from "../components/ui/DkModal.vue";
 import dotenv from "dotenv";
 import { ref } from "vue";
 
@@ -286,9 +281,13 @@ let dockerStatsTimeout = null;
 export default {
     components: {
         NetworkInput,
-        FontAwesomeIcon,
         CodeMirror,
-        BModal,
+        DkButton,
+        DkButtonGroup,
+        DkBadge,
+        DkMenu,
+        DkMenuItem,
+        DkModal,
     },
     beforeRouteUpdate(to, from, next) {
         this.exitConfirm(next);

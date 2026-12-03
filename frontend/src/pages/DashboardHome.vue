@@ -9,7 +9,7 @@
                 <!-- Left -->
                 <div class="col-md-7">
                     <!-- Stats -->
-                    <div class="shadow-box big-padding text-center mb-4">
+                    <DkCard class="text-center mb-4">
                         <div class="row">
                             <div class="col">
                                 <h3>{{ $t("active") }}</h3>
@@ -24,7 +24,7 @@
                                 <span class="num inactive">{{ inactiveNum }}</span>
                             </div>
                         </div>
-                    </div>
+                    </DkCard>
 
                     <!-- Docker Run -->
                     <h2 class="mb-3">{{ $t("Docker Run") }}</h2>
@@ -32,25 +32,27 @@
                         <textarea id="name" v-model="dockerRunCommand" type="text" class="form-control docker-run shadow-box" required placeholder="docker run ..."></textarea>
                     </div>
 
-                    <button class="btn-normal btn mb-4" @click="convertDockerRun">{{ $t("Convert to Compose") }}</button>
+                    <DkButton class="mb-4" @click="convertDockerRun">{{ $t("Convert to Compose") }}</DkButton>
                 </div>
                 <!-- Right -->
                 <div class="col-md-5">
                     <!-- Agent List -->
-                    <div class="shadow-box big-padding">
-                        <h4 class="mb-3">{{ $tc("dockgeAgent", 2) }} <span class="badge bg-warning" style="font-size: 12px;">beta</span></h4>
+                    <DkCard>
+                        <template #title>
+                            {{ $tc("dockgeAgent", 2) }} <DkBadge tone="warning" style="font-size: 12px;">beta</DkBadge>
+                        </template>
 
                         <div v-for="(agentItem, endpoint) in $root.agentList" :key="endpoint" class="mb-3 agent">
                             <!-- Agent Status -->
                             <template v-if="$root.agentStatusList[endpoint]">
-                                <span v-if="$root.agentStatusList[endpoint] === 'online'" class="badge bg-primary me-2">{{ $t("agentOnline") }}</span>
-                                <span v-else-if="$root.agentStatusList[endpoint] === 'offline'" class="badge bg-danger me-2">{{ $t("agentOffline") }}</span>
-                                <span v-else class="badge bg-secondary me-2">{{ $t($root.agentStatusList[endpoint]) }}</span>
+                                <DkBadge v-if="$root.agentStatusList[endpoint] === 'online'" tone="primary" class="me-2">{{ $t("agentOnline") }}</DkBadge>
+                                <DkBadge v-else-if="$root.agentStatusList[endpoint] === 'offline'" tone="danger" class="me-2">{{ $t("agentOffline") }}</DkBadge>
+                                <DkBadge v-else tone="secondary" class="me-2">{{ $t($root.agentStatusList[endpoint]) }}</DkBadge>
                             </template>
 
                             <!-- Agent Display Name -->
                             <template v-if="$root.agentStatusList[endpoint]">
-                                <span v-if="endpoint === '' && agentItem.name === ''" class="badge bg-secondary me-2">Current</span>
+                                <DkBadge v-if="endpoint === '' && agentItem.name === ''" tone="secondary" class="me-2">Current</DkBadge>
                                 <span v-else-if="agentItem.name === ''" :href="agentItem.url" class="me-2">{{ endpoint }}</span>
                                 <span v-else :href="agentItem.url" class="me-2">{{ agentItem.name }}</span>
                             </template>
@@ -59,22 +61,22 @@
                             <font-awesome-icon v-if="agentItem.name !== ''" icon="pen-to-square" @click="showEditAgentNameDialog[agentItem.name] = !showEditAgentNameDialog[agentItem.Name]" />
 
                             <!-- Edit Dialog -->
-                            <BModal v-model="showEditAgentNameDialog[agentItem.name]" :no-close-on-backdrop="true" :close-on-esc="true" :okTitle="$t('Update Name')" okVariant="info" @ok="updateName(agentItem.url, agentItem.updatedName)">
+                            <DkModal v-model="showEditAgentNameDialog[agentItem.name]" static :aria-label="$t('Update Name')" :ok-title="$t('Update Name')" ok-variant="info" @ok="updateName(agentItem.url, agentItem.updatedName)">
                                 <label for="Update Name" class="form-label">Current value: {{ $t(agentItem.name) }}</label>
                                 <input id="updatedName" v-model="agentItem.updatedName" type="text" class="form-control" optional>
-                            </BModal>
+                            </DkModal>
 
                             <!-- Remove Button -->
                             <font-awesome-icon v-if="endpoint !== ''" class="ms-2 remove-agent" icon="trash" @click="showRemoveAgentDialog[agentItem.url] = !showRemoveAgentDialog[agentItem.url]" />
 
                             <!-- Remove Agent Dialog -->
-                            <BModal v-model="showRemoveAgentDialog[agentItem.url]" :okTitle="$t('removeAgent')" okVariant="danger" @ok="removeAgent(agentItem.url)">
+                            <DkModal v-model="showRemoveAgentDialog[agentItem.url]" :aria-label="$t('removeAgent')" :ok-title="$t('removeAgent')" ok-variant="danger" @ok="removeAgent(agentItem.url)">
                                 <p>{{ agentItem.url }}</p>
                                 {{ $t("removeAgentMsg") }}
-                            </BModal>
+                            </DkModal>
                         </div>
 
-                        <button v-if="!showAgentForm" class="btn btn-normal" @click="showAgentForm = !showAgentForm">{{ $t("addAgent") }}</button>
+                        <DkButton v-if="!showAgentForm" @click="showAgentForm = !showAgentForm">{{ $t("addAgent") }}</DkButton>
 
                         <!-- Add Agent Form -->
                         <form v-if="showAgentForm" @submit.prevent="addAgent">
@@ -98,12 +100,12 @@
                                 <input id="name" v-model="agent.name" type="text" class="form-control" optional>
                             </div>
 
-                            <button type="submit" class="btn btn-primary" :disabled="connectingAgent">
+                            <DkButton type="submit" variant="primary" :disabled="connectingAgent">
                                 <template v-if="connectingAgent">{{ $t("connecting") }}</template>
                                 <template v-else>{{ $t("connect") }}</template>
-                            </button>
+                            </DkButton>
                         </form>
-                    </div>
+                    </DkCard>
                 </div>
             </div>
         </div>
@@ -113,10 +115,17 @@
 
 <script>
 import { statusNameShort } from "../../../common/util-common";
+import DkButton from "../components/ui/DkButton.vue";
+import DkBadge from "../components/ui/DkBadge.vue";
+import DkCard from "../components/ui/DkCard.vue";
+import DkModal from "../components/ui/DkModal.vue";
 
 export default {
     components: {
-
+        DkButton,
+        DkBadge,
+        DkCard,
+        DkModal,
     },
     props: {
         calculatedHeight: {

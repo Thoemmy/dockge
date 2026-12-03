@@ -1,4 +1,5 @@
 <template>
+    <!-- Plain element on purpose: child inputs reach this component via $parent.$parent -->
     <div class="shadow-box big-padding mb-3 container">
         <div class="row">
             <div class="col-5">
@@ -7,62 +8,56 @@
                     <span class="me-1">{{ imageName }}:</span><span class="tag">{{ imageTag }}</span>
                 </div>
                 <div v-if="!isEditMode">
-                    <span class="badge me-1" :class="bgStyle">{{ status }}</span>
+                    <DkBadge :tone="statusTone" class="me-1">{{ status }}</DkBadge>
 
                     <a v-for="port in (ports ?? envsubstService.ports)" :key="port" :href="parsePort(port).url" target="_blank">
-                        <span class="badge me-1 bg-secondary">{{ parsePort(port).display }}</span>
+                        <DkBadge tone="secondary" class="me-1">{{ parsePort(port).display }}</DkBadge>
                     </a>
                 </div>
             </div>
             <div class="col-7">
                 <div class="function">
-                    <div class="btn-group me-2" role="group">
-                        <router-link v-if="!isEditMode && (status === 'running' || status === 'healthy')" class="btn btn-normal" :to="terminalRouteLink" disabled="">
-                            <font-awesome-icon icon="terminal" />
+                    <DkButtonGroup class="me-2">
+                        <DkButton v-if="!isEditMode && (status === 'running' || status === 'healthy')" icon="terminal" :to="terminalRouteLink">
                             Bash
-                        </router-link>
-                        <button
+                        </DkButton>
+                        <DkButton
                             v-if="serviceCount > 1 && !isEditMode && status !== 'running' && status !== 'healthy'"
-                            class="btn btn-primary"
+                            variant="primary"
+                            icon="play"
                             :disabled="processing"
                             @click="startService"
                         >
-                            <font-awesome-icon icon="play" class="me-1" />
                             {{ $t("startStack") }}
-                        </button>
-                        <button
+                        </DkButton>
+                        <DkButton
                             v-if="serviceCount > 1 && !isEditMode && (status === 'running' || status === 'healthy' || status === 'unhealthy')"
-                            class="btn btn-normal"
+                            icon="rotate"
                             :disabled="processing"
                             @click="restartService"
                         >
-                            <font-awesome-icon icon="rotate" class="me-1" />
                             {{ $t("restartStack") }}
-                        </button>
-                        <button
+                        </DkButton>
+                        <DkButton
                             v-if="serviceCount > 1 && !isEditMode && (status === 'running' || status === 'healthy' || status === 'unhealthy')"
-                            class="btn btn-normal"
+                            icon="stop"
                             :disabled="processing"
                             @click="stopService"
                         >
-                            <font-awesome-icon icon="stop" class="me-1" />
                             {{ $t("stopStack") }}
-                        </button>
-                    </div>
+                        </DkButton>
+                    </DkButtonGroup>
                 </div>
             </div>
         </div>
 
         <div v-if="isEditMode" class="mt-2">
-            <button class="btn btn-normal me-2" @click="showConfig = !showConfig">
-                <font-awesome-icon icon="edit" />
+            <DkButton class="me-2" icon="edit" :aria-expanded="showConfig ? 'true' : 'false'" @click="showConfig = !showConfig">
                 {{ $t("Edit") }}
-            </button>
-            <button v-if="false" class="btn btn-normal me-2">Rename</button>
-            <button class="btn btn-danger me-2" @click="remove">
-                <font-awesome-icon icon="trash" />
+            </DkButton>
+            <DkButton variant="danger" class="me-2" icon="trash" @click="remove">
                 {{ $t("deleteContainer") }}
-            </button>
+            </DkButton>
         </div>
         <div v-else-if="statsInstances.length > 0" class="mt-2">
             <div class="d-flex align-items-center gap-3">
@@ -75,9 +70,7 @@
                     </div>
                 </template>
                 <div class="d-flex flex-grow-1 justify-content-end">
-                    <button class="btn btn-sm btn-normal" @click="expandedStats = !expandedStats">
-                        <font-awesome-icon :icon="expandedStats ? 'chevron-up' : 'chevron-down'" />
-                    </button>
+                    <DkButton size="sm" :icon="expandedStats ? 'chevron-up' : 'chevron-down'" :aria-label="$t('Show details')" :aria-expanded="expandedStats ? 'true' : 'false'" @click="expandedStats = !expandedStats" />
                 </div>
             </div>
             <transition name="slide-fade" appear>
@@ -191,14 +184,18 @@
 
 <script>
 import { defineComponent } from "vue";
-import { FontAwesomeIcon } from "@fortawesome/vue-fontawesome";
 import { parseDockerPort } from "../../../common/util-common";
 import DockerStat from "./DockerStat.vue";
+import DkButton from "./ui/DkButton.vue";
+import DkButtonGroup from "./ui/DkButtonGroup.vue";
+import DkBadge from "./ui/DkBadge.vue";
 
 export default defineComponent({
     components: {
-        FontAwesomeIcon,
-        DockerStat
+        DockerStat,
+        DkButton,
+        DkButtonGroup,
+        DkBadge,
     },
     props: {
         name: {
@@ -243,13 +240,13 @@ export default defineComponent({
             return list;
         },
 
-        bgStyle() {
+        statusTone() {
             if (this.status === "running" || this.status === "healthy") {
-                return "bg-primary";
+                return "primary";
             } else if (this.status === "unhealthy") {
-                return "bg-danger";
+                return "danger";
             } else {
-                return "bg-secondary";
+                return "secondary";
             }
         },
 

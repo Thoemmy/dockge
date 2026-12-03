@@ -16,9 +16,9 @@
                 <span class="fs-4 title">Dockge</span>
             </router-link>
 
-            <a v-if="hasNewVersion" target="_blank" href="https://github.com/louislam/dockge/releases" class="btn btn-warning me-3">
-                <font-awesome-icon icon="arrow-alt-circle-up" /> {{ $t("newUpdate") }}
-            </a>
+            <DkButton v-if="hasNewVersion" href="https://github.com/louislam/dockge/releases" target="_blank" variant="warning" icon="arrow-alt-circle-up" class="me-3">
+                {{ $t("newUpdate") }}
+            </DkButton>
 
             <ul class="nav nav-pills">
                 <li v-if="$root.loggedIn" class="nav-item me-2">
@@ -34,52 +34,36 @@
                 </li>
 
                 <li v-if="$root.loggedIn" class="nav-item">
-                    <div class="dropdown dropdown-profile-pic">
-                        <div class="nav-link" data-bs-toggle="dropdown">
-                            <div class="profile-pic">{{ $root.usernameFirstChar }}</div>
-                            <font-awesome-icon icon="angle-down" />
-                        </div>
+                    <DkMenu class="dropdown-profile-pic" align="end" :aria-label="$t('Settings')">
+                        <template #trigger="{ attrs, toggle }">
+                            <button type="button" class="nav-link" v-bind="attrs" :aria-label="$root.username ?? $t('Settings')" @click="toggle">
+                                <span class="profile-pic" aria-hidden="true">{{ $root.usernameFirstChar }}</span>
+                                <font-awesome-icon icon="angle-down" aria-hidden="true" />
+                            </button>
+                        </template>
 
-                        <!-- Header's Dropdown Menu -->
-                        <ul class="dropdown-menu">
-                            <!-- Username -->
-                            <li>
-                                <i18n-t v-if="$root.username != null" tag="span" keypath="signedInDisp" class="dropdown-item-text">
-                                    <strong>{{ $root.username }}</strong>
-                                </i18n-t>
-                                <span v-if="$root.username == null" class="dropdown-item-text">{{ $t("signedInDispDisabled") }}</span>
-                            </li>
+                        <!-- Username -->
+                        <li role="none">
+                            <i18n-t v-if="$root.username != null" tag="span" keypath="signedInDisp" class="dropdown-item-text">
+                                <strong>{{ $root.username }}</strong>
+                            </i18n-t>
+                            <span v-if="$root.username == null" class="dropdown-item-text">{{ $t("signedInDispDisabled") }}</span>
+                        </li>
 
-                            <li><hr class="dropdown-divider"></li>
+                        <DkMenuDivider />
 
-                            <!-- Functions -->
+                        <DkMenuItem icon="arrows-rotate" @click="scanFolder">
+                            {{ $t("scanFolder") }}
+                        </DkMenuItem>
 
-                            <!--<li>
-                                <router-link to="/registry" class="dropdown-item" :class="{ active: $route.path.includes('settings') }">
-                                    <font-awesome-icon icon="warehouse" /> {{ $t("registry") }}
-                                </router-link>
-                            </li>-->
+                        <DkMenuItem to="/settings/general" icon="cog" :active="$route.path.includes('settings')">
+                            {{ $t("Settings") }}
+                        </DkMenuItem>
 
-                            <li>
-                                <button class="dropdown-item" @click="scanFolder">
-                                    <font-awesome-icon icon="arrows-rotate" /> {{ $t("scanFolder") }}
-                                </button>
-                            </li>
-
-                            <li>
-                                <router-link to="/settings/general" class="dropdown-item" :class="{ active: $route.path.includes('settings') }">
-                                    <font-awesome-icon icon="cog" /> {{ $t("Settings") }}
-                                </router-link>
-                            </li>
-
-                            <li>
-                                <button class="dropdown-item" @click="$root.logout">
-                                    <font-awesome-icon icon="sign-out-alt" />
-                                    {{ $t("Logout") }}
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
+                        <DkMenuItem icon="sign-out-alt" @click="$root.logout">
+                            {{ $t("Logout") }}
+                        </DkMenuItem>
+                    </DkMenu>
                 </li>
             </ul>
         </header>
@@ -97,6 +81,10 @@
 
 <script>
 import Login from "../components/Login.vue";
+import DkButton from "../components/ui/DkButton.vue";
+import DkMenu from "../components/ui/DkMenu.vue";
+import DkMenuItem from "../components/ui/DkMenuItem.vue";
+import DkMenuDivider from "../components/ui/DkMenuDivider.vue";
 import { compareVersions } from "compare-versions";
 import { ALL_ENDPOINTS } from "../../../common/util-common";
 
@@ -104,6 +92,10 @@ export default {
 
     components: {
         Login,
+        DkButton,
+        DkMenu,
+        DkMenuItem,
+        DkMenuDivider,
     },
 
     data() {
@@ -231,6 +223,7 @@ header {
 }
 
 // Profile Pic Button with Dropdown
+// The menu's inner elements belong to DkMenu, so they're reached with :deep()
 .dropdown-profile-pic {
     user-select: none;
 
@@ -247,15 +240,13 @@ header {
         }
     }
 
-    .dropdown-menu {
+    :deep(.dropdown-menu) {
         transition: all var(--dk-duration);
         padding-left: 0;
         padding-bottom: 0;
         margin-top: 8px !important;
         border-radius: var(--dk-radius-lg);
         overflow: hidden;
-        background-color: var(--dk-color-surface);
-        color: var(--dk-color-text);
 
         .dropdown-divider {
             margin: 0;
@@ -270,25 +261,6 @@ header {
 
         .dropdown-item {
             padding: 0.7rem 1rem;
-
-            &:not(.active) {
-                color: var(--dk-color-text);
-            }
-        }
-
-        .dark & {
-            border-color: var(--dk-color-border);
-
-            .dropdown-item {
-                &.active {
-                    color: var(--dk-color-text-on-accent);
-                    background-color: var(--dk-color-accent-highlight) !important;
-                }
-
-                &:hover {
-                    background-color: var(--dk-color-surface-sunken);
-                }
-            }
         }
     }
 

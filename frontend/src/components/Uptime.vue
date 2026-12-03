@@ -1,11 +1,15 @@
 <template>
-    <span :class="className">{{ statusName }}</span>
+    <DkBadge :tone="color" pill :class="{ 'fixed-width': fixedWidth }">{{ statusName }}</DkBadge>
 </template>
 
 <script>
 import { statusColor, statusNameShort } from "../../../common/util-common";
+import DkBadge from "./ui/DkBadge.vue";
 
 export default {
+    components: {
+        DkBadge,
+    },
     props: {
         stack: {
             type: Object,
@@ -28,15 +32,6 @@ export default {
 
         statusName() {
             return this.$t(statusNameShort(this.stack?.status));
-        },
-
-        className() {
-            let className = `badge rounded-pill bg-${this.color}`;
-
-            if (this.fixedWidth) {
-                className += " fixed-width";
-            }
-            return className;
         },
     },
 };

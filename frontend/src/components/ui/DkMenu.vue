@@ -1,0 +1,250 @@
+<template>
+    <div ref="rootEl" class="dropdown dk-menu" @keydown="onKeydown" @focusout="onFocusOut">
+        <slot name="trigger" :open="isOpen" :toggle="toggle" :attrs="triggerAttrs">
+            <DkButton
+                v-bind="triggerAttrs"
+                :variant="variant"
+                :size="size"
+                :icon="icon"
+                class="dropdown-toggle"
+                @click="toggle"
+            >
+                <template v-if="label">{{ label }}</template>
+            </DkButton>
+        </slot>
+        <ul
+            :id="menuId"
+            ref="menuEl"
+            class="dropdown-menu"
+            :class="[{ show: isOpen, 'dropdown-menu-end': align === 'end' }, menuClass]"
+            data-bs-popper="static"
+            role="menu"
+            :aria-label="ariaLabel ?? label"
+        >
+            <slot :close="close" />
+        </ul>
+    </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * Dropdown menu. Replaces Bootstrap's dropdown JS and bootstrap-vue-next's BDropdown.
+ *
+ *   <DkMenu aria-label="More actions" align="end">
+ *       <DkMenuItem icon="stop" @click="down">Stop & Inactive</DkMenuItem>
+ *       <DkMenuDivider />
+ *       <DkMenuItem to="/settings">Settings</DkMenuItem>
+ *   </DkMenu>
+ *
+ * A custom trigger goes in the `trigger` slot; bind `attrs` to it and call
+ * `toggle` on click. Keyboard: Enter/Space/ArrowDown open, arrows/Home/End
+ * move between items, Escape closes and returns focus to the trigger, Tab closes.
+ */
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
+import DkButton from "./DkButton.vue";
+import type { ButtonVariant } from "./DkButton.vue";
+import { DK_MENU_KEY } from "./menu";
+
+const props = withDefaults(defineProps<{
+    /** Text of the default trigger button */
+    label?: string;
+    /** Accessible name of the menu and of an icon-only trigger */
+    ariaLabel?: string;
+    variant?: ButtonVariant;
+    size?: "sm" | "md";
+    icon?: string;
+    /** Which edge of the trigger the menu lines up with */
+    align?: "start" | "end";
+    menuClass?: string | object;
+}>(), {
+    label: undefined,
+    ariaLabel: undefined,
+    variant: "neutral",
+    size: "md",
+    icon: undefined,
+    align: "start",
+    menuClass: undefined,
+});
+
+const emit = defineEmits<{
+    (e: "open"): void;
+    (e: "close"): void;
+}>();
+
+const rootEl = ref<HTMLElement | null>(null);
+const menuEl = ref<HTMLElement | null>(null);
+const isOpen = ref(false);
+const menuId = `dk-menu-${Math.random().toString(36).slice(2, 9)}`;
+
+const triggerAttrs = computed(() => ({
+    "data-dk-menu-trigger": "",
+    "aria-haspopup": "menu",
+    "aria-expanded": isOpen.value ? "true" : "false",
+    "aria-controls": menuId,
+    "aria-label": props.label ? undefined : props.ariaLabel,
+}));
+
+/**
+ * Menu items that can receive focus
+ * @returns Item elements
+ */
+function items(): HTMLElement[] {
+    if (!menuEl.value) {
+        return [];
+    }
+    return Array.from(menuEl.value.querySelectorAll<HTMLElement>("[role='menuitem']:not([aria-disabled='true'])"));
+}
+
+/**
+ * Focus a menu item by index (wraps around)
+ * @param index Index, may be negative
+ * @returns {void}
+ */
+function focusItem(index: number) {
+    const list = items();
+    if (list.length === 0) {
+        return;
+    }
+    list[(index + list.length) % list.length].focus();
+}
+
+/**
+ * Open the menu
+ * @param focus Which item to focus once open
+ * @returns {Promise<void>}
+ */
+async function open(focus: "first" | "last" | "none" = "none") {
+    if (!isOpen.value) {
+        isOpen.value = true;
+        emit("open");
+    }
+    if (focus !== "none") {
+        await nextTick();
+        focusItem(focus === "first" ? 0 : -1);
+    }
+}
+
+/**
+ * Close the menu
+ * @param returnFocus Move focus back to the trigger
+ * @returns {void}
+ */
+function close(returnFocus = false) {
+    if (!isOpen.value) {
+        return;
+    }
+    isOpen.value = false;
+    emit("close");
+    if (returnFocus) {
+        rootEl.value?.querySelector<HTMLElement>("[data-dk-menu-trigger]")?.focus();
+    }
+}
+
+/**
+ * Toggle from a pointer click
+ * @returns {void}
+ */
+function toggle() {
+    if (isOpen.value) {
+        close();
+    } else {
+        open();
+    }
+}
+
+/**
+ * Keyboard handling for trigger and items
+ * @param event Keyboard event
+ * @returns {void}
+ */
+function onKeydown(event: KeyboardEvent) {
+    const target = event.target as HTMLElement;
+    const onTrigger = target.closest("[data-dk-menu-trigger]") !== null;
+    const list = items();
+    const index = list.indexOf(target);
+
+    switch (event.key) {
+        case "Escape":
+            if (isOpen.value) {
+                event.stopPropagation();
+                close(true);
+            }
+            break;
+        case "ArrowDown":
+            event.preventDefault();
+            if (onTrigger || !isOpen.value) {
+                open("first");
+            } else {
+                focusItem(index + 1);
+            }
+            break;
+        case "ArrowUp":
+            event.preventDefault();
+            if (onTrigger || !isOpen.value) {
+                open("last");
+            } else {
+                focusItem(index - 1);
+            }
+            break;
+        case "Home":
+            if (isOpen.value && !onTrigger) {
+                event.preventDefault();
+                focusItem(0);
+            }
+            break;
+        case "End":
+            if (isOpen.value && !onTrigger) {
+                event.preventDefault();
+                focusItem(-1);
+            }
+            break;
+        case "Tab":
+            close();
+            break;
+    }
+}
+
+/**
+ * Close when focus leaves the menu entirely
+ * @param event Focus event
+ * @returns {void}
+ */
+function onFocusOut(event: FocusEvent) {
+    const next = event.relatedTarget as Node | null;
+    if (next && rootEl.value && !rootEl.value.contains(next)) {
+        close();
+    }
+}
+
+/**
+ * Close on a pointer press outside the menu
+ * @param event Pointer event
+ * @returns {void}
+ */
+function onDocumentPointerDown(event: PointerEvent) {
+    if (rootEl.value && !rootEl.value.contains(event.target as Node)) {
+        close();
+    }
+}
+
+watch(isOpen, (value) => {
+    if (value) {
+        document.addEventListener("pointerdown", onDocumentPointerDown, true);
+    } else {
+        document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+    }
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+});
+
+provide(DK_MENU_KEY, {
+    close,
+});
+
+defineExpose({
+    open,
+    close,
+});
+</script>
