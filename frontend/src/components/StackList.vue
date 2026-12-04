@@ -1,31 +1,25 @@
 <template>
-    <div class="shadow-box mb-3" :class="{ 'page-mode': filters }" :style="boxStyle">
-        <div class="list-header">
-            <div class="header-top">
-                <!-- TODO -->
-                <button
-                    v-if="false" class="btn btn-outline-normal ms-2" :class="{ 'active': selectMode }" type="button"
-                    @click="selectMode = !selectMode"
-                >
-                    {{ $t("Select") }}
+    <div class="stack-panel" :class="{ 'page-mode': filters }">
+        <div class="stack-panel__head">
+            <div class="search">
+                <font-awesome-icon icon="search" class="search__icon" aria-hidden="true" />
+                <input
+                    v-model="searchText"
+                    class="search__input"
+                    type="search"
+                    autocomplete="off"
+                    :placeholder="$t('searchStacks')"
+                    :aria-label="$t('searchStacks')"
+                />
+                <button v-if="searchText !== ''" type="button" class="search__clear" :aria-label="$t('Clear')" @click="clearSearchText">
+                    <font-awesome-icon icon="times" />
                 </button>
-
-                <div class="placeholder"></div>
-                <div class="search-wrapper">
-                    <a v-if="searchText == ''" class="search-icon">
-                        <font-awesome-icon icon="search" />
-                    </a>
-                    <a v-if="searchText != ''" class="search-icon" style="cursor: pointer" @click="clearSearchText">
-                        <font-awesome-icon icon="times" />
-                    </a>
-                    <form>
-                        <input v-model="searchText" class="form-control search-input" autocomplete="off" />
-                    </form>
-                </div>
+                <button v-else-if="!filters" type="button" class="search__kbd" :title="$t('commandPalette')" :aria-label="$t('commandPalette')" @click="openPalette">
+                    {{ shortcutLabel }}
+                </button>
             </div>
 
-            <!-- Status filter chips (stacks page) -->
-            <div v-if="filters" class="status-filters" role="group" :aria-label="$t('Status')">
+            <div class="status-filters" role="group" :aria-label="$t('Status')">
                 <button
                     v-for="item in statusFilters"
                     :key="item.value"
@@ -35,74 +29,61 @@
                     :aria-pressed="statusFilter === item.value"
                     @click="statusFilter = item.value"
                 >
+                    <DkStatus v-if="item.status !== undefined" :status="item.status" decorative />
                     {{ item.label }} <span class="status-chip__count">{{ item.count }}</span>
                 </button>
             </div>
-
-            <!-- TODO: Selection Controls -->
-            <div v-if="selectMode && false" class="selection-controls px-2 pt-2">
-                <input v-model="selectAll" class="form-check-input select-input" type="checkbox" />
-
-                <button class="btn-outline-normal" @click="pauseDialog">
-                    <font-awesome-icon icon="pause" size="sm" /> {{
-                        $t("Pause") }}
-                </button>
-                <button class="btn-outline-normal" @click="resumeSelected">
-                    <font-awesome-icon icon="play" size="sm" />
-                    {{ $t("Resume") }}
-                </button>
-
-                <span v-if="selectedStackCount > 0">
-                    {{ $t("selectedStackCount", [selectedStackCount]) }}
-                </span>
-            </div>
         </div>
-        <div ref="stackList" class="stack-list" :class="{ scrollbar: scrollbar }" :style="stackListStyle">
+
+        <div class="stack-list">
             <div v-if="agentStackList[0] && agentStackList[0].stacks.length === 0" class="text-center mt-3">
                 <router-link to="/compose">{{ $t("addFirstStackMsg") }}</router-link>
             </div>
-            <div v-for="(agent, agentIndex) in agentStackList" :key="agentIndex" class="stack-list-inner">
-                <div
-                    v-if="$root.agentCount > 1" class="p-2 agent-select"
-                    @click="closedAgents.set(agent.endpoint, !closedAgents.get(agent.endpoint))"
+
+            <section v-for="agent in agentStackList" :key="agent.endpoint" class="host-group">
+                <component
+                    :is="collapsible ? 'button' : 'div'"
+                    :type="collapsible ? 'button' : undefined"
+                    class="host-group__head"
+                    :aria-expanded="collapsible ? !isClosed(agent.endpoint) : undefined"
+                    @click="collapsible && toggleAgent(agent.endpoint)"
                 >
-                    <span class="me-1">
-                        <font-awesome-icon v-show="closedAgents.get(agent.endpoint)" icon="chevron-circle-right" />
-                        <font-awesome-icon v-show="!closedAgents.get(agent.endpoint)" icon="chevron-circle-down" />
+                    <font-awesome-icon v-if="collapsible" :icon="isClosed(agent.endpoint) ? 'chevron-right' : 'chevron-down'" class="host-group__chevron" aria-hidden="true" />
+                    <span class="host-group__name">{{ hostName(agent.endpoint) }}</span>
+                    <span class="host-group__state" :class="`host-group__state--${hostStatus(agent.endpoint)}`">
+                        {{ $t(hostStatus(agent.endpoint)) }}
                     </span>
-                    <span v-if="agent.endpoint === 'current'">{{ $t("currentEndpoint") }}</span>
-                    <span v-else>{{ agent.endpoint }}</span>
-                </div>
-                <StackListItem
-                    v-for="(item, index) in agent.stacks"
-                    v-show="$root.agentCount === 1 || !closedAgents.get(agent.endpoint)" :key="index" :stack="item" :isSelectMode="selectMode"
-                    :isSelected="isSelected" :select="select" :deselect="deselect"
-                />
-            </div>
+                </component>
+
+                <template v-if="!isClosed(agent.endpoint)">
+                    <StackListItem
+                        v-for="item in agent.stacks"
+                        :key="item.name"
+                        :stack="item"
+                        :detailed="filters"
+                    />
+                </template>
+            </section>
         </div>
     </div>
-
-    <Confirm ref="confirmPause" :yes-text="$t('Yes')" :no-text="$t('No')" @yes="pauseSelected">
-        {{ $t("pauseStackMsg") }}
-    </Confirm>
 </template>
 
 <script>
-import Confirm from "../components/Confirm.vue";
 import StackListItem from "../components/StackListItem.vue";
+import DkStatus from "./ui/DkStatus.vue";
+import { openPalette } from "./palette/commands";
 import { CREATED_FILE, CREATED_STACK, EXITED, RUNNING, UNKNOWN } from "../../../common/util-common";
+
+/** Sort order of statuses: running first */
+const STATUS_ORDER = [ RUNNING, EXITED, CREATED_STACK, CREATED_FILE, UNKNOWN ];
 
 export default {
     components: {
-        Confirm,
         StackListItem,
+        DkStatus,
     },
     props: {
-        /** Should the scrollbar be shown */
-        scrollbar: {
-            type: Boolean,
-        },
-        /** Full-page list with status filter chips, instead of the sticky sidebar */
+        /** Full-page list (mobile stacks page) with two-line rows, instead of the sidebar */
         filters: {
             type: Boolean,
         },
@@ -112,150 +93,66 @@ export default {
             searchText: "",
             /** "all", or a group from statusGroup() */
             statusFilter: "all",
-            selectMode: false,
-            selectAll: false,
-            disableSelectAllWatcher: false,
-            selectedStacks: {},
-            windowTop: 0,
-            filterState: {
-                status: null,
-                active: null,
-                tags: null,
-            },
-            closedAgents: new Map(),
+            /** Endpoints whose group is collapsed */
+            closedAgents: {},
         };
     },
     computed: {
         /**
-         * Improve the sticky appearance of the list by increasing its
-         * height as user scrolls down.
-         * Not used on mobile.
-         * @returns {object} Style for stack list
-         */
-        boxStyle() {
-            if (this.filters) {
-                return {};
-            }
-            if (window.innerWidth > 550) {
-                return {
-                    height: `calc(100vh - 160px + ${this.windowTop}px)`,
-                };
-            } else {
-                return {
-                    height: "calc(100vh - 160px)",
-                };
-            }
-
-        },
-
-        /**
-         * Returns a sorted list of stacks based on the applied filters and search text.
-         * @returns {Array} The sorted list of stacks.
+         * Stacks after search and status filter, sorted and grouped by
+         * endpoint, with this host first and the rest alphabetically
+         * @returns {{endpoint: string, stacks: object[]}[]} Groups
          */
         agentStackList() {
-            let result = Object.values(this.$root.completeStackList);
-
-            result = result.filter(stack => {
-                // filter by search text
+            const query = this.searchText.toLowerCase();
+            const stacks = Object.values(this.$root.completeStackList).filter(stack => {
                 // finds stack name, tag name or tag value
-                let searchTextMatch = true;
-                if (this.searchText !== "") {
-                    const loweredSearchText = this.searchText.toLowerCase();
-                    searchTextMatch =
-                        stack.name.toLowerCase().includes(loweredSearchText)
-                        || stack.tags.find(tag => tag.name.toLowerCase().includes(loweredSearchText)
-                            || tag.value?.toLowerCase().includes(loweredSearchText));
-                }
-
-                // filter by active
-                let activeMatch = true;
-                if (this.filterState.active != null && this.filterState.active.length > 0) {
-                    activeMatch = this.filterState.active.includes(stack.active);
-                }
-
-                // filter by tags
-                let tagsMatch = true;
-                if (this.filterState.tags != null && this.filterState.tags.length > 0) {
-                    tagsMatch = stack.tags.map(tag => tag.tag_id) // convert to array of tag IDs
-                        .filter(stackTagId => this.filterState.tags.includes(stackTagId)) // perform Array Intersaction between filter and stack's tags
-                        .length > 0;
-                }
-
-                // filter by status chip
+                const searchMatch = query === ""
+                    || stack.name.toLowerCase().includes(query)
+                    || stack.tags?.some(tag => tag.name.toLowerCase().includes(query) || tag.value?.toLowerCase().includes(query));
                 const statusMatch = this.statusFilter === "all" || this.statusGroup(stack) === this.statusFilter;
-
-                return searchTextMatch && activeMatch && tagsMatch && statusMatch;
+                return searchMatch && statusMatch;
             });
 
-            result.sort((m1, m2) => {
-
-                // sort by managed by dockge
-                if (m1.isManagedByDockge && !m2.isManagedByDockge) {
-                    return -1;
-                } else if (!m1.isManagedByDockge && m2.isManagedByDockge) {
-                    return 1;
+            stacks.sort((a, b) => {
+                // stacks managed by Dockge first
+                if (a.isManagedByDockge !== b.isManagedByDockge) {
+                    return a.isManagedByDockge ? -1 : 1;
                 }
+                const order = (stack) => {
+                    const index = STATUS_ORDER.indexOf(stack.status);
+                    return index === -1 ? STATUS_ORDER.length : index;
+                };
+                return order(a) - order(b) || a.name.localeCompare(b.name);
+            });
 
-                // sort by status
-                if (m1.status !== m2.status) {
-                    if (m2.status === RUNNING) {
-                        return 1;
-                    } else if (m1.status === RUNNING) {
+            const groups = new Map();
+            for (const stack of stacks) {
+                const endpoint = stack.endpoint || "current";
+                if (!groups.has(endpoint)) {
+                    groups.set(endpoint, []);
+                }
+                groups.get(endpoint).push(stack);
+            }
+
+            return [ ...groups.entries() ]
+                .map(([ endpoint, list ]) => ({
+                    endpoint,
+                    stacks: list,
+                }))
+                .sort((a, b) => {
+                    if (a.endpoint === "current") {
                         return -1;
-                    } else if (m2.status === EXITED) {
+                    } else if (b.endpoint === "current") {
                         return 1;
-                    } else if (m1.status === EXITED) {
-                        return -1;
-                    } else if (m2.status === CREATED_STACK) {
-                        return 1;
-                    } else if (m1.status === CREATED_STACK) {
-                        return -1;
-                    } else if (m2.status === CREATED_FILE) {
-                        return 1;
-                    } else if (m1.status === CREATED_FILE) {
-                        return -1;
-                    } else if (m2.status === UNKNOWN) {
-                        return 1;
-                    } else if (m1.status === UNKNOWN) {
-                        return -1;
                     }
-                }
-                return m1.name.localeCompare(m2.name);
-            });
-
-            // Group stacks by endpoint, sorting them so the local endpoint is first
-            // and the rest are sorted alphabetically
-            result = [
-                ...result.reduce((acc, stack) => {
-                    const endpoint = stack.endpoint || "current";
-                    if (!acc.has(endpoint)) {
-                        acc.set(endpoint, []);
-                    }
-                    acc.get(endpoint).push(stack);
-                    return acc;
-                }, new Map()).entries()
-            ].map(([ endpoint, stacks ]) => ({
-                endpoint,
-                stacks
-            })).sort((a, b) => {
-                if (a.endpoint === "current" && b.endpoint !== "current") {
-                    return -1;
-                } else if (a.endpoint !== "current" && b.endpoint === "current") {
-                    return 1;
-                }
-                return a.endpoint.localeCompare(b.endpoint);
-            });
-
-            return result;
-        },
-
-        isDarkTheme() {
-            return document.body.classList.contains("dark");
+                    return a.endpoint.localeCompare(b.endpoint);
+                });
         },
 
         /**
          * Chips for the status filter, with the number of stacks in each
-         * @returns {object[]} Value, label and count per chip
+         * @returns {object[]} Value, label, count and a status for the shape
          */
         statusFilters() {
             const stacks = Object.values(this.$root.completeStackList);
@@ -266,83 +163,38 @@ export default {
                     label: this.$t("all"),
                     count: stacks.length,
                 },
-                ...[ "active", "exited", "inactive" ].map(group => ({
-                    value: group,
-                    label: this.$t(group),
-                    count: count(group),
-                })),
-            ];
+                {
+                    value: "active",
+                    status: RUNNING,
+                },
+                {
+                    value: "exited",
+                    status: EXITED,
+                },
+                {
+                    value: "inactive",
+                    status: CREATED_STACK,
+                },
+            ].map(item => item.label ? item : {
+                ...item,
+                label: this.$t(item.value),
+                count: count(item.value),
+            });
         },
 
-        stackListStyle() {
-            if (this.filters) {
-                return {};
-            }
-            //let listHeaderHeight = 107;
-            let listHeaderHeight = 60;
-
-            if (this.selectMode) {
-                listHeaderHeight += 42;
-            }
-
-            return {
-                "height": `calc(100% - ${listHeaderHeight}px)`
-            };
+        /** Host groups can be folded once there is more than one */
+        collapsible() {
+            return this.$root.agentCount > 1;
         },
 
-        selectedStackCount() {
-            return Object.keys(this.selectedStacks).length;
+        /** Shortcut shown in the search field */
+        shortcutLabel() {
+            return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
         },
-
-        /**
-         * Determines if any filters are active.
-         * @returns {boolean} True if any filter is active, false otherwise.
-         */
-        filtersActive() {
-            return this.filterState.status != null || this.filterState.active != null || this.filterState.tags != null || this.searchText !== "";
-        }
-    },
-    watch: {
-        searchText() {
-            for (let stack of this.agentStackList) {
-                if (!this.selectedStacks[stack.id]) {
-                    if (this.selectAll) {
-                        this.disableSelectAllWatcher = true;
-                        this.selectAll = false;
-                    }
-                    break;
-                }
-            }
-        },
-        selectAll() {
-            if (!this.disableSelectAllWatcher) {
-                this.selectedStacks = {};
-
-                if (this.selectAll) {
-                    this.agentStackList.forEach((item) => {
-                        this.selectedStacks[item.id] = true;
-                    });
-                }
-            } else {
-                this.disableSelectAllWatcher = false;
-            }
-        },
-        selectMode() {
-            if (!this.selectMode) {
-                this.selectAll = false;
-                this.selectedStacks = {};
-            }
-        },
-    },
-    mounted() {
-        window.addEventListener("scroll", this.onScroll);
-    },
-    beforeUnmount() {
-        window.removeEventListener("scroll", this.onScroll);
     },
     methods: {
         /**
-         * Which status chip a stack falls under, matching its badge
+         * Which status chip a stack falls under, matching its status shape
          * @param {object} stack Stack
          * @returns {string} "active", "exited" or "inactive"
          */
@@ -356,133 +208,155 @@ export default {
         },
 
         /**
-         * Handle user scroll
-         * @returns {void}
+         * Group heading for an endpoint
+         * @param {string} endpoint Endpoint, "current" for this host
+         * @returns {string} Name
          */
-        onScroll() {
-            if (window.top.scrollY <= 133) {
-                this.windowTop = window.top.scrollY;
-            } else {
-                this.windowTop = 133;
+        hostName(endpoint) {
+            if (endpoint === "current") {
+                return this.$t("thisHost");
             }
+            return this.$root.endpointDisplayFunction(endpoint);
         },
 
         /**
-         * Clear the search bar
-         * @returns {void}
+         * Connection state of an endpoint
+         * @param {string} endpoint Endpoint, "current" for this host
+         * @returns {string} "online", "offline" or "connecting"
          */
+        hostStatus(endpoint) {
+            const status = this.$root.agentStatusList[endpoint === "current" ? "" : endpoint];
+            return [ "online", "offline" ].includes(status) ? status : "connecting";
+        },
+
+        isClosed(endpoint) {
+            return this.collapsible && !!this.closedAgents[endpoint];
+        },
+
+        toggleAgent(endpoint) {
+            this.closedAgents[endpoint] = !this.closedAgents[endpoint];
+        },
+
         clearSearchText() {
             this.searchText = "";
         },
-        /**
-         * Update the StackList Filter
-         * @param {object} newFilter Object with new filter
-         * @returns {void}
-         */
-        updateFilter(newFilter) {
-            this.filterState = newFilter;
-        },
-        /**
-         * Deselect a stack
-         * @param {number} id ID of stack
-         * @returns {void}
-         */
-        deselect(id) {
-            delete this.selectedStacks[id];
-        },
-        /**
-         * Select a stack
-         * @param {number} id ID of stack
-         * @returns {void}
-         */
-        select(id) {
-            this.selectedStacks[id] = true;
-        },
-        /**
-         * Determine if stack is selected
-         * @param {number} id ID of stack
-         * @returns {bool} Is the stack selected?
-         */
-        isSelected(id) {
-            return id in this.selectedStacks;
-        },
-        /**
-         * Disable select mode and reset selection
-         * @returns {void}
-         */
-        cancelSelectMode() {
-            this.selectMode = false;
-            this.selectedStacks = {};
-        },
-        /**
-         * Show dialog to confirm pause
-         * @returns {void}
-         */
-        pauseDialog() {
-            this.$refs.confirmPause.show();
-        },
-        /**
-         * Pause each selected stack
-         * @returns {void}
-         */
-        pauseSelected() {
-            Object.keys(this.selectedStacks)
-                .filter(id => this.$root.stackList[id].active)
-                .forEach(id => this.$root.getSocket().emit("pauseStack", id, () => { }));
 
-            this.cancelSelectMode();
-        },
-        /**
-         * Resume each selected stack
-         * @returns {void}
-         */
-        resumeSelected() {
-            Object.keys(this.selectedStacks)
-                .filter(id => !this.$root.stackList[id].active)
-                .forEach(id => this.$root.getSocket().emit("resumeStack", id, () => { }));
-
-            this.cancelSelectMode();
+        openPalette() {
+            openPalette();
         },
     },
 };
 </script>
 
 <style lang="scss" scoped>
-.shadow-box {
-    height: calc(100vh - 150px);
-    position: sticky;
-    top: 10px;
+.stack-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
 
     &.page-mode {
         height: auto;
-        position: static;
+    }
+}
 
-        .list-header {
-            margin: -10px -10px 10px;
-            padding: 10px;
-        }
+.stack-panel__head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-3);
+    padding-bottom: var(--dk-space-3);
+}
 
-        .search-wrapper {
-            min-width: 0;
-        }
+.search {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    height: 36px;
+    padding: 0 var(--dk-space-2) 0 var(--dk-space-3);
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-sm);
+    background-color: var(--dk-color-surface-sunken);
+    transition: border-color var(--dk-duration-fast);
+
+    &:focus-within {
+        border-color: var(--dk-color-accent);
+    }
+
+    .page-mode & {
+        height: 44px;
+    }
+}
+
+.search__icon {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+
+.search__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--dk-color-text);
+    font-size: var(--dk-font-size-md);
+
+    &::-webkit-search-cancel-button {
+        display: none;
+    }
+}
+
+.search__clear,
+.search__kbd {
+    flex: none;
+    border: 0;
+    background: transparent;
+    color: var(--dk-color-text-muted);
+}
+
+.search__kbd {
+    padding: 0 0.45em;
+    border: 1px solid var(--dk-color-border-strong);
+    border-radius: var(--dk-radius-xs);
+    font-size: var(--dk-font-size-xs);
+    line-height: 1.6;
+
+    &:hover {
+        color: var(--dk-color-text-strong);
     }
 }
 
 .status-filters {
     display: flex;
-    gap: var(--dk-space-2);
-    overflow-x: auto;
-    padding: var(--dk-space-2) 0 var(--dk-space-1);
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .page-mode & {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
 }
 
 .status-chip {
+    display: inline-flex;
     flex: none;
+    align-items: center;
+    gap: 0.35em;
     border: 1px solid var(--dk-color-border);
     border-radius: var(--dk-radius-pill);
     background: transparent;
     color: var(--dk-color-text);
-    padding: var(--dk-space-1) var(--dk-space-3);
-    font-size: var(--dk-font-size-sm);
+    padding: 1px var(--dk-space-2);
+    font-size: var(--dk-font-size-xs);
+
+    .page-mode & {
+        padding: var(--dk-space-1) var(--dk-space-3);
+        font-size: var(--dk-font-size-sm);
+    }
+
+    &:hover {
+        border-color: var(--dk-color-border-strong);
+    }
 
     &.active {
         background: var(--dk-color-selected);
@@ -493,99 +367,76 @@ export default {
 
 .status-chip__count {
     color: var(--dk-color-text-muted);
-    margin-left: var(--dk-space-1);
 }
 
-.small-padding {
-    padding-left: 5px !important;
-    padding-right: 5px !important;
-}
+.stack-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 calc(-1 * var(--dk-space-2));
+    padding: 0 var(--dk-space-2);
 
-.list-header {
-    background-color: var(--dk-color-surface-header);
-    border-bottom: var(--dk-border-width-header) solid var(--dk-color-header-border);
-    border-radius: var(--dk-radius-md) var(--dk-radius-md) 0 0;
-    margin: -10px;
-    margin-bottom: 10px;
-    padding: 10px;
-}
-
-.header-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.header-filter {
-    display: flex;
-    align-items: center;
-}
-
-@media (max-width: 770px) {
-    .list-header {
-        margin: -20px;
-        margin-bottom: 10px;
-        padding: 5px;
+    .page-mode & {
+        overflow: visible;
+        margin: 0;
+        padding: 0;
     }
 }
 
-.search-wrapper {
+.host-group + .host-group {
+    margin-top: var(--dk-space-4);
+}
+
+.host-group__head {
     display: flex;
     align-items: center;
-}
-
-.search-icon {
-    padding: 10px;
-    color: var(--dk-color-text-faint);
-
-    // Clear filter button (X)
-    svg[data-icon="times"] {
-        cursor: pointer;
-        transition: all ease-in-out 0.1s;
-
-        &:hover {
-            opacity: 0.5;
-        }
-    }
-}
-
-.search-input {
-    max-width: 15em;
-}
-
-.stack-item {
+    gap: var(--dk-space-2);
     width: 100%;
-}
-
-.tags {
-    margin-top: 4px;
-    padding-left: 67px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0;
-}
-
-.bottom-style {
-    padding-left: 67px;
-    margin-top: 5px;
-}
-
-.selection-controls {
-    margin-top: 5px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.agent-select {
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
+    padding: var(--dk-space-2) var(--dk-space-3);
+    border: 0;
+    background: transparent;
     color: var(--dk-color-text-muted);
-    padding-left: 10px;
-    padding-right: 10px;
-    display: flex;
+    font-size: var(--dk-font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.host-group__chevron {
+    width: 10px;
+}
+
+.host-group__name {
+    margin-right: auto;
+}
+
+.host-group__state {
+    display: inline-flex;
     align-items: center;
-    user-select: none;
+    gap: 0.4em;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+
+    // Dot for online, square for offline, ring while connecting
+    &::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        border: 1px solid currentColor;
+    }
+
+    &--online::before {
+        background-color: var(--dk-color-status-active);
+        border-color: var(--dk-color-status-active);
+    }
+
+    &--offline::before {
+        border-radius: 1px;
+        background-color: var(--dk-color-status-exited);
+        border-color: var(--dk-color-status-exited);
+    }
 }
 </style>

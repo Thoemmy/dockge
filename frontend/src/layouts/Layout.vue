@@ -9,73 +9,45 @@
             </div>
         </div>
 
-        <!-- Desktop header -->
-        <header v-if="! $root.isMobile" class="d-flex flex-wrap justify-content-center py-3 mb-3 border-bottom">
-            <router-link to="/" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-dark text-decoration-none">
-                <object class="bi me-2 ms-4" width="40" height="40" data="/icon.svg" />
-                <span class="fs-4 title">Dockge</span>
+        <!-- Desktop: icon rail -->
+        <nav v-if="! $root.isMobile && $root.loggedIn" class="rail" :aria-label="$t('Navigation')">
+            <router-link to="/" class="rail__logo" :title="'Dockge'">
+                <object width="32" height="32" data="/icon.svg" aria-hidden="true" />
+                <span class="visually-hidden">Dockge</span>
             </router-link>
 
-            <button v-if="$root.loggedIn" type="button" class="palette-trigger me-3" :aria-label="$t('commandPalette')" @click="openPalette">
-                <font-awesome-icon icon="search" aria-hidden="true" />
-                <span class="palette-trigger__text">{{ $t("search") }}</span>
-                <kbd class="palette-trigger__kbd" aria-hidden="true">{{ shortcutLabel }}</kbd>
-            </button>
+            <router-link v-for="item in railItems" :key="item.to" :to="item.to" class="rail__item" :class="{ active: item.active }" :title="item.label" :aria-label="item.label" :aria-current="item.active ? 'page' : undefined">
+                <font-awesome-icon :icon="item.icon" aria-hidden="true" />
+            </router-link>
 
-            <DkButton v-if="hasNewVersion" href="https://github.com/louislam/dockge/releases" target="_blank" variant="warning" icon="arrow-alt-circle-up" class="me-3">
-                {{ $t("newUpdate") }}
-            </DkButton>
+            <DkMenu class="rail__account" menu-class="rail__menu" :aria-label="$t('account')">
+                <template #trigger="{ attrs, toggle }">
+                    <button type="button" class="rail__avatar" v-bind="attrs" :title="$root.username ?? $t('account')" :aria-label="$root.username ?? $t('account')" @click="toggle">
+                        {{ $root.usernameFirstChar }}
+                    </button>
+                </template>
 
-            <ul class="nav nav-pills">
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/" class="nav-link">
-                        <font-awesome-icon icon="home" /> {{ $t("home") }}
-                    </router-link>
+                <li role="none">
+                    <i18n-t v-if="$root.username != null" tag="span" keypath="signedInDisp" class="dropdown-item-text">
+                        <strong>{{ $root.username }}</strong>
+                    </i18n-t>
+                    <span v-if="$root.username == null" class="dropdown-item-text">{{ $t("signedInDispDisabled") }}</span>
                 </li>
 
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/console" class="nav-link">
-                        <font-awesome-icon icon="terminal" /> {{ $t("console") }}
-                    </router-link>
-                </li>
+                <DkMenuDivider />
 
-                <li v-if="$root.loggedIn" class="nav-item">
-                    <DkMenu class="dropdown-profile-pic" align="end" :aria-label="$t('Settings')">
-                        <template #trigger="{ attrs, toggle }">
-                            <button type="button" class="nav-link" v-bind="attrs" :aria-label="$root.username ?? $t('Settings')" @click="toggle">
-                                <span class="profile-pic" aria-hidden="true">{{ $root.usernameFirstChar }}</span>
-                                <font-awesome-icon icon="angle-down" aria-hidden="true" />
-                            </button>
-                        </template>
+                <DkMenuItem to="/settings/general" icon="cog">
+                    {{ $t("Settings") }}
+                </DkMenuItem>
 
-                        <!-- Username -->
-                        <li role="none">
-                            <i18n-t v-if="$root.username != null" tag="span" keypath="signedInDisp" class="dropdown-item-text">
-                                <strong>{{ $root.username }}</strong>
-                            </i18n-t>
-                            <span v-if="$root.username == null" class="dropdown-item-text">{{ $t("signedInDispDisabled") }}</span>
-                        </li>
-
-                        <DkMenuDivider />
-
-                        <DkMenuItem icon="arrows-rotate" @click="scanFolder">
-                            {{ $t("scanFolder") }}
-                        </DkMenuItem>
-
-                        <DkMenuItem to="/settings/general" icon="cog" :active="$route.path.includes('settings')">
-                            {{ $t("Settings") }}
-                        </DkMenuItem>
-
-                        <DkMenuItem icon="sign-out-alt" @click="$root.logout">
-                            {{ $t("Logout") }}
-                        </DkMenuItem>
-                    </DkMenu>
-                </li>
-            </ul>
-        </header>
+                <DkMenuItem icon="sign-out-alt" @click="$root.logout">
+                    {{ $t("Logout") }}
+                </DkMenuItem>
+            </DkMenu>
+        </nav>
 
         <!-- Mobile header -->
-        <header v-else class="mobile-header">
+        <header v-if="$root.isMobile" class="mobile-header">
             <router-link to="/" class="mobile-header__brand text-decoration-none">
                 <object width="28" height="28" data="/icon.svg" aria-hidden="true" />
                 <span class="title">Dockge</span>
@@ -85,7 +57,7 @@
             </button>
         </header>
 
-        <main>
+        <main :class="{ 'with-rail': ! $root.isMobile && $root.loggedIn }">
             <div v-if="$root.socketIO.connecting" class="container mt-5">
                 <h4>{{ $t("connecting...") }}</h4>
             </div>
@@ -121,19 +93,15 @@
 <script>
 import Login from "../components/Login.vue";
 import CommandPalette from "../components/palette/CommandPalette.vue";
-import DkButton from "../components/ui/DkButton.vue";
 import DkMenu from "../components/ui/DkMenu.vue";
 import DkMenuItem from "../components/ui/DkMenuItem.vue";
 import DkMenuDivider from "../components/ui/DkMenuDivider.vue";
-import { compareVersions } from "compare-versions";
-import { ALL_ENDPOINTS } from "../../../common/util-common";
 
 export default {
 
     components: {
         Login,
         CommandPalette,
-        DkButton,
         DkMenu,
         DkMenuItem,
         DkMenuDivider,
@@ -160,17 +128,29 @@ export default {
             return this.$route.path === "/stacks" || this.$route.path.startsWith("/compose");
         },
 
-        /** Shortcut shown on the search button */
-        shortcutLabel() {
-            return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
-        },
-
-        hasNewVersion() {
-            if (this.$root.info.latestVersion && this.$root.info.version) {
-                return compareVersions(this.$root.info.latestVersion, this.$root.info.version) >= 1;
-            } else {
-                return false;
-            }
+        /** Pages in the desktop icon rail */
+        railItems() {
+            const path = this.$route.path;
+            return [
+                {
+                    to: "/",
+                    icon: "home",
+                    label: this.$t("home"),
+                    active: path === "/" || path.startsWith("/compose") || path.startsWith("/terminal"),
+                },
+                {
+                    to: "/console",
+                    icon: "terminal",
+                    label: this.$t("console"),
+                    active: path.startsWith("/console"),
+                },
+                {
+                    to: "/settings/general",
+                    icon: "cog",
+                    label: this.$t("Settings"),
+                    active: path.startsWith("/settings"),
+                },
+            ];
         },
 
     },
@@ -191,21 +171,124 @@ export default {
         openPalette() {
             this.$refs.palette?.open();
         },
-
-        scanFolder() {
-            this.$root.emitAgent(ALL_ENDPOINTS, "requestStackList", (res) => {
-                this.$root.toastRes(res);
-            });
-        },
     },
 
 };
 </script>
 
 <style lang="scss" scoped>
-.nav-link {
-    &.status-page {
-        background-color: rgba(255, 255, 255, 0.1);
+// Desktop: a fixed icon rail on the left, the page beside it
+$rail-width: 64px;
+
+.rail {
+    z-index: var(--dk-z-nav);
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--dk-space-2);
+    width: $rail-width;
+    padding: var(--dk-space-3) 0;
+    border-right: 1px solid var(--dk-color-border);
+    background-color: var(--dk-color-surface-header);
+
+    .light & {
+        background-color: var(--dk-color-surface);
+    }
+}
+
+.rail__logo {
+    display: flex;
+    margin-bottom: var(--dk-space-3);
+
+    object {
+        pointer-events: none;
+    }
+}
+
+.rail__item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--dk-radius-sm);
+    color: var(--dk-color-text-muted);
+    font-size: 18px;
+    transition: background-color var(--dk-duration-fast), color var(--dk-duration-fast);
+
+    &:hover {
+        background-color: var(--dk-color-hover);
+        color: var(--dk-color-text-strong);
+    }
+
+    &.active {
+        background-color: var(--dk-color-selected);
+        color: var(--dk-color-accent);
+    }
+}
+
+.rail__account {
+    margin-top: auto;
+}
+
+.rail__avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--dk-color-border-strong);
+    border-radius: 50%;
+    background-color: var(--dk-color-surface-sunken);
+    color: var(--dk-color-text-strong);
+    font-size: var(--dk-font-size-sm);
+    font-weight: 600;
+
+    &:hover,
+    &[aria-expanded="true"] {
+        border-color: var(--dk-color-accent);
+    }
+}
+
+// The account menu opens to the right of the avatar, bottom-aligned
+.rail__account :deep(.rail__menu[data-bs-popper]) {
+    top: auto;
+    bottom: 0;
+    left: calc(100% + var(--dk-space-3));
+    margin: 0;
+    border-radius: var(--dk-radius-md);
+    overflow: hidden;
+    padding: 0;
+
+    .dropdown-divider {
+        margin: 0;
+    }
+
+    .dropdown-item-text {
+        display: block;
+        padding: 0.7rem 1rem;
+        font-size: var(--dk-font-size-md);
+        white-space: nowrap;
+    }
+
+    .dropdown-item {
+        padding: 0.6rem 1rem;
+    }
+}
+
+main {
+    min-height: 100vh;
+
+    &.with-rail {
+        margin-left: $rail-width;
+    }
+
+    // Room for the tab bar
+    .mobile & {
+        min-height: calc(100vh - 160px);
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
     }
 }
 
@@ -244,55 +327,13 @@ export default {
     }
 }
 
-main {
-    min-height: calc(100vh - 160px);
-
-    // Room for the tab bar
-    .mobile & {
-        padding-bottom: calc(76px + env(safe-area-inset-bottom));
-    }
-}
-
-.palette-trigger {
-    display: flex;
-    align-items: center;
-    gap: var(--dk-space-2);
-    align-self: center;
-    min-width: 200px;
-    height: 40px; // same as the nav pills, so the header keeps its height
-    padding: 0 0.6rem 0 1rem;
-    border: 1px solid var(--dk-color-border);
-    border-radius: var(--dk-radius-pill);
-    background-color: var(--dk-color-surface-sunken);
-    color: var(--dk-color-text-muted);
-    transition: border-color var(--dk-duration);
-
-    &:hover {
-        border-color: var(--dk-color-border-strong);
-    }
-}
-
-.palette-trigger .palette-trigger__text {
-    margin-right: auto;
-    color: inherit;
-}
-
-.palette-trigger__kbd {
-    padding: 0 0.45em;
-    border: 1px solid var(--dk-color-border-strong);
-    border-radius: var(--dk-radius-xs);
-    background: transparent;
-    color: var(--dk-color-text-muted);
-    font-family: var(--dk-font-sans);
-    font-size: var(--dk-font-size-xs);
-}
-
 .mobile-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: var(--dk-space-3) var(--dk-space-4);
     margin-bottom: var(--dk-space-3);
+    background-color: var(--dk-color-surface-header);
 }
 
 .mobile-header__brand {
@@ -303,6 +344,11 @@ main {
 
     object {
         pointer-events: none;
+    }
+
+    .title {
+        color: var(--dk-color-text-strong);
+        font-weight: bold;
     }
 }
 
@@ -315,26 +361,6 @@ main {
     color: var(--dk-color-text);
 }
 
-header {
-    background-color: var(--dk-color-surface-header);
-
-    span {
-        color: var(--dk-color-text-strong);
-    }
-
-    .dark & {
-        border-bottom-color: var(--dk-color-surface-header) !important;
-    }
-}
-
-.title {
-    font-weight: bold;
-}
-
-.nav {
-    margin-right: 25px;
-}
-
 .lost-connection {
     padding: 5px;
     background-color: var(--dk-color-connection-lost);
@@ -342,62 +368,5 @@ header {
     position: fixed;
     width: 100%;
     z-index: var(--dk-z-banner);
-}
-
-// Profile Pic Button with Dropdown
-// The menu's inner elements belong to DkMenu, so they're reached with :deep()
-.dropdown-profile-pic {
-    user-select: none;
-
-    .nav-link {
-        cursor: pointer;
-        display: flex;
-        gap: 6px;
-        align-items: center;
-        background-color: rgba(200, 200, 200, 0.2);
-        padding: 0.5rem 0.8rem;
-
-        &:hover {
-            background-color: rgba(255, 255, 255, 0.2);
-        }
-    }
-
-    :deep(.dropdown-menu) {
-        transition: all var(--dk-duration);
-        padding-left: 0;
-        padding-bottom: 0;
-        margin-top: 8px !important;
-        border-radius: var(--dk-radius-lg);
-        overflow: hidden;
-
-        .dropdown-divider {
-            margin: 0;
-            border-top: 1px solid rgba(0, 0, 0, 0.4);
-            background-color: transparent;
-        }
-
-        .dropdown-item-text {
-            font-size: var(--dk-font-size-md);
-            padding-bottom: 0.7rem;
-        }
-
-        .dropdown-item {
-            padding: 0.7rem 1rem;
-        }
-    }
-
-    .profile-pic {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        background-color: var(--dk-color-accent);
-        width: 24px;
-        height: 24px;
-        margin-right: 5px;
-        border-radius: var(--dk-radius-pill);
-        font-weight: bold;
-        font-size: 10px;
-    }
 }
 </style>

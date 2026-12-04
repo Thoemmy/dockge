@@ -7,11 +7,7 @@
 
             <StackHeader />
 
-            <StackToolbar v-if="stack.isManagedByDockge" />
-
-            <StackUrls />
-
-            <!-- Progress Terminal -->
+            <!-- Progress Terminal: output of deploy, start, stop, ... -->
             <transition name="slide-fade" appear>
                 <Terminal
                     v-show="showProgressTerminal"
@@ -24,53 +20,76 @@
                 ></Terminal>
             </transition>
 
-            <!-- Mobile: one section at a time -->
-            <div v-if="$root.isMobile && stack.isManagedByDockge" class="mobile-sections mb-3" role="group" :aria-label="$t('Navigation')">
-                <button
-                    v-for="section in mobileSections"
-                    :key="section.value"
-                    type="button"
-                    class="mobile-sections__item"
-                    :class="{ active: currentMobileSection === section.value }"
-                    :aria-pressed="currentMobileSection === section.value"
-                    @click="mobileSection = section.value"
-                >
-                    {{ section.label }}
-                </button>
-            </div>
+            <template v-if="stack.isManagedByDockge">
+                <!-- Viewing: tabs -->
+                <template v-if="!isEditMode">
+                    <StackTabs />
 
-            <div v-if="stack.isManagedByDockge" class="row">
-                <div class="col-lg-6">
-                    <div v-show="showSection('services')">
-                        <StackGeneralForm v-if="isAdd" />
-
-                        <StackContainerList />
-
-                        <StackExtraUrls v-if="isEditMode" />
+                    <div v-if="currentTab === 'overview'" id="stack-panel-overview" role="tabpanel" aria-labelledby="stack-tab-overview">
+                        <StackServices />
+                        <StackDetails />
                     </div>
 
-                    <!-- Combined Terminal Output -->
-                    <div v-show="!isEditMode && showSection('terminal')">
-                        <h4 class="mb-3">{{ $t("terminal") }}</h4>
-                        <Terminal
-                            ref="combinedTerminal"
-                            class="mb-3 terminal"
-                            :name="combinedTerminalName"
-                            :endpoint="endpoint"
-                            :rows="combinedTerminalRows"
-                            :cols="combinedTerminalCols"
-                            style="height: 315px;"
-                        ></Terminal>
+                    <div v-if="currentTab === 'compose'" id="stack-panel-compose" role="tabpanel" aria-labelledby="stack-tab-compose">
+                        <StackEditors section="compose" />
                     </div>
-                </div>
-                <div v-show="showSection('compose')" class="col-lg-6">
-                    <StackEditors />
 
-                    <StackNetworks v-if="isEditMode" />
-                </div>
-            </div>
+                    <div v-if="currentTab === 'env'" id="stack-panel-env" role="tabpanel" aria-labelledby="stack-tab-env">
+                        <StackEditors section="env" />
+                    </div>
 
-            <div v-if="!stack.isManagedByDockge && !processing">
+                    <div v-if="currentTab === 'terminal'" id="stack-panel-terminal" role="tabpanel" aria-labelledby="stack-tab-terminal">
+                        <StackShell />
+                    </div>
+                </template>
+
+                <!-- Logs: always mounted, so the output keeps building up while other tabs are open -->
+                <div v-show="!isEditMode && currentTab === 'logs'" id="stack-panel-logs" role="tabpanel" aria-labelledby="stack-tab-logs">
+                    <section class="dk-panel mb-4">
+                        <div class="logs">
+                            <Terminal
+                                ref="combinedTerminal"
+                                class="logs__terminal"
+                                :name="combinedTerminalName"
+                                :endpoint="endpoint"
+                                :rows="combinedTerminalRows"
+                                :cols="combinedTerminalCols"
+                            ></Terminal>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Editing: form and editors side by side (to be redesigned) -->
+                <template v-if="isEditMode">
+                    <div v-if="$root.isMobile" class="mobile-sections mb-3" role="group" :aria-label="$t('Navigation')">
+                        <button
+                            v-for="section in mobileSections"
+                            :key="section.value"
+                            type="button"
+                            class="mobile-sections__item"
+                            :class="{ active: currentMobileSection === section.value }"
+                            :aria-pressed="currentMobileSection === section.value"
+                            @click="mobileSection = section.value"
+                        >
+                            {{ section.label }}
+                        </button>
+                    </div>
+
+                    <div class="row">
+                        <div v-show="showSection('services')" class="col-lg-6">
+                            <StackGeneralForm v-if="isAdd" />
+                            <StackContainerList />
+                            <StackExtraUrls />
+                        </div>
+                        <div v-show="showSection('compose')" class="col-lg-6">
+                            <StackEditors />
+                            <StackNetworks />
+                        </div>
+                    </div>
+                </template>
+            </template>
+
+            <div v-if="!stack.isManagedByDockge && !processing" class="dk-panel dk-panel__body">
                 {{ $t("stackNotManagedByDockgeMsg") }}
             </div>
         </div>
@@ -89,8 +108,10 @@ import {
 } from "../../../common/util-common";
 import { parseDocument, Document } from "yaml";
 import StackHeader from "../components/stack/StackHeader.vue";
-import StackToolbar from "../components/stack/StackToolbar.vue";
-import StackUrls from "../components/stack/StackUrls.vue";
+import StackTabs from "../components/stack/StackTabs.vue";
+import StackServices from "../components/stack/StackServices.vue";
+import StackDetails from "../components/stack/StackDetails.vue";
+import StackShell from "../components/stack/StackShell.vue";
 import StackGeneralForm from "../components/stack/StackGeneralForm.vue";
 import StackContainerList from "../components/stack/StackContainerList.vue";
 import StackExtraUrls from "../components/stack/StackExtraUrls.vue";
@@ -119,8 +140,10 @@ let dockerStatsTimeout = null;
 export default {
     components: {
         StackHeader,
-        StackToolbar,
-        StackUrls,
+        StackTabs,
+        StackServices,
+        StackDetails,
+        StackShell,
         StackGeneralForm,
         StackContainerList,
         StackExtraUrls,
@@ -134,6 +157,11 @@ export default {
         };
     },
     beforeRouteUpdate(to, from, next) {
+        // Switching tabs only changes the query: stay on the page
+        if (to.path === from.path) {
+            next();
+            return;
+        }
         this.exitConfirm(next);
     },
     beforeRouteLeave(to, from, next) {
@@ -169,23 +197,56 @@ export default {
         };
     },
     computed: {
-        mobileSections() {
-            const sections = [
+        /** Tabs outside edit mode */
+        tabs() {
+            return [
                 {
-                    value: "services",
-                    label: this.$tc("container", 2),
+                    value: "overview",
+                    label: this.$t("overview"),
+                },
+                {
+                    value: "logs",
+                    label: this.$t("logs"),
+                },
+                {
+                    value: "compose",
+                    label: this.stack.composeFileName || "compose.yaml",
+                },
+                {
+                    value: "env",
+                    label: ".env",
                 },
                 {
                     value: "terminal",
                     label: this.$t("terminal"),
+                },
+            ];
+        },
+
+        /** The open tab, from ?tab= */
+        currentTab() {
+            const tab = this.$route.query.tab;
+            return this.tabs.some(item => item.value === tab) ? tab : "overview";
+        },
+
+        /** Service for the Terminal tab, from ?service= */
+        shellService() {
+            const service = this.$route.query.service;
+            return typeof service === "string" ? service : "";
+        },
+
+        /** Sections while editing on a phone, one at a time */
+        mobileSections() {
+            return [
+                {
+                    value: "services",
+                    label: this.$tc("container", 2),
                 },
                 {
                     value: "compose",
                     label: this.stack.composeFileName || "compose.yaml",
                 },
             ];
-            // The combined terminal is hidden while editing
-            return this.isEditMode ? sections.filter(section => section.value !== "terminal") : sections;
         },
 
         currentMobileSection() {
@@ -289,9 +350,18 @@ export default {
             deep: true,
         },
 
-        $route(to, from) {
+        // Terminals measure their size while visible; fit the logs when its tab opens
+        currentTab(tab) {
+            if (tab === "logs") {
+                this.$nextTick(() => this.$refs.combinedTerminal?.fit());
+            }
+        },
 
-        }
+        isEditMode(editing) {
+            if (!editing && this.currentTab === "logs") {
+                this.$nextTick(() => this.$refs.combinedTerminal?.fit());
+            }
+        },
     },
     mounted() {
         if (this.isAdd) {
@@ -340,8 +410,26 @@ export default {
     },
     methods: {
         /**
-         * Whether a section is visible: always on desktop, one at a time on mobile
-         * @param {string} section services, terminal or compose
+         * Open a tab; it goes in the address, so it survives a reload and
+         * the back button returns to the previous tab
+         * @param {string} tab Tab value
+         * @param {object} query Extra query values, e.g. service
+         * @returns {void}
+         */
+        showTab(tab, query = {}) {
+            const next = tab === "overview" ? { ...query } : {
+                tab,
+                ...query,
+            };
+            this.$router.push({
+                path: this.$route.path,
+                query: next,
+            });
+        },
+
+        /**
+         * Whether an edit-mode section is visible: always on desktop, one at a time on mobile
+         * @param {string} section services or compose
          * @returns {boolean} Visible
          */
         showSection(section) {
@@ -390,6 +478,13 @@ export default {
             if (this.active) {
                 for (const serviceName of Object.keys(this.jsonConfig.services ?? {})) {
                     commands.push(command(`restart-service:${serviceName}`, this.$t("paletteRestartService", [ serviceName ]), "rotate", () => this.restartService(serviceName)));
+                    commands.push(command(`shell:${serviceName}`, this.$t("openShellIn", [ serviceName ]), "terminal", () => this.showTab("terminal", { service: serviceName })));
+                }
+            }
+
+            for (const tab of this.tabs) {
+                if (tab.value !== this.currentTab) {
+                    commands.push(command(`tab:${tab.value}`, this.$t("paletteShowTab", [ tab.label ]), "chevron-right", () => this.showTab(tab.value)));
                 }
             }
             return commands;
@@ -735,5 +830,14 @@ export default {
 
 .terminal {
     height: 200px;
+}
+
+.logs {
+    padding: var(--dk-space-2);
+}
+
+.logs__terminal {
+    height: max(360px, calc(100vh - 360px));
+    box-shadow: none; // the panel is the frame
 }
 </style>

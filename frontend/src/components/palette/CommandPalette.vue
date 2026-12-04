@@ -74,7 +74,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import DkModal from "../ui/DkModal.vue";
 import Uptime from "../Uptime.vue";
-import { contributedCommands, matchScore } from "./commands";
+import { contributedCommands, matchScore, onOpenPalette } from "./commands";
 import type { CommandSection, PaletteCommand } from "./commands";
 
 interface Entry {
@@ -316,12 +316,16 @@ function onGlobalKeydown(event: KeyboardEvent) {
     }
 }
 
+let stopListening: (() => void) | undefined;
+
 onMounted(() => {
     document.addEventListener("keydown", onGlobalKeydown, true);
+    stopListening = onOpenPalette(open);
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener("keydown", onGlobalKeydown, true);
+    stopListening?.();
 });
 
 defineExpose({
