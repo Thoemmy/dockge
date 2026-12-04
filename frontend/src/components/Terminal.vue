@@ -1,5 +1,6 @@
 <template>
-    <div class="shadow-box">
+    <!-- data-terminal-input: the command palette leaves Ctrl+K to terminals that take input -->
+    <div class="shadow-box" :data-terminal-input="mode === 'displayOnly' ? undefined : ''">
         <div v-pre ref="terminal" class="main-terminal"></div>
     </div>
 </template>

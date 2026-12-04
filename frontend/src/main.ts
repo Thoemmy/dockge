@@ -21,6 +21,7 @@ import "./styles/main.scss";
 import socket from "./mixins/socket";
 import lang from "./mixins/lang";
 import theme from "./mixins/theme";
+import mobile from "./mixins/mobile";
 
 // Set Title
 document.title = document.title + " - " + location.host;
@@ -47,6 +48,7 @@ function rootApp() {
             socket,
             lang,
             theme,
+            mobile,
         ],
         data() {
             return {

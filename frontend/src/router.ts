@@ -7,6 +7,7 @@ import DashboardHome from "./pages/DashboardHome.vue";
 import Console from "./pages/Console.vue";
 import Compose from "./pages/Compose.vue";
 import ContainerTerminal from "./pages/ContainerTerminal.vue";
+import Stacks from "./pages/Stacks.vue";
 
 const Settings = () => import("./pages/Settings.vue");
 
@@ -54,6 +55,11 @@ const routes = [
                                 name: "containerTerminalEndpoint",
                             },
                         ]
+                    },
+                    {
+                        // Stack list as a page; on desktop it is the sidebar instead
+                        path: "/stacks",
+                        component: Stacks,
                     },
                     {
                         path: "/console",

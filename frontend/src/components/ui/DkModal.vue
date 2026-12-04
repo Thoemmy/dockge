@@ -16,7 +16,7 @@
                     @click.self="onBackdropClick"
                     @keydown="onKeydown"
                 >
-                    <div class="modal-dialog" :class="dialogClass">
+                    <div class="modal-dialog" :class="[dialogClasses, dialogClass]">
                         <div class="modal-content">
                             <div v-if="!hideHeader" class="modal-header">
                                 <h5 v-if="hasTitle" :id="titleId" class="modal-title">
@@ -93,6 +93,8 @@ const props = withDefaults(defineProps<{
     size?: "sm" | "md" | "lg";
     centered?: boolean;
     closeLabel?: string;
+    /** Extra classes for .modal-dialog, for dialogs with their own look */
+    dialogClass?: string;
 }>(), {
     closeLabel: "Close",
     title: undefined,
@@ -101,6 +103,7 @@ const props = withDefaults(defineProps<{
     okVariant: "primary",
     cancelTitle: undefined,
     size: "md",
+    dialogClass: undefined,
 });
 
 const emit = defineEmits<{
@@ -121,7 +124,7 @@ let returnFocusTo: HTMLElement | null = null;
 let isOpen = false;
 
 const hasTitle = computed(() => !!props.title || !!slots.title);
-const dialogClass = computed(() => ({
+const dialogClasses = computed(() => ({
     "modal-sm": props.size === "sm",
     "modal-lg": props.size === "lg",
     "modal-dialog-centered": props.centered,

@@ -150,5 +150,21 @@
     "envVarCode": "DOCKGE_ENABLE_CONSOLE=true",
     "confirmLeaveStack": "You are currently editing a stack. Are you sure you want to leave?",
     "More actions": "More actions",
-    "Show details": "Show details"
+    "Show details": "Show details",
+    "commandPalette": "Command palette",
+    "commandPalettePlaceholder": "Search stacks, pages and actions…",
+    "noResults": "No results",
+    "paletteNavigate": "navigate",
+    "paletteRun": "run",
+    "paletteCommandsOnly": "Type > for actions only",
+    "paletteActions": "Actions",
+    "paletteStacks": "Stacks",
+    "paletteGoTo": "Go to",
+    "paletteNewStack": "New stack",
+    "paletteRestartService": "Restart service {0}",
+    "search": "Search",
+    "stacks": "Stacks",
+    "all": "All",
+    "Status": "Status",
+    "Navigation": "Navigation"
 }
