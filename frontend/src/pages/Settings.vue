@@ -43,9 +43,22 @@
 </template>
 
 <script>
+import { computed, reactive } from "vue";
 import { useRoute } from "vue-router";
+import { SETTINGS_CONTEXT } from "../components/settings/context";
 
 export default {
+
+    provide() {
+        // For the sub-pages, see components/settings/context.ts
+        return {
+            [SETTINGS_CONTEXT]: reactive({
+                settings: computed(() => this.settings),
+                settingsLoaded: computed(() => this.settingsLoaded),
+                saveSettings: (callback, currentPassword) => this.saveSettings(callback, currentPassword),
+            }),
+        };
+    },
     data() {
         return {
             show: true,

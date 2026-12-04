@@ -21,7 +21,13 @@
 </template>
 
 <script>
+import { SERVICE_CONTEXT } from "./stack/context";
+
+/** List of selects, editing one array field of the service of the enclosing Container */
 export default {
+    inject: {
+        serviceContext: { from: SERVICE_CONTEXT },
+    },
     props: {
         name: {
             type: String,
@@ -64,7 +70,7 @@ export default {
         },
 
         service() {
-            return this.$parent.$parent.service;
+            return this.serviceContext.service;
         },
 
         valid() {

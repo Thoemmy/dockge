@@ -30,6 +30,7 @@
 </template>
 
 <script>
+import { SETTINGS_CONTEXT } from "./context";
 import CodeMirror from "vue-codemirror6";
 import { python } from "@codemirror/lang-python"; // good enough for .env key=value highlighting
 import { dracula as editorTheme } from "thememirror";
@@ -40,6 +41,9 @@ export default {
     name: "GlobalEnv",
     components: {
         CodeMirror,
+    },
+    inject: {
+        settingsContext: { from: SETTINGS_CONTEXT },
     },
 
     setup() {
@@ -63,13 +67,13 @@ export default {
 
     computed: {
         settings() {
-            return this.$parent.$parent.$parent.settings;
+            return this.settingsContext.settings;
         },
         saveSettings() {
-            return this.$parent.$parent.$parent.saveSettings;
+            return this.settingsContext.saveSettings;
         },
         settingsLoaded() {
-            return this.$parent.$parent.$parent.settingsLoaded;
+            return this.settingsContext.settingsLoaded;
         },
     },
 

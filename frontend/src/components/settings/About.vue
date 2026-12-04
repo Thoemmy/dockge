@@ -26,16 +26,20 @@
 </template>
 
 <script>
+import { SETTINGS_CONTEXT } from "./context";
 export default {
+    inject: {
+        settingsContext: { from: SETTINGS_CONTEXT },
+    },
     computed: {
         settings() {
-            return this.$parent.$parent.$parent.settings;
+            return this.settingsContext.settings;
         },
         saveSettings() {
-            return this.$parent.$parent.$parent.saveSettings;
+            return this.settingsContext.saveSettings;
         },
         settingsLoaded() {
-            return this.$parent.$parent.$parent.settingsLoaded;
+            return this.settingsContext.settingsLoaded;
         },
     },
 

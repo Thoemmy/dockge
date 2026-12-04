@@ -1,63 +1,11 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <h1 v-if="isAdd" class="mb-3">{{ $t("compose") }}</h1>
-            <h1 v-else class="mb-3">
-                <Uptime :stack="globalStack" :pill="true" /> {{ stack.name }}
-                <span v-if="$root.agentCount > 1 && endpoint !== ''" class="agent-name">
-                    ({{ endpointDisplay }})
-                </span>
-            </h1>
+            <StackHeader />
 
-            <div v-if="stack.isManagedByDockge" class="mb-3">
-                <DkButtonGroup class="me-2">
-                    <DkButton v-if="isEditMode" variant="primary" icon="rocket" :disabled="processing" @click="deployStack">
-                        {{ $t("deployStack") }}
-                    </DkButton>
+            <StackToolbar v-if="stack.isManagedByDockge" />
 
-                    <DkButton v-if="isEditMode" icon="save" :disabled="processing" @click="saveStack">
-                        {{ $t("saveStackDraft") }}
-                    </DkButton>
-
-                    <DkButton v-if="!isEditMode" variant="secondary" icon="pen" :disabled="processing" @click="enableEditMode">
-                        {{ $t("editStack") }}
-                    </DkButton>
-
-                    <DkButton v-if="!isEditMode && !active" variant="primary" icon="play" :disabled="processing" @click="startStack">
-                        {{ $t("startStack") }}
-                    </DkButton>
-
-                    <DkButton v-if="!isEditMode && active" icon="rotate" :disabled="processing" @click="restartStack">
-                        {{ $t("restartStack") }}
-                    </DkButton>
-
-                    <DkButton v-if="!isEditMode" icon="cloud-arrow-down" :disabled="processing" @click="updateStack">
-                        {{ $t("updateStack") }}
-                    </DkButton>
-
-                    <DkButton v-if="!isEditMode && active" icon="stop" :disabled="processing" @click="stopStack">
-                        {{ $t("stopStack") }}
-                    </DkButton>
-
-                    <DkMenu class="btn-group" :aria-label="$t('More actions')">
-                        <DkMenuItem icon="stop" @click="downStack">
-                            {{ $t("downStack") }}
-                        </DkMenuItem>
-                    </DkMenu>
-                </DkButtonGroup>
-
-                <DkButton v-if="isEditMode && !isAdd" :disabled="processing" @click="discardStack">{{ $t("discardStack") }}</DkButton>
-                <DkButton v-if="!isEditMode" variant="danger" icon="trash" :disabled="processing" @click="showDeleteDialog = !showDeleteDialog">
-                    {{ $t("deleteStack") }}
-                </DkButton>
-            </div>
-
-            <!-- URLs -->
-            <div v-if="urls.length > 0" class="mb-3">
-                <DkBadge v-for="(urlItem, index) in urls" :key="index" tone="secondary" class="me-2" :href="urlItem.url" target="_blank">
-                    {{ urlItem.display }}
-                </DkBadge>
-            </div>
+            <StackUrls />
 
             <!-- Progress Terminal -->
             <transition name="slide-fade" appear>
@@ -74,74 +22,11 @@
 
             <div v-if="stack.isManagedByDockge" class="row">
                 <div class="col-lg-6">
-                    <!-- General -->
-                    <div v-if="isAdd">
-                        <h4 class="mb-3">{{ $t("general") }}</h4>
-                        <div class="shadow-box big-padding mb-3">
-                            <!-- Stack Name -->
-                            <div>
-                                <label for="name" class="form-label">{{ $t("stackName") }}</label>
-                                <input id="name" v-model="stack.name" type="text" class="form-control" required @blur="stackNameToLowercase">
-                                <div class="form-text">{{ $t("Lowercase only") }}</div>
-                            </div>
+                    <StackGeneralForm v-if="isAdd" />
 
-                            <!-- Endpoint -->
-                            <div class="mt-3">
-                                <label for="name" class="form-label">{{ $t("dockgeAgent") }}</label>
-                                <select v-model="stack.endpoint" class="form-select">
-                                    <option v-for="(agent, agentEndpoint) in $root.agentList" :key="agentEndpoint" :value="agentEndpoint" :disabled="$root.agentStatusList[agentEndpoint] != 'online'">
-                                        ({{ $root.agentStatusList[agentEndpoint] }}) {{ (agent.name !== '') ? agent.name : agent.url || $t("Current") }}
-                                    </option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
+                    <StackContainerList />
 
-                    <!-- Containers -->
-                    <h4 class="mb-3">{{ $tc("container", 2) }}</h4>
-
-                    <div v-if="isEditMode" class="input-group mb-3">
-                        <input
-                            v-model="newContainerName"
-                            :placeholder="$t(`New Container Name...`)"
-                            class="form-control"
-                            @keyup.enter="addContainer"
-                        />
-                        <button class="btn btn-primary" @click="addContainer">
-                            {{ $t("addContainer") }}
-                        </button>
-                    </div>
-
-                    <div ref="containerList">
-                        <Container
-                            v-for="(service, name) in jsonConfig.services"
-                            :key="name"
-                            :name="name"
-                            :is-edit-mode="isEditMode"
-                            :first="name === Object.keys(jsonConfig.services)[0]"
-                            :serviceStatus="serviceStatusList[name]"
-                            :dockerStats="dockerStats"
-                            @start-service="startService"
-                            @stop-service="stopService"
-                            @restart-service="restartService"
-                        />
-                    </div>
-
-                    <button v-if="false && isEditMode && jsonConfig.services && Object.keys(jsonConfig.services).length > 0" class="btn btn-normal mb-3" @click="addContainer">{{ $t("addContainer") }}</button>
-
-                    <!-- General -->
-                    <div v-if="isEditMode">
-                        <h4 class="mb-3">{{ $t("extra") }}</h4>
-                        <div class="shadow-box big-padding mb-3">
-                            <!-- URLs -->
-                            <div class="mb-4">
-                                <label class="form-label">
-                                    {{ $tc("url", 2) }}
-                                </label>
-                                <ArrayInput name="urls" :display-name="$t('url')" placeholder="https://" object-type="x-dockge" />
-                            </div>
-                        </div>
-                    </div>
+                    <StackExtraUrls v-if="isEditMode" />
 
                     <!-- Combined Terminal Output -->
                     <div v-show="!isEditMode">
@@ -158,92 +43,20 @@
                     </div>
                 </div>
                 <div class="col-lg-6">
-                    <h4 class="mb-3">{{ stack.composeFileName }}</h4>
+                    <StackEditors />
 
-                    <!-- YAML editor -->
-                    <div class="shadow-box mb-3 editor-box" :class="{'edit-mode' : isEditMode}">
-                        <code-mirror
-                            ref="editor"
-                            v-model="stack.composeYAML"
-                            :extensions="extensions"
-                            minimal
-                            wrap="true"
-                            dark="true"
-                            tab="true"
-                            :disabled="!isEditMode"
-                            :hasFocus="editorFocus"
-                            @change="yamlCodeChange"
-                        />
-                    </div>
-                    <div v-if="isEditMode" class="mb-3">
-                        {{ yamlError }}
-                    </div>
-
-                    <!-- ENV editor -->
-                    <div v-if="isEditMode">
-                        <h4 class="mb-3">.env</h4>
-                        <div class="shadow-box mb-3 editor-box" :class="{'edit-mode' : isEditMode}">
-                            <code-mirror
-                                ref="editor"
-                                v-model="stack.composeENV"
-                                :extensions="extensionsEnv"
-                                minimal
-                                wrap="true"
-                                dark="true"
-                                tab="true"
-                                :disabled="!isEditMode"
-                                :hasFocus="editorFocus"
-                                @change="yamlCodeChange"
-                            />
-                        </div>
-                    </div>
-
-                    <div v-if="isEditMode">
-                        <!-- Volumes -->
-                        <div v-if="false">
-                            <h4 class="mb-3">{{ $tc("volume", 2) }}</h4>
-                            <div class="shadow-box big-padding mb-3">
-                            </div>
-                        </div>
-
-                        <!-- Networks -->
-                        <h4 class="mb-3">{{ $tc("network", 2) }}</h4>
-                        <div class="shadow-box big-padding mb-3">
-                            <NetworkInput />
-                        </div>
-                    </div>
-
-                    <!-- <div class="shadow-box big-padding mb-3">
-                        <div class="mb-3">
-                            <label for="name" class="form-label"> Search Templates</label>
-                            <input id="name" v-model="name" type="text" class="form-control" placeholder="Search..." required>
-                        </div>
-
-                        <prism-editor v-if="false" v-model="yamlConfig" class="yaml-editor" :highlight="highlighter" line-numbers @input="yamlCodeChange"></prism-editor>
-                    </div>-->
+                    <StackNetworks v-if="isEditMode" />
                 </div>
             </div>
 
             <div v-if="!stack.isManagedByDockge && !processing">
                 {{ $t("stackNotManagedByDockgeMsg") }}
             </div>
-
-            <!-- Delete Dialog -->
-            <DkModal v-model="showDeleteDialog" :aria-label="$t('deleteStack')" :cancel-title="$t('cancel')" :ok-title="$t('deleteStack')" ok-variant="danger" @ok="deleteDialog">
-                {{ $t("deleteStackMsg") }}
-            </DkModal>
         </div>
     </transition>
 </template>
 
 <script>
-import CodeMirror from "vue-codemirror6";
-import { yaml } from "@codemirror/lang-yaml";
-import { python } from "@codemirror/lang-python";
-import { dracula as editorTheme } from "thememirror";
-import { lineNumbers, EditorView } from "@codemirror/view";
-import { parseDocument, Document } from "yaml";
-
 import {
     COMBINED_TERMINAL_COLS,
     COMBINED_TERMINAL_ROWS,
@@ -253,13 +66,16 @@ import {
     PROGRESS_TERMINAL_ROWS,
     RUNNING
 } from "../../../common/util-common";
-import NetworkInput from "../components/NetworkInput.vue";
-import DkButton from "../components/ui/DkButton.vue";
-import DkButtonGroup from "../components/ui/DkButtonGroup.vue";
-import DkBadge from "../components/ui/DkBadge.vue";
-import DkMenu from "../components/ui/DkMenu.vue";
-import DkMenuItem from "../components/ui/DkMenuItem.vue";
-import DkModal from "../components/ui/DkModal.vue";
+import { parseDocument, Document } from "yaml";
+import StackHeader from "../components/stack/StackHeader.vue";
+import StackToolbar from "../components/stack/StackToolbar.vue";
+import StackUrls from "../components/stack/StackUrls.vue";
+import StackGeneralForm from "../components/stack/StackGeneralForm.vue";
+import StackContainerList from "../components/stack/StackContainerList.vue";
+import StackExtraUrls from "../components/stack/StackExtraUrls.vue";
+import StackEditors from "../components/stack/StackEditors.vue";
+import StackNetworks from "../components/stack/StackNetworks.vue";
+import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import dotenv from "dotenv";
 import { ref } from "vue";
 
@@ -280,14 +96,20 @@ let dockerStatsTimeout = null;
 
 export default {
     components: {
-        NetworkInput,
-        CodeMirror,
-        DkButton,
-        DkButtonGroup,
-        DkBadge,
-        DkMenu,
-        DkMenuItem,
-        DkModal,
+        StackHeader,
+        StackToolbar,
+        StackUrls,
+        StackGeneralForm,
+        StackContainerList,
+        StackExtraUrls,
+        StackEditors,
+        StackNetworks,
+    },
+    provide() {
+        // Shared state for the section components, see components/stack/context.ts
+        return {
+            [STACK_CONTEXT]: createStackContext(this),
+        };
     },
     beforeRouteUpdate(to, from, next) {
         this.exitConfirm(next);
@@ -296,30 +118,9 @@ export default {
         this.exitConfirm(next);
     },
     setup() {
+        // Set by the code editors (StackEditors) through the stack context
         const editorFocus = ref(false);
-
-        const focusEffectHandler = (state, focusing) => {
-            editorFocus.value = focusing;
-            return null;
-        };
-
-        const extensions = [
-            editorTheme,
-            yaml(),
-            lineNumbers(),
-            EditorView.focusChangeEffect.of(focusEffectHandler)
-        ];
-
-        const extensionsEnv = [
-            editorTheme,
-            python(),
-            lineNumbers(),
-            EditorView.focusChangeEffect.of(focusEffectHandler)
-        ];
-
-        return { extensions,
-            extensionsEnv,
-            editorFocus };
+        return { editorFocus };
     },
     yamlDoc: null,  // For keeping the yaml comments
     data() {
@@ -339,8 +140,6 @@ export default {
             dockerStats: {},
             isEditMode: false,
             submitted: false,
-            showDeleteDialog: false,
-            newContainerName: "",
             stopServiceStatusTimeout: false,
             stopDockerStatsTimeout: false,
         };
@@ -348,33 +147,6 @@ export default {
     computed: {
         endpointDisplay() {
             return this.$root.endpointDisplayFunction(this.endpoint);
-        },
-
-        urls() {
-            if (!this.envsubstJSONConfig["x-dockge"] || !this.envsubstJSONConfig["x-dockge"].urls || !Array.isArray(this.envsubstJSONConfig["x-dockge"].urls)) {
-                return [];
-            }
-
-            let urls = [];
-            for (const url of this.envsubstJSONConfig["x-dockge"].urls) {
-                let display;
-                try {
-                    let obj = new URL(url);
-                    let pathname = obj.pathname;
-                    if (pathname === "/") {
-                        pathname = "";
-                    }
-                    display = obj.host + pathname + obj.search;
-                } catch (e) {
-                    display = url;
-                }
-
-                urls.push({
-                    display,
-                    url,
-                });
-            }
-            return urls;
         },
 
         isAdd() {
@@ -702,7 +474,7 @@ export default {
             });
         },
 
-        deleteDialog() {
+        deleteStack() {
             this.$root.emitAgent(this.endpoint, "deleteStack", this.stack.name, (res) => {
                 this.$root.toastRes(res);
                 if (res.ok) {
@@ -771,34 +543,6 @@ export default {
             this.isEditMode = true;
         },
 
-        checkYAML() {
-
-        },
-
-        addContainer() {
-            this.checkYAML();
-
-            if (this.jsonConfig.services[this.newContainerName]) {
-                this.$root.toastError("Container name already exists");
-                return;
-            }
-
-            if (!this.newContainerName) {
-                this.$root.toastError("Container name cannot be empty");
-                return;
-            }
-
-            this.jsonConfig.services[this.newContainerName] = {
-                restart: "unless-stopped",
-            };
-            this.newContainerName = "";
-            let element = this.$refs.containerList.lastElementChild;
-            element.scrollIntoView({
-                block: "start",
-                behavior: "smooth"
-            });
-        },
-
         stackNameToLowercase() {
             this.stack.name = this.stack?.name?.toLowerCase();
         },
@@ -848,10 +592,5 @@ export default {
 <style scoped lang="scss">
 .terminal {
     height: 200px;
-}
-
-.agent-name {
-    font-size: var(--dk-font-size-sm);
-    color: var(--dk-color-text-muted);
 }
 </style>
