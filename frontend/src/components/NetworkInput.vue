@@ -44,7 +44,13 @@
 </template>
 
 <script>
+import { STACK_CONTEXT } from "./stack/context";
+
+/** Editor for the stack's top-level networks */
 export default {
+    inject: {
+        stackContext: { from: STACK_CONTEXT },
+    },
     data() {
         return {
             networkList: [],
@@ -55,19 +61,19 @@ export default {
     },
     computed: {
         jsonConfig() {
-            return this.$parent.$parent.jsonConfig;
+            return this.stackContext.jsonConfig;
         },
 
         stack() {
-            return this.$parent.$parent.stack;
+            return this.stackContext.stack;
         },
 
         editorFocus() {
-            return this.$parent.$parent.editorFocus;
+            return this.stackContext.editorFocus;
         },
 
         endpoint() {
-            return this.$parent.$parent.endpoint;
+            return this.stackContext.endpoint;
         },
     },
     watch: {

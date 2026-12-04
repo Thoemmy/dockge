@@ -1,5 +1,5 @@
 <template>
-    <div class="shadow-box mb-3" :style="boxStyle">
+    <div class="shadow-box mb-3" :class="{ 'page-mode': filters }" :style="boxStyle">
         <div class="list-header">
             <div class="header-top">
                 <!-- TODO -->
@@ -24,9 +24,19 @@
                 </div>
             </div>
 
-            <!-- TODO -->
-            <div v-if="false" class="header-filter">
-                <!--<StackListFilter :filterState="filterState" @update-filter="updateFilter" />-->
+            <!-- Status filter chips (stacks page) -->
+            <div v-if="filters" class="status-filters" role="group" :aria-label="$t('Status')">
+                <button
+                    v-for="item in statusFilters"
+                    :key="item.value"
+                    type="button"
+                    class="status-chip"
+                    :class="{ active: statusFilter === item.value }"
+                    :aria-pressed="statusFilter === item.value"
+                    @click="statusFilter = item.value"
+                >
+                    {{ item.label }} <span class="status-chip__count">{{ item.count }}</span>
+                </button>
             </div>
 
             <!-- TODO: Selection Controls -->
@@ -92,10 +102,16 @@ export default {
         scrollbar: {
             type: Boolean,
         },
+        /** Full-page list with status filter chips, instead of the sticky sidebar */
+        filters: {
+            type: Boolean,
+        },
     },
     data() {
         return {
             searchText: "",
+            /** "all", or a group from statusGroup() */
+            statusFilter: "all",
             selectMode: false,
             selectAll: false,
             disableSelectAllWatcher: false,
@@ -117,6 +133,9 @@ export default {
          * @returns {object} Style for stack list
          */
         boxStyle() {
+            if (this.filters) {
+                return {};
+            }
             if (window.innerWidth > 550) {
                 return {
                     height: `calc(100vh - 160px + ${this.windowTop}px)`,
@@ -162,7 +181,10 @@ export default {
                         .length > 0;
                 }
 
-                return searchTextMatch && activeMatch && tagsMatch;
+                // filter by status chip
+                const statusMatch = this.statusFilter === "all" || this.statusGroup(stack) === this.statusFilter;
+
+                return searchTextMatch && activeMatch && tagsMatch && statusMatch;
             });
 
             result.sort((m1, m2) => {
@@ -231,7 +253,31 @@ export default {
             return document.body.classList.contains("dark");
         },
 
+        /**
+         * Chips for the status filter, with the number of stacks in each
+         * @returns {object[]} Value, label and count per chip
+         */
+        statusFilters() {
+            const stacks = Object.values(this.$root.completeStackList);
+            const count = (group) => stacks.filter(stack => this.statusGroup(stack) === group).length;
+            return [
+                {
+                    value: "all",
+                    label: this.$t("all"),
+                    count: stacks.length,
+                },
+                ...[ "active", "exited", "inactive" ].map(group => ({
+                    value: group,
+                    label: this.$t(group),
+                    count: count(group),
+                })),
+            ];
+        },
+
         stackListStyle() {
+            if (this.filters) {
+                return {};
+            }
             //let listHeaderHeight = 107;
             let listHeaderHeight = 60;
 
@@ -295,6 +341,20 @@ export default {
         window.removeEventListener("scroll", this.onScroll);
     },
     methods: {
+        /**
+         * Which status chip a stack falls under, matching its badge
+         * @param {object} stack Stack
+         * @returns {string} "active", "exited" or "inactive"
+         */
+        statusGroup(stack) {
+            if (stack.status === RUNNING) {
+                return "active";
+            } else if (stack.status === EXITED) {
+                return "exited";
+            }
+            return "inactive";
+        },
+
         /**
          * Handle user scroll
          * @returns {void}
@@ -392,6 +452,48 @@ export default {
     height: calc(100vh - 150px);
     position: sticky;
     top: 10px;
+
+    &.page-mode {
+        height: auto;
+        position: static;
+
+        .list-header {
+            margin: -10px -10px 10px;
+            padding: 10px;
+        }
+
+        .search-wrapper {
+            min-width: 0;
+        }
+    }
+}
+
+.status-filters {
+    display: flex;
+    gap: var(--dk-space-2);
+    overflow-x: auto;
+    padding: var(--dk-space-2) 0 var(--dk-space-1);
+}
+
+.status-chip {
+    flex: none;
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-pill);
+    background: transparent;
+    color: var(--dk-color-text);
+    padding: var(--dk-space-1) var(--dk-space-3);
+    font-size: var(--dk-font-size-sm);
+
+    &.active {
+        background: var(--dk-color-selected);
+        border-color: var(--dk-color-accent);
+        color: var(--dk-color-text-strong);
+    }
+}
+
+.status-chip__count {
+    color: var(--dk-color-text-muted);
+    margin-left: var(--dk-space-1);
 }
 
 .small-padding {

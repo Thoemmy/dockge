@@ -1,5 +1,4 @@
 <template>
-    <!-- Plain element on purpose: child inputs reach this component via $parent.$parent -->
     <div class="shadow-box big-padding mb-3 container">
         <div class="row">
             <div class="col-5">
@@ -183,12 +182,13 @@
 </template>
 
 <script>
-import { defineComponent } from "vue";
+import { computed, defineComponent, reactive } from "vue";
 import { parseDockerPort } from "../../../common/util-common";
 import DockerStat from "./DockerStat.vue";
 import DkButton from "./ui/DkButton.vue";
 import DkButtonGroup from "./ui/DkButtonGroup.vue";
 import DkBadge from "./ui/DkBadge.vue";
+import { SERVICE_CONTEXT, STACK_CONTEXT } from "./stack/context";
 
 export default defineComponent({
     components: {
@@ -196,6 +196,17 @@ export default defineComponent({
         DkButton,
         DkButtonGroup,
         DkBadge,
+    },
+    inject: {
+        stackContext: { from: STACK_CONTEXT },
+    },
+    provide() {
+        // The service this card edits, for ArrayInput and ArraySelect
+        return {
+            [SERVICE_CONTEXT]: reactive({
+                service: computed(() => this.service),
+            }),
+        };
     },
     props: {
         name: {
@@ -274,15 +285,15 @@ export default defineComponent({
         },
 
         endpoint() {
-            return this.$parent.$parent.endpoint;
+            return this.stackContext.endpoint;
         },
 
         stack() {
-            return this.$parent.$parent.stack;
+            return this.stackContext.stack;
         },
 
         stackName() {
-            return this.$parent.$parent.stack.name;
+            return this.stackContext.stack.name;
         },
 
         service() {
@@ -297,11 +308,11 @@ export default defineComponent({
         },
 
         jsonObject() {
-            return this.$parent.$parent.jsonConfig;
+            return this.stackContext.jsonConfig;
         },
 
         envsubstJSONConfig() {
-            return this.$parent.$parent.envsubstJSONConfig;
+            return this.stackContext.envsubstJSONConfig;
         },
 
         envsubstService() {

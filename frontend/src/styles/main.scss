@@ -307,6 +307,32 @@ optgroup {
 }
 
 /*
+ * Accent surfaces. The accent is a light blue in both themes, so text on it
+ * is dark (--dk-color-text-on-accent) in both.
+ */
+.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
+    color: var(--dk-color-text-on-accent);
+    background: var(--dk-gradient-accent);
+
+    &:hover {
+        background: var(--dk-gradient-accent-active);
+    }
+}
+
+.bg-primary {
+    color: var(--dk-color-text-on-accent);
+    background: var(--dk-gradient-accent);
+}
+
+.btn-warning {
+    color: var(--dk-color-text-on-accent);
+
+    &:hover, &:active, &:focus, &.active {
+        color: var(--dk-color-text-on-accent);
+    }
+}
+
+/*
  * Dark-only Bootstrap overrides.
  * These deviate from Bootstrap's own dark styling on purpose and have no light
  * counterpart, so they can't be expressed as a token swap.
@@ -340,30 +366,8 @@ optgroup {
         background-color: var(--dk-color-surface);
     }
 
-    .nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-        color: var(--dk-color-text-on-accent);
-        background: var(--dk-gradient-accent);
-
-        &:hover {
-            background: var(--dk-gradient-accent-active);
-        }
-    }
-
-    .bg-primary {
-        color: var(--dk-color-text-on-accent);
-        background: var(--dk-gradient-accent);
-    }
-
     .btn-secondary {
         color: white;
-    }
-
-    .btn-warning {
-        color: var(--dk-color-text-on-accent);
-
-        &:hover, &:active, &:focus, &.active {
-            color: var(--dk-color-text-on-accent);
-        }
     }
 
     .btn-close {
@@ -606,3 +610,8 @@ code {
 
 // Localization
 @import "localization.scss";
+
+// Keep toasts above the mobile tab bar (the container is outside the app root)
+body.mobile .Vue-Toastification__container.bottom-right {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+}

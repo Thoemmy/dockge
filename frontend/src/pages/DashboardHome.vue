@@ -377,7 +377,7 @@ table {
 
 .remove-agent {
     cursor: pointer;
-    color: rgba(255, 255, 255, 0.3);
+    color: var(--dk-color-icon-action);
 }
 
 .agent {

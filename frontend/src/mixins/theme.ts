@@ -2,8 +2,10 @@ import { defineComponent } from "vue";
 
 export default defineComponent({
     data() {
+        const systemQuery = window.matchMedia("(prefers-color-scheme: dark)");
         return {
-            system: (window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light",
+            systemQuery,
+            system: systemQuery.matches ? "dark" : "light",
             userTheme: localStorage.theme,
             statusPageTheme: "light",
             forceStatusPageTheme: false,
@@ -61,9 +63,25 @@ export default defineComponent({
 
         document.body.classList.add(this.theme);
         this.updateThemeColorMeta();
+
+        // "Auto" follows the system setting live
+        this.systemQuery.addEventListener("change", this.onSystemThemeChange);
+    },
+
+    unmounted() {
+        this.systemQuery.removeEventListener("change", this.onSystemThemeChange);
     },
 
     methods: {
+        /**
+         * Track the system colour scheme
+         * @param event Media query change
+         * @returns {void}
+         */
+        onSystemThemeChange(event: MediaQueryListEvent) {
+            this.system = event.matches ? "dark" : "light";
+        },
+
         /**
          * Update the theme color meta tag
          * @returns {void}
@@ -71,7 +89,7 @@ export default defineComponent({
         updateThemeColorMeta() {
             // The colour comes from the `--dk-theme-color` design token (styles/tokens.scss)
             const tokenColor = getComputedStyle(document.body).getPropertyValue("--dk-theme-color").trim();
-            const fallback = (this.theme === "dark") ? "#161B22" : "#5cdd8b";
+            const fallback = (this.theme === "dark") ? "#161b22" : "#ffffff";
             document.querySelector("#theme-color").setAttribute("content", tokenColor || fallback);
         }
     }

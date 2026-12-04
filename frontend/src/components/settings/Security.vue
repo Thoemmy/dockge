@@ -125,6 +125,7 @@
 </template>
 
 <script>
+import { SETTINGS_CONTEXT } from "./context";
 import Confirm from "../../components/Confirm.vue";
 import TwoFADialog from "../../components/TwoFADialog.vue";
 
@@ -132,6 +133,9 @@ export default {
     components: {
         Confirm,
         TwoFADialog
+    },
+    inject: {
+        settingsContext: { from: SETTINGS_CONTEXT },
     },
 
     data() {
@@ -147,13 +151,13 @@ export default {
 
     computed: {
         settings() {
-            return this.$parent.$parent.$parent.settings;
+            return this.settingsContext.settings;
         },
         saveSettings() {
-            return this.$parent.$parent.$parent.saveSettings;
+            return this.settingsContext.saveSettings;
         },
         settingsLoaded() {
-            return this.$parent.$parent.$parent.settingsLoaded;
+            return this.settingsContext.settingsLoaded;
         }
     },
 

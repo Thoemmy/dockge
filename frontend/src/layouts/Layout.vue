@@ -16,6 +16,12 @@
                 <span class="fs-4 title">Dockge</span>
             </router-link>
 
+            <button v-if="$root.loggedIn" type="button" class="palette-trigger me-3" :aria-label="$t('commandPalette')" @click="openPalette">
+                <font-awesome-icon icon="search" aria-hidden="true" />
+                <span class="palette-trigger__text">{{ $t("search") }}</span>
+                <kbd class="palette-trigger__kbd" aria-hidden="true">{{ shortcutLabel }}</kbd>
+            </button>
+
             <DkButton v-if="hasNewVersion" href="https://github.com/louislam/dockge/releases" target="_blank" variant="warning" icon="arrow-alt-circle-up" class="me-3">
                 {{ $t("newUpdate") }}
             </DkButton>
@@ -68,6 +74,17 @@
             </ul>
         </header>
 
+        <!-- Mobile header -->
+        <header v-else class="mobile-header">
+            <router-link to="/" class="mobile-header__brand text-decoration-none">
+                <object width="28" height="28" data="/icon.svg" aria-hidden="true" />
+                <span class="title">Dockge</span>
+            </router-link>
+            <button v-if="$root.loggedIn" type="button" class="mobile-header__search" :aria-label="$t('commandPalette')" @click="openPalette">
+                <font-awesome-icon icon="search" />
+            </button>
+        </header>
+
         <main>
             <div v-if="$root.socketIO.connecting" class="container mt-5">
                 <h4>{{ $t("connecting...") }}</h4>
@@ -76,11 +93,34 @@
             <router-view v-if="$root.loggedIn" />
             <Login v-if="! $root.loggedIn && $root.allowLoginDialog" />
         </main>
+
+        <!-- Mobile tab bar -->
+        <nav v-if="$root.isMobile && $root.loggedIn" class="bottom-nav" :aria-label="$t('Navigation')">
+            <router-link to="/stacks" :class="{ active: isStacksRoute }">
+                <div><font-awesome-icon icon="layer-group" /></div>
+                {{ $t("stacks") }}
+            </router-link>
+            <router-link to="/" active-class="dk-parent-active">
+                <div><font-awesome-icon icon="home" /></div>
+                {{ $t("home") }}
+            </router-link>
+            <router-link to="/console">
+                <div><font-awesome-icon icon="terminal" /></div>
+                {{ $t("console") }}
+            </router-link>
+            <router-link to="/settings">
+                <div><font-awesome-icon icon="cog" /></div>
+                {{ $t("Settings") }}
+            </router-link>
+        </nav>
+
+        <CommandPalette v-if="$root.loggedIn" ref="palette" />
     </div>
 </template>
 
 <script>
 import Login from "../components/Login.vue";
+import CommandPalette from "../components/palette/CommandPalette.vue";
 import DkButton from "../components/ui/DkButton.vue";
 import DkMenu from "../components/ui/DkMenu.vue";
 import DkMenuItem from "../components/ui/DkMenuItem.vue";
@@ -92,6 +132,7 @@ export default {
 
     components: {
         Login,
+        CommandPalette,
         DkButton,
         DkMenu,
         DkMenuItem,
@@ -112,6 +153,16 @@ export default {
             classes[this.$root.theme] = true;
             classes["mobile"] = this.$root.isMobile;
             return classes;
+        },
+
+        /** The stack list and stack pages, for the mobile "Stacks" tab */
+        isStacksRoute() {
+            return this.$route.path === "/stacks" || this.$route.path.startsWith("/compose");
+        },
+
+        /** Shortcut shown on the search button */
+        shortcutLabel() {
+            return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
         },
 
         hasNewVersion() {
@@ -137,6 +188,10 @@ export default {
     },
 
     methods: {
+        openPalette() {
+            this.$refs.palette?.open();
+        },
+
         scanFolder() {
             this.$root.emitAgent(ALL_ENDPOINTS, "requestStackList", (res) => {
                 this.$root.toastRes(res);
@@ -174,7 +229,7 @@ export default {
         height: 100%;
         padding: 8px 10px 0;
         font-size: var(--dk-font-size-sm);
-        color: var(--dk-color-text-faint);
+        color: var(--dk-color-text-muted);
         overflow: hidden;
         text-decoration: none;
 
@@ -191,6 +246,73 @@ export default {
 
 main {
     min-height: calc(100vh - 160px);
+
+    // Room for the tab bar
+    .mobile & {
+        padding-bottom: calc(76px + env(safe-area-inset-bottom));
+    }
+}
+
+.palette-trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    align-self: center;
+    min-width: 200px;
+    height: 40px; // same as the nav pills, so the header keeps its height
+    padding: 0 0.6rem 0 1rem;
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-pill);
+    background-color: var(--dk-color-surface-sunken);
+    color: var(--dk-color-text-muted);
+    transition: border-color var(--dk-duration);
+
+    &:hover {
+        border-color: var(--dk-color-border-strong);
+    }
+}
+
+.palette-trigger .palette-trigger__text {
+    margin-right: auto;
+    color: inherit;
+}
+
+.palette-trigger__kbd {
+    padding: 0 0.45em;
+    border: 1px solid var(--dk-color-border-strong);
+    border-radius: var(--dk-radius-xs);
+    background: transparent;
+    color: var(--dk-color-text-muted);
+    font-family: var(--dk-font-sans);
+    font-size: var(--dk-font-size-xs);
+}
+
+.mobile-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--dk-space-3) var(--dk-space-4);
+    margin-bottom: var(--dk-space-3);
+}
+
+.mobile-header__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    font-size: var(--dk-font-size-lg);
+
+    object {
+        pointer-events: none;
+    }
+}
+
+.mobile-header__search {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: var(--dk-radius-pill);
+    background-color: var(--dk-color-surface-sunken);
+    color: var(--dk-color-text);
 }
 
 header {

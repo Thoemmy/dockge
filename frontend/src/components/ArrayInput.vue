@@ -17,7 +17,20 @@
 </template>
 
 <script>
+import { SERVICE_CONTEXT, STACK_CONTEXT } from "./stack/context";
+
+/**
+ * List of text inputs, editing one array field of either the service of the
+ * enclosing Container (object-type "service") or the stack's `x-dockge` block.
+ */
 export default {
+    inject: {
+        serviceContext: {
+            from: SERVICE_CONTEXT,
+            default: null,
+        },
+        stackContext: { from: STACK_CONTEXT },
+    },
     props: {
         name: {
             type: String,
@@ -65,15 +78,15 @@ export default {
         service() {
             if (this.objectType === "service") {
                 // Used in Container.vue
-                return this.$parent.$parent.service;
+                return this.serviceContext?.service ?? {};
             } else if (this.objectType === "x-dockge") {
 
-                if (!this.$parent.$parent.jsonConfig["x-dockge"]) {
+                if (!this.stackContext.jsonConfig["x-dockge"]) {
                     return {};
                 }
 
-                // Used in Compose.vue
-                return this.$parent.$parent.jsonConfig["x-dockge"];
+                // Used in StackExtraUrls.vue
+                return this.stackContext.jsonConfig["x-dockge"];
             } else {
                 return {};
             }
@@ -103,8 +116,8 @@ export default {
 
             // Create the object if not exists.
             if (this.objectType === "x-dockge") {
-                if (!this.$parent.$parent.jsonConfig["x-dockge"]) {
-                    this.$parent.$parent.jsonConfig["x-dockge"] = {};
+                if (!this.stackContext.jsonConfig["x-dockge"]) {
+                    this.stackContext.jsonConfig["x-dockge"] = {};
                 }
             }
 

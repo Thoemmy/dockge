@@ -1,5 +1,8 @@
 <template>
     <div>
+        <router-link v-if="$root.isMobile && currentPage" to="/settings" class="mobile-back">
+            <font-awesome-icon icon="chevron-left" /> {{ $t("Settings") }}
+        </router-link>
         <h1 v-show="show" class="mb-3">
             {{ $t("Settings") }}
         </h1>
@@ -18,7 +21,7 @@
                     </router-link>
 
                     <!-- Logout Button -->
-                    <a v-if="$root.isMobile && $root.loggedIn && $root.socket.token !== 'autoLogin'" class="logout" @click.prevent="$root.logout">
+                    <a v-if="$root.isMobile && $root.loggedIn && $root.socketIO.token !== 'autoLogin'" class="logout" @click.prevent="$root.logout">
                         <div class="menu-item">
                             <font-awesome-icon icon="sign-out-alt" />
                             {{ $t("Logout") }}
@@ -43,9 +46,22 @@
 </template>
 
 <script>
+import { computed, reactive } from "vue";
 import { useRoute } from "vue-router";
+import { SETTINGS_CONTEXT } from "../components/settings/context";
 
 export default {
+
+    provide() {
+        // For the sub-pages, see components/settings/context.ts
+        return {
+            [SETTINGS_CONTEXT]: reactive({
+                settings: computed(() => this.settings),
+                settingsLoaded: computed(() => this.settingsLoaded),
+                saveSettings: (callback, currentPassword) => this.saveSettings(callback, currentPassword),
+            }),
+        };
+    },
     data() {
         return {
             show: true,
@@ -175,6 +191,14 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.mobile-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dk-space-1);
+    margin-bottom: var(--dk-space-2);
+    text-decoration: none;
+}
+
 .shadow-box-settings {
     padding: 20px;
     min-height: calc(100vh - 155px);
