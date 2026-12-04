@@ -22,6 +22,7 @@ declare module 'vue' {
     DkMenuDivider: typeof import('./src/components/ui/DkMenuDivider.vue')['default']
     DkMenuItem: typeof import('./src/components/ui/DkMenuItem.vue')['default']
     DkModal: typeof import('./src/components/ui/DkModal.vue')['default']
+    DkStatus: typeof import('./src/components/ui/DkStatus.vue')['default']
     DockerStat: typeof import('./src/components/DockerStat.vue')['default']
     General: typeof import('./src/components/settings/General.vue')['default']
     GlobalEnv: typeof import('./src/components/settings/GlobalEnv.vue')['default']

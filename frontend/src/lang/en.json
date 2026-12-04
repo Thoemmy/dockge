@@ -166,5 +166,15 @@
     "stacks": "Stacks",
     "all": "All",
     "Status": "Status",
-    "Navigation": "Navigation"
+    "Navigation": "Navigation",
+    "unknown": "unknown",
+    "newStack": "New stack",
+    "searchStacks": "Search stacks",
+    "thisHost": "This host",
+    "online": "online",
+    "offline": "offline",
+    "connecting": "connecting",
+    "account": "Account",
+    "notManaged": "not managed by Dockge",
+    "Clear": "Clear"
 }

@@ -1,51 +1,15 @@
 <template>
-    <DkBadge :tone="color" pill :class="{ 'fixed-width': fixedWidth }">{{ statusName }}</DkBadge>
+    <DkStatus :status="stack?.status" pill />
 </template>
 
-<script>
-import { statusColor, statusNameShort } from "../../../common/util-common";
-import DkBadge from "./ui/DkBadge.vue";
+<script setup lang="ts">
+/**
+ * A stack's status as a tinted pill with its shape and label.
+ * See ui/DkStatus.vue for the shapes.
+ */
+import DkStatus from "./ui/DkStatus.vue";
 
-export default {
-    components: {
-        DkBadge,
-    },
-    props: {
-        stack: {
-            type: Object,
-            default: null,
-        },
-        fixedWidth: {
-            type: Boolean,
-            default: false,
-        },
-    },
-
-    computed: {
-        uptime() {
-            return this.$t("notAvailableShort");
-        },
-
-        color() {
-            return statusColor(this.stack?.status);
-        },
-
-        statusName() {
-            return this.$t(statusNameShort(this.stack?.status));
-        },
-    },
-};
+defineProps<{
+    stack?: { status?: number } | null;
+}>();
 </script>
-
-<style scoped>
-.badge {
-    min-width: 62px;
-
-}
-
-.fixed-width {
-    width: 62px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-</style>

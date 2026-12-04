@@ -2,7 +2,7 @@
     <div>
         <div class="d-flex align-items-center mb-3">
             <h1 class="mb-0 me-auto">{{ $t("stacks") }}</h1>
-            <DkButton to="/compose" variant="primary" icon="plus">{{ $t("compose") }}</DkButton>
+            <DkButton to="/compose" variant="primary" icon="plus">{{ $t("newStack") }}</DkButton>
         </div>
         <StackList filters />
     </div>

@@ -426,49 +426,6 @@ optgroup {
     opacity: 0;
 }
 
-/*
- * Stack list
- */
-.stack-list {
-    &.scrollbar {
-        overflow-y: auto;
-    }
-
-    @media (max-width: 770px) {
-        &.scrollbar {
-            height: calc(100% - 97px);
-        }
-    }
-
-    .item {
-        display: flex;
-        align-items: center;
-        height: 52px;
-        text-decoration: none;
-        border-radius: var(--dk-radius-md);
-        transition: all ease-in-out var(--dk-duration-fast);
-        width: 100%;
-        padding: 0 8px;
-
-        &.disabled {
-            opacity: 0.3;
-        }
-
-        &:hover {
-            background-color: var(--dk-color-hover);
-        }
-
-        &.active {
-            background-color: var(--dk-color-selected);
-        }
-
-        .title {
-            display: inline-block;
-            margin-top: -4px;
-        }
-    }
-}
-
 [contenteditable=true] {
     transition: all var(--dk-ease-in) var(--dk-duration);
     background-color: var(--dk-color-editable-bg);

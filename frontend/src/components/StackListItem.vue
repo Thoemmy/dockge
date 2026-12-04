@@ -1,18 +1,21 @@
 <template>
-    <router-link :to="url" :class="{ 'dim' : !stack.isManagedByDockge }" class="item">
-        <Uptime :stack="stack" :fixed-width="true" class="me-2" />
-        <div class="title">
-            <span>{{ stackName }}</span>
-        </div>
+    <router-link :to="url" :class="{ dim: !stack.isManagedByDockge, detailed }" class="item">
+        <DkStatus :status="stack.status" hide-label class="item__status" />
+        <span class="item__text">
+            <span class="item__name">{{ stack.name }}</span>
+            <span v-if="detailed" class="item__sub">{{ subtitle }}</span>
+        </span>
+        <font-awesome-icon v-if="detailed" icon="chevron-right" class="item__chevron" aria-hidden="true" />
     </router-link>
 </template>
 
 <script>
-import Uptime from "./Uptime.vue";
+import DkStatus from "./ui/DkStatus.vue";
+import { statusNameShort } from "../../../common/util-common";
 
 export default {
     components: {
-        Uptime
+        DkStatus,
     },
     props: {
         /** Stack this represents */
@@ -20,41 +23,13 @@ export default {
             type: Object,
             default: null,
         },
-        /** If the user is in select mode */
-        isSelectMode: {
+        /** Two-line row with the status written out and a chevron (stacks page) */
+        detailed: {
             type: Boolean,
             default: false,
         },
-        /** How many ancestors are above this stack */
-        depth: {
-            type: Number,
-            default: 0,
-        },
-        /** Callback to determine if stack is selected */
-        isSelected: {
-            type: Function,
-            default: () => {}
-        },
-        /** Callback fired when stack is selected */
-        select: {
-            type: Function,
-            default: () => {}
-        },
-        /** Callback fired when stack is deselected */
-        deselect: {
-            type: Function,
-            default: () => {}
-        },
-    },
-    data() {
-        return {
-            isCollapsed: true,
-        };
     },
     computed: {
-        endpointDisplay() {
-            return this.$root.endpointDisplayFunction(this.stack.endpoint);
-        },
         url() {
             if (this.stack.endpoint) {
                 return `/compose/${this.stack.name}/${this.stack.endpoint}`;
@@ -62,117 +37,78 @@ export default {
                 return `/compose/${this.stack.name}`;
             }
         },
-        depthMargin() {
-            return {
-                marginLeft: `${31 * this.depth}px`,
-            };
-        },
-        stackName() {
-            return this.stack.name;
-        }
-    },
-    watch: {
-        isSelectMode() {
-            // TODO: Resize the heartbeat bar, but too slow
-            // this.$refs.heartbeatBar.resize();
-        }
-    },
-    beforeMount() {
 
-    },
-    methods: {
-        /**
-         * Changes the collapsed value of the current stack and saves
-         * it to local storage
-         * @returns {void}
-         */
-        changeCollapsed() {
-            this.isCollapsed = !this.isCollapsed;
-
-            // Save collapsed value into local storage
-            let storage = window.localStorage.getItem("stackCollapsed");
-            let storageObject = {};
-            if (storage !== null) {
-                storageObject = JSON.parse(storage);
-            }
-            storageObject[`stack_${this.stack.id}`] = this.isCollapsed;
-
-            window.localStorage.setItem("stackCollapsed", JSON.stringify(storageObject));
-        },
-
-        /**
-         * Toggle selection of stack
-         * @returns {void}
-         */
-        toggleSelection() {
-            if (this.isSelected(this.stack.id)) {
-                this.deselect(this.stack.id);
-            } else {
-                this.select(this.stack.id);
-            }
+        /** Status in words, and a note for stacks Dockge doesn't manage */
+        subtitle() {
+            const key = statusNameShort(this.stack.status);
+            const status = key === "?" ? this.$t("unknown") : this.$t(key);
+            return this.stack.isManagedByDockge ? status : `${status} · ${this.$t("notManaged")}`;
         },
     },
 };
 </script>
 
 <style lang="scss" scoped>
-.small-padding {
-    padding-left: 5px !important;
-    padding-right: 5px !important;
-}
-
-.collapse-padding {
-    padding-left: 8px !important;
-    padding-right: 2px !important;
-}
-
 .item {
-    text-decoration: none;
     display: flex;
     align-items: center;
-    min-height: 52px;
-    border-radius: var(--dk-radius-md);
-    transition: all ease-in-out var(--dk-duration-fast);
+    gap: var(--dk-space-3);
     width: 100%;
-    padding: 5px 8px;
-    &.disabled {
-        opacity: 0.3;
-    }
+    min-height: 36px;
+    padding: 6px var(--dk-space-3);
+    border-radius: var(--dk-radius-sm);
+    color: var(--dk-color-text);
+    text-decoration: none;
+    transition: background-color var(--dk-duration-fast);
+
     &:hover {
         background-color: var(--dk-color-hover);
     }
+
+    // The open stack: a tint and an accent bar on the left
     &.active {
         background-color: var(--dk-color-selected);
+        color: var(--dk-color-text-strong);
+        box-shadow: inset 2px 0 0 var(--dk-color-accent);
     }
-    .title {
-        margin-top: -4px;
-    }
-    .endpoint {
-        font-size: var(--dk-font-size-xs);
-        color: var(--dk-color-text-muted);
+
+    &.detailed {
+        min-height: 60px;
+        border-radius: 0;
+        border-bottom: 1px solid var(--dk-color-border);
     }
 }
 
-.collapsed {
-    transform: rotate(-90deg);
+.item__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-right: auto;
 }
 
-.animated {
-    transition: all var(--dk-duration) var(--dk-ease-in);
+.item__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--dk-font-size-md);
+    font-weight: 500;
+
+    .detailed & {
+        font-size: var(--dk-font-size-base);
+    }
 }
 
-.select-input-wrapper {
-    float: left;
-    margin-top: 15px;
-    margin-left: 3px;
-    margin-right: 10px;
-    padding-left: 4px;
-    position: relative;
-    z-index: 15;
+.item__sub {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+
+.item__chevron {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
 }
 
 .dim {
-    opacity: 0.5;
+    opacity: 0.6;
 }
-
 </style>

@@ -34,6 +34,26 @@ export interface PaletteCommand {
 
 export type CommandProvider = () => PaletteCommand[];
 
+const OPEN_EVENT = "dk:open-palette";
+
+/**
+ * Open the palette from anywhere, e.g. a search button
+ * @returns {void}
+ */
+export function openPalette() {
+    window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
+/**
+ * Listen for openPalette() calls; used by CommandPalette
+ * @param handler Called on each request
+ * @returns Function that removes the listener
+ */
+export function onOpenPalette(handler: () => void) {
+    window.addEventListener(OPEN_EVENT, handler);
+    return () => window.removeEventListener(OPEN_EVENT, handler);
+}
+
 const providers = shallowReactive(new Map<symbol, CommandProvider>());
 
 /**

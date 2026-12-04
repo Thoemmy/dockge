@@ -1,14 +1,35 @@
 <template>
-    <div class="container-fluid">
-        <div class="row">
-            <div v-if="!$root.isMobile" class="col-12 col-md-4 col-xl-3">
-                <div>
-                    <DkButton to="/compose" variant="primary" icon="plus" class="mb-3">{{ $t("compose") }}</DkButton>
-                </div>
-                <StackList :scrollbar="true" />
+    <div class="dashboard" :class="{ 'dashboard--mobile': $root.isMobile }">
+        <!-- Desktop: stack sidebar -->
+        <aside v-if="!$root.isMobile" class="sidebar" :aria-label="$t('stacks')">
+            <div class="sidebar__head">
+                <h2 class="sidebar__title">{{ $t("stacks") }}</h2>
+                <DkButton to="/compose" variant="primary" size="sm" icon="plus">{{ $t("newStack") }}</DkButton>
             </div>
+            <StackList />
+        </aside>
 
-            <div ref="container" class="col-12 col-md-8 col-xl-9 mb-3">
+        <div class="page">
+            <!-- Desktop: top bar -->
+            <header v-if="!$root.isMobile" class="topbar">
+                <nav class="topbar__crumbs" aria-label="Breadcrumb">
+                    <ol>
+                        <li v-for="(crumb, index) in breadcrumbs" :key="index" :aria-current="index === breadcrumbs.length - 1 ? 'page' : undefined">
+                            <router-link v-if="crumb.to && index < breadcrumbs.length - 1" :to="crumb.to">{{ crumb.label }}</router-link>
+                            <template v-else>{{ crumb.label }}</template>
+                        </li>
+                    </ol>
+                </nav>
+
+                <DkButton v-if="hasNewVersion" href="https://github.com/louislam/dockge/releases" target="_blank" variant="warning" size="sm" icon="arrow-alt-circle-up">
+                    {{ $t("newUpdate") }}
+                </DkButton>
+                <DkButton size="sm" icon="arrows-rotate" @click="scanFolder">
+                    {{ $t("scanFolder") }}
+                </DkButton>
+            </header>
+
+            <div ref="container" class="page__body">
                 <!-- Add :key to disable vue router re-use the same component -->
                 <router-view :key="$route.fullPath" :calculatedHeight="height" />
             </div>
@@ -17,9 +38,10 @@
 </template>
 
 <script>
-
+import { compareVersions } from "compare-versions";
 import StackList from "../components/StackList.vue";
 import DkButton from "../components/ui/DkButton.vue";
+import { ALL_ENDPOINTS } from "../../../common/util-common";
 
 export default {
     components: {
@@ -31,14 +53,186 @@ export default {
             height: 0
         };
     },
+    computed: {
+        /**
+         * Where the page sits, for the top bar
+         * @returns {{label: string, to?: string}[]} Crumbs, the last is the current page
+         */
+        breadcrumbs() {
+            const route = this.$route;
+            const path = route.path;
+            const params = route.params;
+            const host = (endpoint) => endpoint ? this.$root.endpointDisplayFunction(endpoint) : this.$t("thisHost");
+
+            if (path.startsWith("/compose")) {
+                if (!params.stackName) {
+                    return [{ label: this.$t("stacks") }, { label: this.$t("newStack") }];
+                }
+                return [
+                    { label: this.$t("stacks") },
+                    { label: host(params.endpoint) },
+                    { label: params.stackName },
+                ];
+            }
+            if (path.startsWith("/terminal")) {
+                const stackUrl = `/compose/${params.stackName}` + (params.endpoint ? `/${params.endpoint}` : "");
+                return [
+                    { label: this.$t("stacks") },
+                    { label: host(params.endpoint) },
+                    { label: params.stackName,
+                        to: stackUrl },
+                    { label: params.serviceName },
+                ];
+            }
+            if (path.startsWith("/console")) {
+                return [
+                    { label: this.$t("console"),
+                        to: "/console" },
+                    ...(params.endpoint ? [{ label: host(params.endpoint) }] : []),
+                ];
+            }
+            if (path.startsWith("/settings")) {
+                return [{ label: this.$t("Settings") }];
+            }
+            return [{ label: this.$t("home") }];
+        },
+
+        hasNewVersion() {
+            if (this.$root.info.latestVersion && this.$root.info.version) {
+                return compareVersions(this.$root.info.latestVersion, this.$root.info.version) >= 1;
+            }
+            return false;
+        },
+    },
     mounted() {
         this.height = this.$refs.container.offsetHeight;
+    },
+    methods: {
+        /**
+         * Rescan the stacks folder on this host and on every agent.
+         * ALL_ENDPOINTS only reaches remote agents, so this host is asked
+         * separately; its answer is the one shown.
+         * @returns {void}
+         */
+        scanFolder() {
+            this.$root.emitAgent("", "requestStackList", (res) => {
+                this.$root.toastRes(res);
+            });
+            if (this.$root.agentCount > 1) {
+                this.$root.emitAgent(ALL_ENDPOINTS, "requestStackList", () => {});
+            }
+        },
     },
 };
 </script>
 
 <style lang="scss" scoped>
-.container-fluid {
-    width: 98%;
+$sidebar-width: 280px;
+
+.dashboard {
+    display: flex;
+    min-height: 100vh;
+
+    &--mobile {
+        display: block;
+        min-height: 0;
+    }
+}
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: $sidebar-width;
+    height: 100vh;
+    padding: var(--dk-space-4) var(--dk-space-3) 0;
+    border-right: 1px solid var(--dk-color-border);
+    background-color: var(--dk-color-surface);
+
+    @media (max-width: 1199.98px) {
+        width: 240px;
+    }
+}
+
+.sidebar__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--dk-space-4);
+}
+
+.sidebar__title {
+    margin: 0;
+    color: var(--dk-color-text-strong);
+    font-size: var(--dk-font-size-base);
+    font-weight: 600;
+}
+
+.page {
+    flex: 1;
+    min-width: 0;
+}
+
+.topbar {
+    z-index: var(--dk-z-sticky);
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    min-height: 56px;
+    padding: var(--dk-space-2) var(--dk-space-6);
+    border-bottom: 1px solid var(--dk-color-border);
+    background-color: var(--dk-color-bg);
+}
+
+.topbar__crumbs {
+    flex: 1;
+    min-width: 0;
+    margin-right: auto;
+
+    ol {
+        display: flex;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--dk-font-size-md);
+        white-space: nowrap;
+    }
+
+    li {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--dk-color-text-muted);
+
+        & + li::before {
+            content: "/";
+            padding: 0 var(--dk-space-2);
+            color: var(--dk-color-text-faint);
+        }
+
+        &[aria-current="page"] {
+            color: var(--dk-color-text-strong);
+        }
+    }
+
+    a {
+        color: inherit;
+        text-decoration: none;
+
+        &:hover {
+            color: var(--dk-color-text-strong);
+        }
+    }
+}
+
+.page__body {
+    padding: var(--dk-space-6);
+
+    .dashboard--mobile & {
+        padding: 0 var(--dk-space-3);
+    }
 }
 </style>
