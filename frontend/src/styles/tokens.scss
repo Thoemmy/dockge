@@ -71,6 +71,7 @@
     // Stack / container status
     // Shapes tell them apart as well (components/ui/DkStatus.vue), so they're never colour alone
     --dk-color-status-active: #1a7f37;
+    --dk-color-status-warning: #9a6700;
     --dk-color-status-exited: #cf222e;
     --dk-color-status-inactive: #6e7781;
 
@@ -211,6 +212,7 @@
     --dk-color-text-code: #b1b8c0;
 
     --dk-color-status-active: #3fb950;
+    --dk-color-status-warning: #d29922;
     --dk-color-status-exited: #f85149;
     --dk-color-status-inactive: #8b949e;
 

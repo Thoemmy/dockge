@@ -31,6 +31,14 @@ export interface StackData {
     status?: number;
 }
 
+/** A tab of the stack page */
+export interface StackTab {
+    value: StackTabName;
+    label: string;
+}
+
+export type StackTabName = "overview" | "logs" | "compose" | "env" | "terminal";
+
 export interface StackContext {
     // State
     readonly stack: StackData;
@@ -51,6 +59,15 @@ export interface StackContext {
     readonly dockerStats: Record<string, unknown>;
     /** Whether a code editor has focus; decides which side (YAML or form) is the source of truth */
     editorFocus: boolean;
+    /** Tabs shown outside edit mode, and the open one (from ?tab=) */
+    readonly tabs: StackTab[];
+    readonly currentTab: StackTabName;
+    /** Service to open a shell in on the Terminal tab (from ?service=) */
+    readonly shellService: string;
+
+    // Navigation
+    /** Open a tab; extra query values are added to the address (e.g. service) */
+    showTab(tab: StackTabName, query?: Record<string, string>): void;
 
     // Stack actions
     deployStack(): void;
@@ -129,7 +146,17 @@ export function createStackContext(vm: StackContext): StackContext {
         set editorFocus(value: boolean) {
             vm.editorFocus = value;
         },
+        get tabs() {
+            return vm.tabs;
+        },
+        get currentTab() {
+            return vm.currentTab;
+        },
+        get shellService() {
+            return vm.shellService;
+        },
 
+        showTab: (tab, query) => vm.showTab(tab, query),
         deployStack: () => vm.deployStack(),
         saveStack: () => vm.saveStack(),
         enableEditMode: () => vm.enableEditMode(),

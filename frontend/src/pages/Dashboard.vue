@@ -30,8 +30,8 @@
             </header>
 
             <div ref="container" class="page__body">
-                <!-- Add :key to disable vue router re-use the same component -->
-                <router-view :key="$route.fullPath" :calculatedHeight="height" />
+                <!-- Keyed on the path so a new page gets a fresh component; query changes (stack tabs) keep it -->
+                <router-view :key="$route.path" :calculatedHeight="height" />
             </div>
         </div>
     </div>

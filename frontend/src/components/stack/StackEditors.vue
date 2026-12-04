@@ -1,8 +1,8 @@
 <template>
-    <h4 class="mb-3">{{ ctx.stack.composeFileName }}</h4>
+    <h4 v-if="!section" class="mb-3">{{ ctx.stack.composeFileName }}</h4>
 
     <!-- YAML editor -->
-    <div class="shadow-box mb-3 editor-box" :class="{'edit-mode' : ctx.isEditMode}">
+    <div v-if="section !== 'env'" class="shadow-box mb-3 editor-box" :class="{'edit-mode' : ctx.isEditMode}">
         <code-mirror
             v-model="ctx.stack.composeYAML"
             :extensions="extensions"
@@ -15,13 +15,13 @@
             @change="ctx.yamlCodeChange"
         />
     </div>
-    <div v-if="ctx.isEditMode" class="mb-3">
+    <div v-if="ctx.isEditMode && section !== 'env'" class="mb-3">
         {{ ctx.yamlError }}
     </div>
 
-    <!-- ENV editor -->
-    <div v-if="ctx.isEditMode">
-        <h4 class="mb-3">.env</h4>
+    <!-- ENV editor: with the YAML while editing, or on its own tab -->
+    <div v-if="section === 'env' || (!section && ctx.isEditMode)">
+        <h4 v-if="!section" class="mb-3">.env</h4>
         <div class="shadow-box mb-3 editor-box" :class="{'edit-mode' : ctx.isEditMode}">
             <code-mirror
                 v-model="ctx.stack.composeENV"
@@ -43,6 +43,9 @@
  * compose.yaml and .env code editors. Editor focus is written to the stack
  * context: while an editor has focus the YAML is the source of truth,
  * otherwise the form is.
+ *
+ * Without `section`, both with headings (edit mode); with it, only that
+ * file, for its tab.
  */
 import CodeMirror from "vue-codemirror6";
 import { yaml } from "@codemirror/lang-yaml";
@@ -51,6 +54,10 @@ import { editorTheme } from "../../editorTheme";
 import { lineNumbers, EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import { useStackContext } from "./context";
+
+defineProps<{
+    section?: "compose" | "env";
+}>();
 
 const ctx = useStackContext();
 

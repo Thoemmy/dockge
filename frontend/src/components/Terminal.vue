@@ -319,6 +319,16 @@ export default {
             this.terminalFitAddOn.fit();
         },
         /**
+         * Fit the terminal to its box again, e.g. once a hidden tab shows it
+         * @returns {void}
+         */
+        fit() {
+            if (this.terminalFitAddOn && this.$refs.terminal?.offsetWidth) {
+                this.onResizeEvent();
+            }
+        },
+
+        /**
          * Handles the resize event of the terminal component.
          */
         onResizeEvent() {
