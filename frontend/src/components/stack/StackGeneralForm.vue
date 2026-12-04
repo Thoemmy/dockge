@@ -1,7 +1,6 @@
 <template>
     <div>
-        <h4 class="mb-3">{{ $t("general") }}</h4>
-        <div class="shadow-box big-padding mb-3">
+        <div>
             <!-- Stack Name -->
             <div>
                 <label for="name" class="form-label">{{ $t("stackName") }}</label>
@@ -11,8 +10,8 @@
 
             <!-- Endpoint -->
             <div class="mt-3">
-                <label for="name" class="form-label">{{ $t("dockgeAgent") }}</label>
-                <select v-model="ctx.stack.endpoint" class="form-select">
+                <label for="stack-agent" class="form-label">{{ $t("dockgeAgent") }}</label>
+                <select id="stack-agent" v-model="ctx.stack.endpoint" class="form-select">
                     <option v-for="(agent, agentEndpoint) in $root.agentList" :key="agentEndpoint" :value="agentEndpoint" :disabled="$root.agentStatusList[agentEndpoint] != 'online'">
                         ({{ $root.agentStatusList[agentEndpoint] }}) {{ (agent.name !== '') ? agent.name : agent.url || $t("Current") }}
                     </option>

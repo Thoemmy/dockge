@@ -63,6 +63,7 @@ import {
     faCloudArrowDown, faArrowsRotate,
     faChevronCircleRight,
     faChevronCircleDown,
+    faSliders, faNetworkWired, faFileLines, faCodeCompare, faCircleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -127,6 +128,11 @@ library.add(
     faArrowsRotate,
     faChevronCircleRight,
     faChevronCircleDown,
+    faSliders,
+    faNetworkWired,
+    faFileLines,
+    faCodeCompare,
+    faCircleExclamation,
 );
 
 export { FontAwesomeIcon };

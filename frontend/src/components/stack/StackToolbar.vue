@@ -6,10 +6,10 @@
                 {{ $t("discardStack") }}
             </DkButton>
             <DkButton :size="size" icon="save" :disabled="ctx.processing" @click="ctx.saveStack">
-                {{ $t("saveStackDraft") }}
+                {{ $t("saveDraft") }}
             </DkButton>
             <DkButton :size="size" variant="primary" icon="rocket" :disabled="ctx.processing" @click="ctx.deployStack">
-                {{ $t("deployStack") }}
+                {{ $t("saveAndDeploy") }}
             </DkButton>
         </template>
 

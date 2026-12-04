@@ -181,16 +181,23 @@ export default {
                 return;
             }
 
-            this.jsonConfig.networks = {};
+            const networks = {};
 
             // Internal networks
             for (const networkRow of this.networkList) {
-                this.jsonConfig.networks[networkRow.key] = networkRow.value;
+                networks[networkRow.key] = networkRow.value;
             }
 
             // External networks
             for (const networkName in this.externalList) {
-                this.jsonConfig.networks[networkName] = this.externalList[networkName];
+                networks[networkName] = this.externalList[networkName];
+            }
+
+            // No networks: leave no empty `networks: {}` in the file
+            if (Object.keys(networks).length === 0) {
+                delete this.jsonConfig.networks;
+            } else if (JSON.stringify(networks) !== JSON.stringify(this.jsonConfig.networks)) {
+                this.jsonConfig.networks = networks;
             }
 
             console.debug("applyToYAML", this.jsonConfig.networks);

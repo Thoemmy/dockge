@@ -1,7 +1,17 @@
 <template>
     <div class="stack-head">
         <div class="stack-head__main">
-            <h1 v-if="ctx.isAdd" class="stack-head__title">{{ $t("newStack") }}</h1>
+            <p v-if="ctx.isEditMode && !ctx.isAdd" class="stack-head__eyebrow">{{ $t("editingStack") }}</p>
+            <h1 v-if="ctx.isAdd" class="stack-head__title">
+                {{ $t("newStack") }}
+                <span v-if="ctx.changeCount > 0" class="stack-head__changes">{{ $tc("unsavedChanges", ctx.changeCount, [ ctx.changeCount ]) }}</span>
+            </h1>
+            <h1 v-else-if="ctx.isEditMode" class="stack-head__title">
+                {{ ctx.stack.name }}
+                <span class="stack-head__changes" :class="{ 'stack-head__changes--none': ctx.changeCount === 0 }">
+                    {{ ctx.changeCount > 0 ? $tc("unsavedChanges", ctx.changeCount, [ ctx.changeCount ]) : $t("noUnsavedChanges") }}
+                </span>
+            </h1>
             <h1 v-else class="stack-head__title">
                 {{ ctx.stack.name }}
                 <DkStatus v-if="degraded" state="degraded" :label="$t('degradedSummary', [ upCount, serviceCount ])" pill />
@@ -98,6 +108,28 @@ const urls = computed(() => {
     font-weight: 600;
     letter-spacing: -0.01em;
     overflow-wrap: anywhere;
+}
+
+.stack-head__eyebrow {
+    margin: 0 0 var(--dk-space-1);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+
+.stack-head__changes {
+    padding: 0.15em 0.65em;
+    border-radius: var(--dk-radius-pill);
+    background-color: color-mix(in srgb, var(--dk-color-status-warning) 16%, transparent);
+    color: var(--dk-color-status-warning);
+    font-size: var(--dk-font-size-sm);
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.stack-head__changes--none {
+    background-color: var(--dk-color-surface-sunken);
+    color: var(--dk-color-text-muted);
+    font-weight: 400;
 }
 
 .stack-head__chip {

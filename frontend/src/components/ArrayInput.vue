@@ -77,7 +77,7 @@ export default {
          */
         service() {
             if (this.objectType === "service") {
-                // Used in Container.vue
+                // Used in the service inspector
                 return this.serviceContext?.service ?? {};
             } else if (this.objectType === "x-dockge") {
 

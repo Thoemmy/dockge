@@ -64,6 +64,10 @@ export interface StackContext {
     readonly currentTab: StackTabName;
     /** Service to open a shell in on the Terminal tab (from ?service=) */
     readonly shellService: string;
+    /** compose.yaml and .env as they were when editing started; the base for the change count and the Diff view */
+    readonly original: { yaml: string; env: string };
+    /** Changed lines in both files since editing started */
+    readonly changeCount: number;
 
     // Navigation
     /** Open a tab; extra query values are added to the address (e.g. service) */
@@ -155,6 +159,12 @@ export function createStackContext(vm: StackContext): StackContext {
         get shellService() {
             return vm.shellService;
         },
+        get original() {
+            return vm.original;
+        },
+        get changeCount() {
+            return vm.changeCount;
+        },
 
         showTab: (tab, query) => vm.showTab(tab, query),
         deployStack: () => vm.deployStack(),
@@ -187,7 +197,7 @@ export function useStackContext(): StackContext {
     return context;
 }
 
-/** The service a Container card edits; read by ArrayInput and ArraySelect */
+/** The service the inspector edits; read by ArrayInput and ArraySelect */
 export interface ServiceContext {
     readonly service: ServiceConfig;
 }
