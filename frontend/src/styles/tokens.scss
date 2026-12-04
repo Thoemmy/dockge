@@ -29,9 +29,9 @@
     --dk-color-surface-translucent: rgba(255, 255, 255, 0.2); // sticky bars over content
 
     // Interaction states for list rows and menu items
-    --dk-color-hover: #e7faec;
-    --dk-color-selected: #cdf8f4;
-    --dk-color-menu-active: #e7faec;
+    --dk-color-hover: #f0f7ff;
+    --dk-color-selected: #ddefff;
+    --dk-color-menu-active: #eaf4ff;
 
     // ---------------------------------------------------------------
     // Colour: borders
@@ -50,7 +50,8 @@
     --dk-color-text-muted: #575c62;                       // hints, form help, placeholders
     --dk-color-text-subtle: #6c757d;                      // secondary metadata
     --dk-color-text-faint: #c1c1c1;                       // inactive nav items, icons
-    --dk-color-text-on-accent: #fff;                      // text on accent backgrounds
+    --dk-color-icon-action: #8c959f;                      // small icon buttons (remove agent)
+    --dk-color-text-on-accent: #020b05;                   // text on accent backgrounds (the accent is light in both themes)
     --dk-color-text-code: #000;                           // inline <code>
 
     // ---------------------------------------------------------------
@@ -79,11 +80,44 @@
     --dk-color-btn-neutral-hover: #ededed;
     --dk-color-btn-neutral-text: var(--bs-body-color);
 
-    // Code editors (CodeMirror uses a dark syntax theme in both modes)
-    --dk-color-code-bg: #0d1117;
-    --dk-color-code-bg-raised: #2c2f38;                 // code editor inside settings pages
-    --dk-color-code-text: #b1b8c0;
-    --dk-color-code-selection: rgba(116, 194, 255, 0.24);
+    // Code editors
+    --dk-color-code-bg: #f6f8fa;
+    --dk-color-code-bg-raised: #eef1f4;                 // code editor inside settings pages
+    --dk-color-code-text: #24292f;
+    --dk-color-code-selection: rgba(9, 105, 218, 0.18);
+
+    // Editor syntax colours, used by editorTheme.ts
+    --dk-code-fg: #24292f;
+    --dk-code-caret: #24292f;
+    --dk-code-gutter: #6e7781;
+    --dk-code-comment: #57606a;
+    --dk-code-string: #0a3069;
+    --dk-code-number: #0550ae;
+    --dk-code-keyword: #cf222e;
+    --dk-code-type: #8250df;
+    --dk-code-property: #116329;                        // YAML keys
+
+    // Terminals (xterm.js), read by components/Terminal.vue
+    --dk-term-bg: #f6f8fa;
+    --dk-term-fg: #24292f;
+    --dk-term-cursor: #24292f;
+    --dk-term-selection: rgba(9, 105, 218, 0.2);
+    --dk-term-black: #24292f;
+    --dk-term-red: #cf222e;
+    --dk-term-green: #116329;
+    --dk-term-yellow: #4d2d00;
+    --dk-term-blue: #0969da;
+    --dk-term-magenta: #8250df;
+    --dk-term-cyan: #1b7c83;
+    --dk-term-white: #57606a;
+    --dk-term-bright-black: #424a53;
+    --dk-term-bright-red: #a40e26;
+    --dk-term-bright-green: #1a7f37;
+    --dk-term-bright-yellow: #633c01;
+    --dk-term-bright-blue: #218bff;
+    --dk-term-bright-magenta: #a475f9;
+    --dk-term-bright-cyan: #3192aa;
+    --dk-term-bright-white: #6e7781;
 
     --dk-color-scrollbar: #ccc;
     --dk-color-editable-bg: rgba(239, 239, 239, 0.7);
@@ -91,7 +125,7 @@
     --dk-color-editable-bg-focus: rgba(245, 245, 245, 0.9);
 
     // <meta name="theme-color">, read by mixins/theme.ts
-    --dk-theme-color: #5cdd8b;
+    --dk-theme-color: #ffffff;
 
     // ---------------------------------------------------------------
     // Shadows
@@ -172,7 +206,7 @@
     --dk-color-text: #b1b8c0;
     --dk-color-text-rgb: 177, 184, 192;
     --dk-color-text-strong: #f0f6fc;
-    --dk-color-text-on-accent: #020b05;
+    --dk-color-icon-action: rgba(255, 255, 255, 0.3);
     --dk-color-text-code: #b1b8c0;
 
     --dk-color-btn-neutral: #161b22;
@@ -180,6 +214,45 @@
     --dk-color-btn-neutral-text: #b1b8c0;
 
     --dk-color-scrollbar: #1d2634;
+
+    --dk-color-code-bg: #0d1117;
+    --dk-color-code-bg-raised: #2c2f38;
+    --dk-color-code-text: #b1b8c0;
+    --dk-color-code-selection: rgba(116, 194, 255, 0.24);
+
+    // Dracula
+    --dk-code-fg: #f8f8f2;
+    --dk-code-caret: #f8f8f0;
+    --dk-code-gutter: rgb(144, 145, 148);
+    --dk-code-comment: #6272a4;
+    --dk-code-string: #f1fa8c;
+    --dk-code-number: #bd93f9;
+    --dk-code-keyword: #ff79c6;
+    --dk-code-type: #8be9fd;
+    --dk-code-property: #50fa7b;
+
+    // xterm.js defaults
+    --dk-term-bg: #000;
+    --dk-term-fg: #fff;
+    --dk-term-cursor: #fff;
+    --dk-term-selection: rgba(255, 255, 255, 0.3);
+    --dk-term-black: #2e3436;
+    --dk-term-red: #cc0000;
+    --dk-term-green: #4e9a06;
+    --dk-term-yellow: #c4a000;
+    --dk-term-blue: #3465a4;
+    --dk-term-magenta: #75507b;
+    --dk-term-cyan: #06989a;
+    --dk-term-white: #d3d7cf;
+    --dk-term-bright-black: #555753;
+    --dk-term-bright-red: #ef2929;
+    --dk-term-bright-green: #8ae234;
+    --dk-term-bright-yellow: #fce94f;
+    --dk-term-bright-blue: #729fcf;
+    --dk-term-bright-magenta: #ad7fa8;
+    --dk-term-bright-cyan: #34e2e2;
+    --dk-term-bright-white: #eeeeec;
+
     --dk-color-editable-bg: transparent;
     --dk-color-editable-bg-hover: transparent;
     --dk-color-editable-bg-focus: transparent;

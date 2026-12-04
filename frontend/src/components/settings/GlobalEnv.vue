@@ -9,7 +9,7 @@
                         :extensions="extensionsEnv"
                         minimal
                         wrap="true"
-                        dark="true"
+                        :dark="$root.isDark"
                         tab="true"
                         :hasFocus="editorFocus"
                         @change="onChange"
@@ -33,7 +33,7 @@
 import { SETTINGS_CONTEXT } from "./context";
 import CodeMirror from "vue-codemirror6";
 import { python } from "@codemirror/lang-python"; // good enough for .env key=value highlighting
-import { dracula as editorTheme } from "thememirror";
+import { editorTheme } from "../../editorTheme";
 import { lineNumbers, EditorView } from "@codemirror/view";
 import { ref } from "vue";
 

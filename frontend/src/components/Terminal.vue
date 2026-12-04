@@ -7,6 +7,29 @@
 
 <script>
 import { Terminal } from "@xterm/xterm";
+
+const ANSI_COLORS = [ "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white" ];
+
+/**
+ * xterm.js colours from the `--dk-term-*` design tokens of the current theme
+ * @returns {object} xterm ITheme
+ */
+function terminalTheme() {
+    const style = getComputedStyle(document.body);
+    const token = (name) => style.getPropertyValue(`--dk-term-${name}`).trim() || undefined;
+    const theme = {
+        background: token("bg"),
+        foreground: token("fg"),
+        cursor: token("cursor"),
+        cursorAccent: token("bg"),
+        selectionBackground: token("selection"),
+    };
+    for (const color of ANSI_COLORS) {
+        theme[color] = token(color);
+        theme["bright" + color[0].toUpperCase() + color.slice(1)] = token(`bright-${color}`);
+    }
+    return theme;
+}
 import { FitAddon } from "@xterm/addon-fit";
 import { TERMINAL_COLS, TERMINAL_ROWS } from "../../../common/util-common";
 
@@ -74,6 +97,17 @@ export default {
             cursorPosition: 0,
         };
     },
+    watch: {
+        // Recolour when the light/dark theme changes. The body class flips in
+        // the same tick, so read the tokens after it.
+        "$root.theme"() {
+            this.$nextTick(() => {
+                if (this.terminal) {
+                    this.terminal.options.theme = terminalTheme();
+                }
+            });
+        },
+    },
     created() {
 
     },
@@ -90,6 +124,7 @@ export default {
             cursorBlink,
             cols: this.cols,
             rows: this.rows,
+            theme: terminalTheme(),
         });
 
         if (this.mode === "mainTerminal") {
@@ -384,7 +419,12 @@ export default {
 
 <style lang="scss">
 .terminal {
-    background-color: black !important;
+    background-color: var(--dk-term-bg) !important;
     height: 100%;
+}
+
+// xterm.css paints the viewport black, which shows below the last row
+.terminal .xterm-viewport {
+    background-color: var(--dk-term-bg) !important;
 }
 </style>

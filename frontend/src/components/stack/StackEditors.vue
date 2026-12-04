@@ -8,7 +8,7 @@
             :extensions="extensions"
             minimal
             wrap="true"
-            dark="true"
+            :dark="$root.isDark"
             tab="true"
             :disabled="!ctx.isEditMode"
             :hasFocus="ctx.editorFocus"
@@ -28,7 +28,7 @@
                 :extensions="extensionsEnv"
                 minimal
                 wrap="true"
-                dark="true"
+                :dark="$root.isDark"
                 tab="true"
                 :disabled="!ctx.isEditMode"
                 :hasFocus="ctx.editorFocus"
@@ -47,7 +47,7 @@
 import CodeMirror from "vue-codemirror6";
 import { yaml } from "@codemirror/lang-yaml";
 import { python } from "@codemirror/lang-python";
-import { dracula as editorTheme } from "thememirror";
+import { editorTheme } from "../../editorTheme";
 import { lineNumbers, EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import { useStackContext } from "./context";
