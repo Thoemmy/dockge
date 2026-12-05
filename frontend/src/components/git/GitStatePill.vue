@@ -1,5 +1,5 @@
 <template>
-    <span class="git-pill" :class="`git-pill--${state}`" :title="compact ? label : undefined">
+    <span class="git-pill" :class="[ `git-pill--${state}`, { 'git-pill--compact': compact } ]" :title="compact ? label : undefined">
         <font-awesome-icon :icon="icon" aria-hidden="true" />
         <span :class="compact ? 'visually-hidden' : undefined">{{ label }}</span>
     </span>
@@ -61,5 +61,14 @@ const label = computed(() => t(`gitState_${state.value}`));
 .git-pill--error {
     background: color-mix(in srgb, var(--dk-color-status-exited) 15%, transparent);
     color: var(--dk-color-status-exited);
+}
+.git-pill--compact {
+    padding: 0;
+    background: none;
+    line-height: 1;
+}
+
+.git-pill--compact.git-pill--synced {
+    color: var(--dk-color-text-faint);
 }
 </style>

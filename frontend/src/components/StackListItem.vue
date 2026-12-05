@@ -91,9 +91,8 @@ export default {
 
 <style lang="scss" scoped>
 .item__git {
-    margin-left: var(--dk-space-2);
-    padding: 0 5px;
-    font-size: 0.65rem;
+    margin-left: 6px;
+    font-size: 0.7rem;
     vertical-align: 1px;
 }
 

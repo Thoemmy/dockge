@@ -90,11 +90,20 @@ const urls = computed(() => {
 
 <style scoped lang="scss">
 .stack-head__git {
+    display: inline-flex;
+    align-items: center;
     padding: 0;
     border: 0;
     background: none;
-    font: inherit;
     line-height: 1;
+
+    // Same size as the status pill next to it
+    :deep(.git-pill) {
+        padding: 0.15em 0.65em;
+        font-size: var(--dk-font-size-sm);
+        font-weight: 600;
+        line-height: 1.4;
+    }
 }
 
 .stack-head {
