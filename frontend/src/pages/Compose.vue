@@ -1,9 +1,12 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <router-link v-if="$root.isMobile" to="/stacks" class="mobile-back">
-                <font-awesome-icon icon="chevron-left" /> {{ $t("stacks") }}
-            </router-link>
+            <div v-if="$root.isMobile" class="mobile-top">
+                <router-link to="/stacks" class="mobile-back">
+                    <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("stacks") }}
+                </router-link>
+                <StackToolbar v-if="stack.isManagedByDockge && !isEditMode && !processing" layout="menu" />
+            </div>
 
             <StackHeader />
 
@@ -54,6 +57,9 @@
                 {{ $t("stackNotManagedByDockgeMsg") }}
             </div>
 
+            <!-- Phones: the main actions, pinned at the bottom in place of the tab bar -->
+            <StackToolbar v-if="$root.isMobile && stack.isManagedByDockge" layout="bar" class="action-bar" />
+
             <!-- Output of deploy, start, stop, ...: a drawer at the bottom -->
             <section v-show="showProgressTerminal" class="output" :class="{ 'output--open': outputOpen }" :aria-label="$t('deployOutput')">
                 <button type="button" class="output__head" :aria-expanded="outputOpen ? 'true' : 'false'" aria-controls="deploy-output" @click="toggleOutput">
@@ -96,6 +102,7 @@ import StackDetails from "../components/stack/StackDetails.vue";
 import StackShell from "../components/stack/StackShell.vue";
 import StackEditors from "../components/stack/StackEditors.vue";
 import StackEditor from "../components/stack/StackEditor.vue";
+import StackToolbar from "../components/stack/StackToolbar.vue";
 import { countChanges, diffLines } from "../components/stack/diff";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import { registerCommands } from "../components/palette/commands";
@@ -126,6 +133,7 @@ export default {
         StackShell,
         StackEditors,
         StackEditor,
+        StackToolbar,
     },
     provide() {
         // Shared state for the section components, see components/stack/context.ts
@@ -802,12 +810,33 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.mobile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-bottom: var(--dk-space-2);
+}
+
 .mobile-back {
     display: inline-flex;
     align-items: center;
     gap: var(--dk-space-1);
-    margin-bottom: var(--dk-space-2);
+    min-height: 44px;
     text-decoration: none;
+}
+
+// Phones: pinned to the bottom of the screen, where the tab bar is elsewhere
+.action-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--dk-z-nav);
+    padding: var(--dk-space-3) var(--dk-space-4) calc(var(--dk-space-3) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--dk-color-border);
+    background-color: var(--dk-color-surface);
+    box-shadow: var(--dk-shadow-nav);
 }
 
 // Deploy output: pinned to the bottom of the content area
@@ -855,7 +884,8 @@ export default {
 
 @media (max-width: 767.98px) {
     .output {
-        bottom: calc(60px + env(safe-area-inset-bottom));
+        // Above the action bar
+        bottom: calc(69px + env(safe-area-inset-bottom));
     }
 }
 

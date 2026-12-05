@@ -233,5 +233,10 @@
     "editingStack": "Editing stack",
     "unsavedChanges": "{0} unsaved change | {0} unsaved changes",
     "saveDraft": "Save draft",
-    "saveAndDeploy": "Save & deploy"
+    "saveAndDeploy": "Save & deploy",
+    "serviceActions": "Actions for {0}",
+    "stackActions": "Stack actions",
+    "upCount": "{0}/{1} up",
+    "runningCount": "{0} running | {0} running",
+    "cpuPercent": "{0}% CPU"
 }

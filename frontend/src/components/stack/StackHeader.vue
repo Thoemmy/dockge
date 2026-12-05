@@ -34,7 +34,8 @@
             </div>
         </div>
 
-        <StackToolbar v-if="ctx.stack.isManagedByDockge" class="stack-head__actions" />
+        <!-- Phones: the actions are in the bar at the bottom and the ⋯ menu at the top (pages/Compose.vue) -->
+        <StackToolbar v-if="ctx.stack.isManagedByDockge && !$root.isMobile" class="stack-head__actions" />
     </div>
 </template>
 

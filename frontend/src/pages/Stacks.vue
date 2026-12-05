@@ -1,8 +1,8 @@
 <template>
     <div>
-        <div class="d-flex align-items-center mb-3">
-            <h1 class="mb-0 me-auto">{{ $t("stacks") }}</h1>
-            <DkButton to="/compose" variant="primary" icon="plus">{{ $t("newStack") }}</DkButton>
+        <div class="stacks-head">
+            <h1 class="stacks-head__title">{{ $t("stacks") }}</h1>
+            <DkButton to="/compose" variant="primary" icon="plus" class="stacks-head__new" :aria-label="$t('newStack')" :title="$t('newStack')" />
         </div>
         <StackList filters />
     </div>
@@ -28,3 +28,30 @@ watch(() => root.isMobile, (isMobile) => {
     }
 }, { immediate: true });
 </script>
+
+<style scoped lang="scss">
+.stacks-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--dk-space-3);
+}
+
+.stacks-head__title {
+    margin: 0;
+    color: var(--dk-color-text-strong);
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.stacks-head__new {
+    display: inline-flex;
+    align-items: center;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+    border-radius: var(--dk-radius-md);
+}
+</style>
