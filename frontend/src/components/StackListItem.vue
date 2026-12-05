@@ -1,6 +1,7 @@
 <template>
     <router-link :to="url" :class="{ dim: !stack.isManagedByDockge, detailed }" class="item">
-        <DkStatus :status="stack.status" hide-label class="item__status" />
+        <DkStatus v-if="degraded" state="degraded" hide-label class="item__status" />
+        <DkStatus v-else :status="stack.status" hide-label class="item__status" />
         <span class="item__text">
             <span class="item__name">{{ stack.name }}</span>
             <span v-if="detailed" class="item__sub">{{ subtitle }}</span>
@@ -11,7 +12,8 @@
 
 <script>
 import DkStatus from "./ui/DkStatus.vue";
-import { statusNameShort } from "../../../common/util-common";
+import { RUNNING, statusNameShort } from "../../../common/util-common";
+import { stackKey, stackSummaries } from "./stackSummaries";
 
 export default {
     components: {
@@ -38,11 +40,32 @@ export default {
             }
         },
 
-        /** Status in words, and a note for stacks Dockge doesn't manage */
+        /** Containers up and CPU of a running stack, once fetched (stackSummaries.ts) */
+        summary() {
+            return this.detailed && this.stack.status === RUNNING ? stackSummaries[stackKey(this.stack)] : undefined;
+        },
+
+        /** Running, but not all of its containers are up */
+        degraded() {
+            return !!this.summary && this.summary.up < this.summary.containers;
+        },
+
+        /**
+         * Status in words, or for a running stack its containers and CPU
+         * ("3 running · 2.1% CPU", "2/3 up · 12% CPU"), and a note for
+         * stacks Dockge doesn't manage
+         */
         subtitle() {
             const key = statusNameShort(this.stack.status);
-            const status = key === "?" ? this.$t("unknown") : this.$t(key);
-            return this.stack.isManagedByDockge ? status : `${status} · ${this.$t("notManaged")}`;
+            let text = key === "?" ? this.$t("unknown") : this.$t(key);
+            const summary = this.summary;
+            if (summary && summary.containers > 0) {
+                text = this.degraded ? this.$t("upCount", [ summary.up, summary.containers ]) : this.$tc("runningCount", summary.containers, [ summary.containers ]);
+                if (summary.cpu !== undefined) {
+                    text += ` · ${this.$t("cpuPercent", [ summary.cpu.toFixed(1) ])}`;
+                }
+            }
+            return this.stack.isManagedByDockge ? text : `${text} · ${this.$t("notManaged")}`;
         },
     },
 };

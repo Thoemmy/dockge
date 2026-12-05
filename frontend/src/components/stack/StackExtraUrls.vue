@@ -1,15 +1,7 @@
 <template>
     <div>
-        <h4 class="mb-3">{{ $t("extra") }}</h4>
-        <div class="shadow-box big-padding mb-3">
-            <!-- URLs -->
-            <div class="mb-4">
-                <label class="form-label">
-                    {{ $tc("url", 2) }}
-                </label>
-                <ArrayInput name="urls" :display-name="$t('url')" placeholder="https://" object-type="x-dockge" />
-            </div>
-        </div>
+        <p class="text-muted small">{{ $t("linksHint") }}</p>
+        <ArrayInput name="urls" :display-name="$t('url')" placeholder="https://" object-type="x-dockge" />
     </div>
 </template>
 

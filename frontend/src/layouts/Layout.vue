@@ -67,7 +67,7 @@
         </main>
 
         <!-- Mobile tab bar -->
-        <nav v-if="$root.isMobile && $root.loggedIn" class="bottom-nav" :aria-label="$t('Navigation')">
+        <nav v-if="$root.isMobile && $root.loggedIn && !isStackPage" class="bottom-nav" :aria-label="$t('Navigation')">
             <router-link to="/stacks" :class="{ active: isStacksRoute }">
                 <div><font-awesome-icon icon="layer-group" /></div>
                 {{ $t("stacks") }}
@@ -126,6 +126,11 @@ export default {
         /** The stack list and stack pages, for the mobile "Stacks" tab */
         isStacksRoute() {
             return this.$route.path === "/stacks" || this.$route.path.startsWith("/compose");
+        },
+
+        /** A stack's page: on phones its action bar takes the tab bar's place, and "Stacks" leads back */
+        isStackPage() {
+            return this.$route.path.startsWith("/compose");
         },
 
         /** Pages in the desktop icon rail */

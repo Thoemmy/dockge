@@ -70,19 +70,28 @@
             </tbody>
         </table>
 
-        <!-- Mobile: one card per service -->
+        <!-- Mobile: one card per service, its actions in a menu -->
         <ul v-else class="service-cards">
             <li v-for="item in rows" :key="item.name" class="service-card">
                 <div class="service-card__top">
                     <span class="services__service">{{ item.name }}</span>
                     <DkStatus :state="item.state ?? 'created'" :label="item.state ? undefined : $t('notCreated')" pill />
+                    <DkMenu align="end" size="sm" icon="ellipsis" :aria-label="$t('serviceActions', [ item.name ])" class="service-card__menu">
+                        <template v-if="isRunning(item)">
+                            <DkMenuItem icon="terminal" @click="ctx.showTab('terminal', { service: item.name })">{{ $t("shell") }}</DkMenuItem>
+                            <DkMenuItem icon="rotate" :disabled="ctx.processing" @click="ctx.restartService(item.name)">{{ $t("restartStack") }}</DkMenuItem>
+                            <DkMenuItem icon="stop" :disabled="ctx.processing" @click="ctx.stopService(item.name)">{{ $t("stopStack") }}</DkMenuItem>
+                        </template>
+                        <DkMenuItem v-else icon="play" :disabled="ctx.processing" @click="ctx.startService(item.name)">{{ $t("startStack") }}</DkMenuItem>
+                    </DkMenu>
                 </div>
                 <div class="service-card__stats">
-                    <span v-if="item.cpu !== undefined">{{ $t("CPU") }} {{ item.cpu.toFixed(1) }}%</span>
-                    <span v-if="item.memory">{{ $t("memoryAbbreviated") }} {{ item.memory }}</span>
-                    <a v-for="port in item.ports" :key="port.display" :href="port.url" target="_blank" rel="noopener" class="ms-auto">{{ port.display }}</a>
+                    <span>{{ $t("CPU") }} <b>{{ item.cpu !== undefined ? item.cpu.toFixed(1) + "%" : "—" }}</b></span>
+                    <span>{{ $t("memoryAbbreviated") }} <b>{{ item.memory || "—" }}</b></span>
+                    <span class="service-card__ports">
+                        <a v-for="port in item.ports" :key="port.display" :href="port.url" target="_blank" rel="noopener">{{ port.display }}</a>
+                    </span>
                 </div>
-                <ServiceActions :row="item" class="service-card__actions" />
             </li>
         </ul>
     </section>
@@ -97,6 +106,8 @@ import { computed, defineComponent, getCurrentInstance, h, reactive } from "vue"
 import type { PropType } from "vue";
 import { useI18n } from "vue-i18n";
 import DkButton from "../ui/DkButton.vue";
+import DkMenu from "../ui/DkMenu.vue";
+import DkMenuItem from "../ui/DkMenuItem.vue";
 import DkStatus from "../ui/DkStatus.vue";
 import DockerStat from "../DockerStat.vue";
 import { parseDockerPort } from "../../../../common/util-common";
@@ -155,6 +166,15 @@ const rows = computed<ServiceRow[]>(() => {
     });
 });
 
+/**
+ * Whether the service's containers run (also unhealthy or starting ones)
+ * @param row Service row
+ * @returns Running
+ */
+function isRunning(row: ServiceRow) {
+    return row.up || row.state === "unhealthy" || row.state === "starting";
+}
+
 /** Icon buttons for one service: shell, restart, stop or start */
 const ServiceActions = defineComponent({
     props: {
@@ -174,10 +194,9 @@ const ServiceActions = defineComponent({
             onClick,
         });
         return () => {
-            const { name, up, state } = props.row;
-            const running = up || state === "unhealthy" || state === "starting";
+            const { name } = props.row;
             const buttons = [];
-            if (running) {
+            if (isRunning(props.row)) {
                 buttons.push(button("terminal", t("openShellIn", [ name ]), () => ctx.showTab("terminal", { service: name }), false));
                 buttons.push(button("rotate", t("restartServiceName", [ name ]), () => ctx.restartService(name)));
                 buttons.push(button("stop", t("stopServiceName", [ name ]), () => ctx.stopService(name)));
@@ -304,38 +323,63 @@ const ServiceActions = defineComponent({
 }
 
 .service-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-2);
     margin: 0;
     padding: 0 var(--dk-space-3) var(--dk-space-3);
     list-style: none;
 }
 
 .service-card {
-    padding: var(--dk-space-3);
+    padding: var(--dk-space-2) var(--dk-space-2) var(--dk-space-3) var(--dk-space-3);
     border: 1px solid var(--dk-color-border);
     border-radius: var(--dk-radius-md);
-
-    & + & {
-        margin-top: var(--dk-space-2);
-    }
 }
 
 .service-card__top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--dk-space-2);
+
+    .services__service {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.service-card__menu :deep(.dropdown-toggle) {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+
+    &::after {
+        display: none;
+    }
 }
 
 .service-card__stats {
     display: flex;
-    gap: var(--dk-space-3);
-    margin-top: var(--dk-space-2);
+    gap: var(--dk-space-4);
+    padding-right: var(--dk-space-2);
     color: var(--dk-color-text-muted);
     font-family: var(--dk-font-mono);
     font-size: var(--dk-font-size-xs);
+
+    b {
+        color: var(--dk-color-text);
+        font-weight: 500;
+    }
 }
 
-.service-card__actions {
-    margin-top: var(--dk-space-3);
+.service-card__ports {
+    display: flex;
+    flex: 1;
+    justify-content: flex-end;
+    gap: var(--dk-space-2);
 }
 </style>

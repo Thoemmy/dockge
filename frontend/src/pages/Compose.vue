@@ -1,24 +1,14 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <router-link v-if="$root.isMobile" to="/stacks" class="mobile-back">
-                <font-awesome-icon icon="chevron-left" /> {{ $t("stacks") }}
-            </router-link>
+            <div v-if="$root.isMobile" class="mobile-top">
+                <router-link to="/stacks" class="mobile-back">
+                    <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("stacks") }}
+                </router-link>
+                <StackToolbar v-if="stack.isManagedByDockge && !isEditMode && !processing" layout="menu" />
+            </div>
 
             <StackHeader />
-
-            <!-- Progress Terminal: output of deploy, start, stop, ... -->
-            <transition name="slide-fade" appear>
-                <Terminal
-                    v-show="showProgressTerminal"
-                    ref="progressTerminal"
-                    class="mb-3 terminal"
-                    :name="terminalName"
-                    :endpoint="endpoint"
-                    :rows="progressTerminalRows"
-                    @has-data="showProgressTerminal = true; submitted = true;"
-                ></Terminal>
-            </transition>
 
             <template v-if="stack.isManagedByDockge">
                 <!-- Viewing: tabs -->
@@ -59,39 +49,37 @@
                     </section>
                 </div>
 
-                <!-- Editing: form and editors side by side (to be redesigned) -->
-                <template v-if="isEditMode">
-                    <div v-if="$root.isMobile" class="mobile-sections mb-3" role="group" :aria-label="$t('Navigation')">
-                        <button
-                            v-for="section in mobileSections"
-                            :key="section.value"
-                            type="button"
-                            class="mobile-sections__item"
-                            :class="{ active: currentMobileSection === section.value }"
-                            :aria-pressed="currentMobileSection === section.value"
-                            @click="mobileSection = section.value"
-                        >
-                            {{ section.label }}
-                        </button>
-                    </div>
-
-                    <div class="row">
-                        <div v-show="showSection('services')" class="col-lg-6">
-                            <StackGeneralForm v-if="isAdd" />
-                            <StackContainerList />
-                            <StackExtraUrls />
-                        </div>
-                        <div v-show="showSection('compose')" class="col-lg-6">
-                            <StackEditors />
-                            <StackNetworks />
-                        </div>
-                    </div>
-                </template>
+                <!-- Editing: services, files and a form for the selection -->
+                <StackEditor v-if="isEditMode" />
             </template>
 
             <div v-if="!stack.isManagedByDockge && !processing" class="dk-panel dk-panel__body">
                 {{ $t("stackNotManagedByDockgeMsg") }}
             </div>
+
+            <!-- Phones: the main actions, pinned at the bottom in place of the tab bar -->
+            <StackToolbar v-if="$root.isMobile && stack.isManagedByDockge" layout="bar" class="action-bar" />
+
+            <!-- Output of deploy, start, stop, ...: a drawer at the bottom -->
+            <section v-show="showProgressTerminal" class="output" :class="{ 'output--open': outputOpen }" :aria-label="$t('deployOutput')">
+                <button type="button" class="output__head" :aria-expanded="outputOpen ? 'true' : 'false'" aria-controls="deploy-output" @click="toggleOutput">
+                    <font-awesome-icon v-if="processing" icon="spinner" spin aria-hidden="true" />
+                    <font-awesome-icon v-else icon="terminal" aria-hidden="true" />
+                    <span class="output__title">{{ $t("deployOutput") }}</span>
+                    <span v-if="processing" class="output__state">{{ $t("running") }}</span>
+                    <font-awesome-icon :icon="outputOpen ? 'chevron-down' : 'chevron-up'" class="ms-auto" aria-hidden="true" />
+                </button>
+                <div v-show="outputOpen" id="deploy-output" class="output__body">
+                    <Terminal
+                        ref="progressTerminal"
+                        class="output__terminal"
+                        :name="terminalName"
+                        :endpoint="endpoint"
+                        :rows="progressTerminalRows"
+                        @has-data="onProgressData"
+                    ></Terminal>
+                </div>
+            </section>
         </div>
     </transition>
 </template>
@@ -112,11 +100,10 @@ import StackTabs from "../components/stack/StackTabs.vue";
 import StackServices from "../components/stack/StackServices.vue";
 import StackDetails from "../components/stack/StackDetails.vue";
 import StackShell from "../components/stack/StackShell.vue";
-import StackGeneralForm from "../components/stack/StackGeneralForm.vue";
-import StackContainerList from "../components/stack/StackContainerList.vue";
-import StackExtraUrls from "../components/stack/StackExtraUrls.vue";
 import StackEditors from "../components/stack/StackEditors.vue";
-import StackNetworks from "../components/stack/StackNetworks.vue";
+import StackEditor from "../components/stack/StackEditor.vue";
+import StackToolbar from "../components/stack/StackToolbar.vue";
+import { countChanges, diffLines } from "../components/stack/diff";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import { registerCommands } from "../components/palette/commands";
 import dotenv from "dotenv";
@@ -144,11 +131,9 @@ export default {
         StackServices,
         StackDetails,
         StackShell,
-        StackGeneralForm,
-        StackContainerList,
-        StackExtraUrls,
         StackEditors,
-        StackNetworks,
+        StackEditor,
+        StackToolbar,
     },
     provide() {
         // Shared state for the section components, see components/stack/context.ts
@@ -192,8 +177,13 @@ export default {
             submitted: false,
             stopServiceStatusTimeout: false,
             stopDockerStatsTimeout: false,
-            /** Section shown on mobile: services, terminal or compose */
-            mobileSection: "services",
+            /** compose.yaml and .env when editing started */
+            original: {
+                yaml: "",
+                env: "",
+            },
+            /** Whether the deploy output drawer is open */
+            outputOpen: false,
         };
     },
     computed: {
@@ -235,25 +225,13 @@ export default {
             return typeof service === "string" ? service : "";
         },
 
-        /** Sections while editing on a phone, one at a time */
-        mobileSections() {
-            return [
-                {
-                    value: "services",
-                    label: this.$tc("container", 2),
-                },
-                {
-                    value: "compose",
-                    label: this.stack.composeFileName || "compose.yaml",
-                },
-            ];
-        },
-
-        currentMobileSection() {
-            if (this.mobileSections.some(section => section.value === this.mobileSection)) {
-                return this.mobileSection;
+        /** Changed lines in both files since editing started */
+        changeCount() {
+            if (!this.isEditMode) {
+                return 0;
             }
-            return "services";
+            return countChanges(diffLines(this.original.yaml, this.stack.composeYAML ?? ""))
+                + countChanges(diffLines(this.original.env, this.stack.composeENV ?? ""));
         },
 
         endpointDisplay() {
@@ -358,6 +336,9 @@ export default {
         },
 
         isEditMode(editing) {
+            if (editing) {
+                this.snapshot();
+            }
             if (!editing && this.currentTab === "logs") {
                 this.$nextTick(() => this.$refs.combinedTerminal?.fit());
             }
@@ -394,6 +375,7 @@ export default {
             };
 
             this.yamlCodeChange();
+            this.snapshot();
 
         } else {
             this.stack.name = this.$route.params.stackName;
@@ -427,13 +409,41 @@ export default {
             });
         },
 
-        /**
-         * Whether an edit-mode section is visible: always on desktop, one at a time on mobile
-         * @param {string} section services or compose
-         * @returns {boolean} Visible
-         */
-        showSection(section) {
-            return !this.$root.isMobile || this.currentMobileSection === section;
+        /** Remember the files as they are now, as the base for the change count and the diff */
+        snapshot() {
+            // After the watchers: loading rewrites the YAML from the parsed config once
+            this.$nextTick(() => {
+                this.original = {
+                    yaml: this.stack.composeYAML ?? "",
+                    env: this.stack.composeENV ?? "",
+                };
+            });
+        },
+
+        /** The progress terminal got output: show the drawer, open */
+        onProgressData() {
+            this.showProgressTerminal = true;
+            this.submitted = true;
+            this.openOutput();
+        },
+
+        /** An action started: show the drawer, so its output can be followed */
+        revealOutput() {
+            this.showProgressTerminal = true;
+            this.openOutput();
+        },
+
+        openOutput() {
+            this.outputOpen = true;
+            this.$nextTick(() => this.$refs.progressTerminal?.fit());
+        },
+
+        toggleOutput() {
+            if (this.outputOpen) {
+                this.outputOpen = false;
+            } else {
+                this.openOutput();
+            }
         },
 
         /**
@@ -567,6 +577,7 @@ export default {
                 if (res.ok) {
                     this.stack = res.stack;
                     this.yamlCodeChange();
+                    this.snapshot();
                     this.processing = false;
                     this.bindTerminal();
                 } else {
@@ -577,6 +588,7 @@ export default {
 
         deployStack() {
             this.processing = true;
+            this.revealOutput();
 
             if (!this.jsonConfig.services) {
                 this.$root.toastError("No services found in compose.yaml");
@@ -634,6 +646,7 @@ export default {
 
         startStack() {
             this.processing = true;
+            this.revealOutput();
 
             this.$root.emitAgent(this.endpoint, "startStack", this.stack.name, (res) => {
                 this.processing = false;
@@ -643,6 +656,7 @@ export default {
 
         stopStack() {
             this.processing = true;
+            this.revealOutput();
 
             this.$root.emitAgent(this.endpoint, "stopStack", this.stack.name, (res) => {
                 this.processing = false;
@@ -652,6 +666,7 @@ export default {
 
         downStack() {
             this.processing = true;
+            this.revealOutput();
 
             this.$root.emitAgent(this.endpoint, "downStack", this.stack.name, (res) => {
                 this.processing = false;
@@ -661,6 +676,7 @@ export default {
 
         restartStack() {
             this.processing = true;
+            this.revealOutput();
 
             this.$root.emitAgent(this.endpoint, "restartStack", this.stack.name, (res) => {
                 this.processing = false;
@@ -670,6 +686,7 @@ export default {
 
         updateStack() {
             this.processing = true;
+            this.revealOutput();
 
             this.$root.emitAgent(this.endpoint, "updateStack", this.stack.name, (res) => {
                 this.processing = false;
@@ -793,43 +810,83 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.mobile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-bottom: var(--dk-space-2);
+}
+
 .mobile-back {
     display: inline-flex;
     align-items: center;
     gap: var(--dk-space-1);
-    margin-bottom: var(--dk-space-2);
+    min-height: 44px;
     text-decoration: none;
 }
 
-.mobile-sections {
+// Phones: pinned to the bottom of the screen, where the tab bar is elsewhere
+.action-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--dk-z-nav);
+    padding: var(--dk-space-3) var(--dk-space-4) calc(var(--dk-space-3) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--dk-color-border);
+    background-color: var(--dk-color-surface);
+    box-shadow: var(--dk-shadow-nav);
+}
+
+// Deploy output: pinned to the bottom of the content area
+.output {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-top: var(--dk-space-5);
+    border: 1px solid var(--dk-color-border);
+    border-bottom: 0;
+    border-radius: var(--dk-radius-md) var(--dk-radius-md) 0 0;
+    background-color: var(--dk-color-surface);
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 8%);
+}
+
+.output__head {
     display: flex;
-    padding: 3px;
-    border-radius: var(--dk-radius-pill);
-    background-color: var(--dk-color-surface-sunken);
-}
-
-.mobile-sections__item {
-    flex: 1;
-    min-width: 0;
-    padding: var(--dk-space-2) var(--dk-space-2);
+    align-items: center;
+    gap: var(--dk-space-2);
+    width: 100%;
+    padding: var(--dk-space-2) var(--dk-space-4);
     border: 0;
-    border-radius: var(--dk-radius-pill);
     background: transparent;
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-text-strong);
     font-size: var(--dk-font-size-sm);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-
-    &.active {
-        background-color: var(--dk-color-surface);
-        color: var(--dk-color-text-strong);
-        box-shadow: var(--dk-shadow-card);
-    }
+    text-align: left;
 }
 
-.terminal {
-    height: 200px;
+.output__title {
+    font-weight: 600;
+}
+
+.output__state {
+    color: var(--dk-color-text-muted);
+}
+
+.output__body {
+    padding: 0 var(--dk-space-2) var(--dk-space-2);
+}
+
+.output__terminal {
+    height: 220px;
+    box-shadow: none;
+}
+
+@media (max-width: 767.98px) {
+    .output {
+        // Above the action bar
+        bottom: calc(69px + env(safe-area-inset-bottom));
+    }
 }
 
 .logs {

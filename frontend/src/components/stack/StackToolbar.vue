@@ -1,37 +1,64 @@
 <template>
-    <div class="stack-toolbar">
+    <div class="stack-toolbar" :class="`stack-toolbar--${layout}`" :role="layout === 'bar' ? 'toolbar' : undefined" :aria-label="layout === 'bar' ? $t('stackActions') : undefined">
         <!-- Editing -->
         <template v-if="ctx.isEditMode">
-            <DkButton v-if="!ctx.isAdd" :size="size" :disabled="ctx.processing" @click="ctx.discardStack">
-                {{ $t("discardStack") }}
+            <template v-if="layout !== 'menu'">
+                <DkButton v-if="!ctx.isAdd" :size="size" :disabled="ctx.processing" @click="ctx.discardStack">
+                    {{ $t("discardStack") }}
+                </DkButton>
+                <DkButton :size="size" :icon="layout === 'bar' ? undefined : 'save'" :disabled="ctx.processing" @click="ctx.saveStack">
+                    {{ $t("saveDraft") }}
+                </DkButton>
+                <DkButton :size="size" variant="primary" :icon="layout === 'bar' ? undefined : 'rocket'" :disabled="ctx.processing" @click="ctx.deployStack">
+                    {{ $t("saveAndDeploy") }}
+                </DkButton>
+            </template>
+        </template>
+
+        <!-- Phones: three buttons in the bar, Restart or Start as the primary one -->
+        <template v-else-if="layout === 'bar'">
+            <DkButton v-if="ctx.active" :disabled="ctx.processing" @click="ctx.stopStack">
+                {{ $t("stopStack") }}
             </DkButton>
-            <DkButton :size="size" icon="save" :disabled="ctx.processing" @click="ctx.saveStack">
-                {{ $t("saveStackDraft") }}
+            <DkButton v-else :disabled="ctx.processing" @click="ctx.enableEditMode">
+                {{ $t("editStack") }}
             </DkButton>
-            <DkButton :size="size" variant="primary" icon="rocket" :disabled="ctx.processing" @click="ctx.deployStack">
-                {{ $t("deployStack") }}
+            <DkButton :disabled="ctx.processing" @click="ctx.updateStack">
+                {{ $t("updateStack") }}
+            </DkButton>
+            <DkButton v-if="ctx.active" variant="primary" :disabled="ctx.processing" @click="ctx.restartStack">
+                {{ $t("restartStack") }}
+            </DkButton>
+            <DkButton v-else variant="primary" :disabled="ctx.processing" @click="ctx.startStack">
+                {{ $t("startStack") }}
             </DkButton>
         </template>
 
         <!-- Viewing: one primary action, Restart when running, Start otherwise -->
         <template v-else>
-            <DkButton :size="size" icon="pen" :disabled="ctx.processing" @click="ctx.enableEditMode">
-                {{ $t("editStack") }}
-            </DkButton>
-            <DkButton :size="size" icon="cloud-arrow-down" :disabled="ctx.processing" @click="ctx.updateStack">
-                {{ $t("updateStack") }}
-            </DkButton>
-            <DkButton v-if="ctx.active" :size="size" icon="stop" :disabled="ctx.processing" @click="ctx.stopStack">
-                {{ $t("stopStack") }}
-            </DkButton>
-            <DkButton v-if="ctx.active" :size="size" variant="primary" icon="rotate" :disabled="ctx.processing" @click="ctx.restartStack">
-                {{ $t("restartStack") }}
-            </DkButton>
-            <DkButton v-else :size="size" variant="primary" icon="play" :disabled="ctx.processing" @click="ctx.startStack">
-                {{ $t("startStack") }}
-            </DkButton>
+            <template v-if="layout === 'inline'">
+                <DkButton :size="size" icon="pen" :disabled="ctx.processing" @click="ctx.enableEditMode">
+                    {{ $t("editStack") }}
+                </DkButton>
+                <DkButton :size="size" icon="cloud-arrow-down" :disabled="ctx.processing" @click="ctx.updateStack">
+                    {{ $t("updateStack") }}
+                </DkButton>
+                <DkButton v-if="ctx.active" :size="size" icon="stop" :disabled="ctx.processing" @click="ctx.stopStack">
+                    {{ $t("stopStack") }}
+                </DkButton>
+                <DkButton v-if="ctx.active" :size="size" variant="primary" icon="rotate" :disabled="ctx.processing" @click="ctx.restartStack">
+                    {{ $t("restartStack") }}
+                </DkButton>
+                <DkButton v-else :size="size" variant="primary" icon="play" :disabled="ctx.processing" @click="ctx.startStack">
+                    {{ $t("startStack") }}
+                </DkButton>
+            </template>
 
             <DkMenu align="end" :size="size" icon="ellipsis" :aria-label="$t('More actions')">
+                <!-- On phones Edit is only in the bar while the stack is stopped -->
+                <DkMenuItem v-if="layout === 'menu' && ctx.active" icon="pen" :disabled="ctx.processing" @click="ctx.enableEditMode">
+                    {{ $t("editStack") }}
+                </DkMenuItem>
                 <DkMenuItem icon="stop" @click="ctx.downStack">
                     {{ $t("downStack") }}
                 </DkMenuItem>
@@ -43,7 +70,7 @@
         </template>
 
         <!-- Delete Dialog -->
-        <DkModal v-model="showDeleteDialog" :aria-label="$t('deleteStack')" :cancel-title="$t('cancel')" :ok-title="$t('deleteStack')" ok-variant="danger" @ok="ctx.deleteStack">
+        <DkModal v-if="layout !== 'bar'" v-model="showDeleteDialog" :aria-label="$t('deleteStack')" :cancel-title="$t('cancel')" :ok-title="$t('deleteStack')" ok-variant="danger" @ok="ctx.deleteStack">
             {{ $t("deleteStackMsg") }}
         </DkModal>
     </div>
@@ -53,7 +80,10 @@
 /**
  * Stack actions. Viewing: Edit, Update, Stop, and Restart or Start as the
  * one primary button; Stop & down and Delete are in the "more" menu.
- * Editing: Discard, Save, Deploy.
+ * Editing: Discard, Save draft, Save & deploy.
+ *
+ * `layout`: inline (desktop header), bar (phones: the main actions, pinned
+ * at the bottom) or menu (phones: the rest, in a ⋯ menu at the top).
  */
 import { computed, getCurrentInstance, ref } from "vue";
 import DkButton from "../ui/DkButton.vue";
@@ -62,6 +92,12 @@ import DkMenuItem from "../ui/DkMenuItem.vue";
 import DkMenuDivider from "../ui/DkMenuDivider.vue";
 import DkModal from "../ui/DkModal.vue";
 import { useStackContext } from "./context";
+
+withDefaults(defineProps<{
+    layout?: "inline" | "bar" | "menu";
+}>(), {
+    layout: "inline",
+});
 
 const ctx = useStackContext();
 const showDeleteDialog = ref(false);
@@ -82,6 +118,27 @@ const size = computed(() => (root.isMobile ? "sm" : "md"));
     // The "more" trigger is icon-only: no caret
     :deep(.dropdown-toggle::after) {
         display: none;
+    }
+}
+
+// Phones: the buttons share the bar, the primary one a little wider
+.stack-toolbar--bar {
+    flex-wrap: nowrap;
+
+    > :deep(.btn) {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 44px;
+        justify-content: center;
+        padding-right: var(--dk-space-2);
+        padding-left: var(--dk-space-2);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    > :deep(.btn-primary) {
+        flex-grow: 1.4;
     }
 }
 </style>

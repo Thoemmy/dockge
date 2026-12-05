@@ -100,4 +100,18 @@ function onKeydown(event: KeyboardEvent) {
         border-radius: var(--dk-radius-xs) var(--dk-radius-xs) 0 0;
     }
 }
+
+// Phones: tighter tabs, so all five usually fit; 44px tall to tap
+@media (max-width: 767.98px) {
+    .stack-tabs {
+        gap: 0;
+        margin-bottom: var(--dk-space-4);
+    }
+
+    .stack-tabs__tab {
+        min-height: 44px;
+        padding: var(--dk-space-2) var(--dk-space-2);
+        font-size: var(--dk-font-size-sm);
+    }
+}
 </style>
