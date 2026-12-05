@@ -595,9 +595,50 @@ export class Stack {
 
             return statusList;
         } catch (e) {
-            log.error("getServiceStatusList", e);
-            return statusList;
+            // compose refuses an invalid compose file: ask Docker for the containers by their labels
+            log.warn("getServiceStatusList", "docker compose ps failed, reading containers by label: " + (e instanceof Error ? e.message : e));
+            return this.getServiceStatusListByLabel();
         }
+    }
+
+    /**
+     * Status of the stack's containers from their compose labels, without
+     * reading the compose file
+     * @returns Status list by service
+     */
+    async getServiceStatusListByLabel() {
+        const statusList = new Map<string, Array<object>>();
+        try {
+            const res = await childProcessAsync.spawn("docker", [ "ps", "-a", "--filter", `label=com.docker.compose.project=${this.name}`, "--format", "json" ], {
+                encoding: "utf-8",
+            });
+            for (const line of (res.stdout?.toString() ?? "").split("\n")) {
+                if (!line.trim()) {
+                    continue;
+                }
+                try {
+                    const obj = JSON.parse(line);
+                    const labels = String(obj.Labels ?? "");
+                    const service = /(?:^|,)com\.docker\.compose\.service=([^,]*)/.exec(labels)?.[1];
+                    if (!service) {
+                        continue;
+                    }
+                    const health = /\((healthy|unhealthy|health: starting)\)/.exec(String(obj.Status ?? ""))?.[1];
+                    if (!statusList.has(service)) {
+                        statusList.set(service, []);
+                    }
+                    statusList.get(service)?.push({
+                        status: health === "health: starting" ? "starting" : health || obj.State,
+                        name: obj.Names,
+                    });
+                } catch (e) {
+                    // Not JSON
+                }
+            }
+        } catch (e) {
+            log.error("getServiceStatusList", e);
+        }
+        return statusList;
     }
 
     async startService(socket: DockgeSocket, serviceName: string) {

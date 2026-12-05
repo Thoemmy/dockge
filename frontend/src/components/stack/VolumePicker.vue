@@ -222,23 +222,78 @@ function save() {
         props.service.volumes = [];
     }
     const list = props.service.volumes as unknown[];
-    if (editing.value === -1 || editing.value === null) {
+    const replaced = editing.value === -1 || editing.value === null ? null : mounts.value[editing.value];
+    if (replaced === null) {
         list.push(entry);
     } else {
-        list.splice(editing.value, 1, entry);
+        list.splice(editing.value as number, 1, entry);
     }
-    if (source && draft.kind === "volume") {
+    // What was typed decides: ./data or /srv/data is a host folder, whichever tab is selected
+    if (source && !isPath(source)) {
         declareVolume(source);
     }
+    if (replaced && replaced.source !== source) {
+        undeclareUnused(replaced.source);
+    }
+    removeInvalidDeclarations();
     editing.value = null;
 }
 
 /**
- * Remove a mount. The top-level declaration stays: other services may use it.
+ * Take a named volume out of the top level when no service uses it any
+ * more and it declares nothing but that it exists. Its data stays in Docker.
+ * @param name Name as used in the services
+ */
+function undeclareUnused(name: string) {
+    const volumes = (ctx.jsonConfig as Record<string, unknown>).volumes as Record<string, unknown> | undefined;
+    if (!name || !volumes || typeof volumes !== "object" || !Object.prototype.hasOwnProperty.call(volumes, name)) {
+        return;
+    }
+    const services = Object.values(ctx.jsonConfig.services ?? {}) as ServiceConfig[];
+    const used = services.some(service => (Array.isArray(service?.volumes) ? service.volumes : []).some((entry: unknown) => parse(entry).source === name));
+    const value = volumes[name];
+    const plain = value === null || value === undefined
+        || (typeof value === "object" && Object.keys(value as object).every(key => key === "external"));
+    if (!used && plain) {
+        delete volumes[name];
+    }
+    tidyVolumes();
+}
+
+/** Host paths in the top-level volumes are invalid there (compose refuses the file): take them out */
+function removeInvalidDeclarations() {
+    const volumes = (ctx.jsonConfig as Record<string, unknown>).volumes as Record<string, unknown> | undefined;
+    if (!volumes || typeof volumes !== "object") {
+        return;
+    }
+    for (const name of Object.keys(volumes)) {
+        if (isPath(name) || name.includes("/")) {
+            delete volumes[name];
+        }
+    }
+    tidyVolumes();
+}
+
+/** No empty `volumes:` left at the top level */
+function tidyVolumes() {
+    const config = ctx.jsonConfig as Record<string, unknown>;
+    if (config.volumes && typeof config.volumes === "object" && Object.keys(config.volumes).length === 0) {
+        delete config.volumes;
+    }
+}
+
+/**
+ * Remove a mount, and its named volume's top-level declaration when no
+ * other service uses it. A host folder's files stay on the host.
  * @param index Index in `volumes`
  */
 function remove(index: number) {
+    const removed = mounts.value[index];
     (props.service.volumes as unknown[]).splice(index, 1);
+    if (removed.kind === "volume") {
+        undeclareUnused(removed.source);
+    }
+    removeInvalidDeclarations();
     if (editing.value !== null && editing.value >= index) {
         editing.value = null;
     }

@@ -70,7 +70,7 @@ export interface VolumeOption {
 
 <script setup lang="ts">
 /** Edit one mount: a named volume or host folder, the path in the container, read-only */
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import DkButton from "../ui/DkButton.vue";
 
@@ -90,6 +90,13 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+// Typing a path (./data, /srv/data, ~/data) makes it a host folder
+watch(() => model.value.source, (source) => {
+    if (/^[/.~$]/.test(source.trim()) && model.value.kind === "volume" && !source.trim().startsWith("${")) {
+        model.value.kind = "bind";
+    }
+});
 const uid = `mount-${Math.random().toString(36).slice(2, 9)}`;
 const sourceEl = ref<HTMLInputElement | null>(null);
 
