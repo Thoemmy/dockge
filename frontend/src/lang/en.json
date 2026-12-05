@@ -306,5 +306,14 @@
     "agentIsOffline": "{0} is offline",
     "hostCount": "{0} host | {0} hosts",
     "stacksNeedAttention": "{0} stack needs attention across {1}. | {0} stacks need attention across {1}.",
-    "allStacksFine": "All stacks are fine across {0}."
+    "allStacksFine": "All stacks are fine across {0}.",
+    "logsService": "Service",
+    "filterLogs": "Filter…",
+    "wrapLines": "Wrap long lines",
+    "downloadLogs": "Download shown lines",
+    "clearLogs": "Clear the list",
+    "noLogsYet": "No log lines yet.",
+    "noMatchingLogs": "No lines match.",
+    "newLogLines": "{0} new line | {0} new lines",
+    "logsOfService": "Logs of {0}"
 }

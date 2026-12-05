@@ -77,6 +77,7 @@
                     <span class="services__service">{{ item.name }}</span>
                     <DkStatus :state="item.state ?? 'created'" :label="item.state ? undefined : $t('notCreated')" pill />
                     <DkMenu align="end" size="sm" icon="ellipsis" :aria-label="$t('serviceActions', [ item.name ])" class="service-card__menu">
+                        <DkMenuItem icon="align-left" @click="ctx.showTab('logs', { service: item.name })">{{ $t("logs") }}</DkMenuItem>
                         <template v-if="isRunning(item)">
                             <DkMenuItem icon="terminal" @click="ctx.showTab('terminal', { service: item.name })">{{ $t("shell") }}</DkMenuItem>
                             <DkMenuItem icon="rotate" :disabled="ctx.processing" @click="ctx.restartService(item.name)">{{ $t("restartStack") }}</DkMenuItem>
@@ -195,7 +196,8 @@ const ServiceActions = defineComponent({
         });
         return () => {
             const { name } = props.row;
-            const buttons = [];
+            // Logs also for a stopped container: why it stopped is in there
+            const buttons = [ button("align-left", t("logsOfService", [ name ]), () => ctx.showTab("logs", { service: name }), false) ];
             if (isRunning(props.row)) {
                 buttons.push(button("terminal", t("openShellIn", [ name ]), () => ctx.showTab("terminal", { service: name }), false));
                 buttons.push(button("rotate", t("restartServiceName", [ name ]), () => ctx.restartService(name)));

@@ -128,7 +128,7 @@ export class TerminalSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Terminal name must be a string.");
                 }
 
-                let buffer : string = Terminal.getTerminal(terminalName)?.getBuffer() ?? "";
+                let buffer : string = Terminal.getTerminal(terminalName)?.getBuffer() ?? Terminal.getExitedBuffer(terminalName);
 
                 if (!buffer) {
                     log.debug("console", "No buffer found.");
