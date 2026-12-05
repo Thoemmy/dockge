@@ -101,9 +101,9 @@ export default {
                     ...(params.endpoint ? [{ label: host(params.endpoint) }] : []),
                 ];
             }
-            if (path.startsWith("/images") || path.startsWith("/volumes")) {
+            if (path.startsWith("/images") || path.startsWith("/volumes") || path.startsWith("/git")) {
                 return [
-                    { label: this.$t(path.startsWith("/images") ? "images" : "volumes") },
+                    { label: this.$t(path.startsWith("/images") ? "images" : path.startsWith("/git") ? "gitRepositories" : "volumes") },
                     ...(this.$root.agentCount > 1 ? [{ label: host(typeof route.query.host === "string" ? route.query.host : "") }] : []),
                 ];
             }

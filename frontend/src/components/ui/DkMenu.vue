@@ -7,6 +7,7 @@
                 :size="size"
                 :icon="icon"
                 class="dropdown-toggle"
+                :class="{ 'dk-menu__toggle--icon': !label }"
                 @click="toggle"
             >
                 <template v-if="label">{{ label }}</template>
@@ -248,3 +249,10 @@ defineExpose({
     close,
 });
 </script>
+
+<style scoped lang="scss">
+// An icon-only trigger (⋯) needs no caret
+.dk-menu__toggle--icon::after {
+    display: none;
+}
+</style>

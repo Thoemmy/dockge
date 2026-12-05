@@ -37,7 +37,7 @@ const props = defineProps<{
 const { t, locale } = useI18n();
 
 /** Actions with their own words; others show as they are */
-const ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "update", "down", "exited", "start_service", "stop_service", "restart_service" ];
+const ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "update", "down", "exited", "start_service", "stop_service", "restart_service", "git_sync", "git_import" ];
 
 /**
  * An entry in words, without the stack name: "restarted by admin", "exited (137)"
@@ -46,7 +46,7 @@ const ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "updat
  */
 function describe(entry: ActivityEntry): string {
     let text = ACTIONS.includes(entry.action) ? t(`activity_${entry.action}`, [ entry.service ?? "" ]) : entry.action;
-    if (entry.action === "exited" && entry.detail) {
+    if ((entry.action === "exited" || entry.action === "git_sync") && entry.detail) {
         text += ` (${entry.detail})`;
     }
     if (entry.username) {

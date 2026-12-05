@@ -1,3 +1,4 @@
+import { GitSync } from "./git-sync";
 import { DockgeServer } from "./dockge-server";
 import fs, { promises as fsAsync } from "fs";
 import { log } from "./log";
@@ -88,6 +89,7 @@ export class Stack {
             isManagedByDockge: this.isManagedByDockge,
             composeFileName: this._composeFileName,
             endpoint,
+            git: GitSync.instance?.summaryOf(this.name),
         };
     }
 
@@ -215,6 +217,9 @@ export class Stack {
                 fs.chownSync(envPath, uid, gid);
             }
         }
+
+        // A stack loaded from Git may now differ from it
+        await GitSync.instance?.stackChanged(this.name);
     }
 
     async deploy(socket : DockgeSocket) : Promise<number> {
@@ -238,6 +243,7 @@ export class Stack {
             recursive: true,
             force: true
         });
+        await GitSync.instance?.forgetStack(this.name);
 
         return exitCode;
     }

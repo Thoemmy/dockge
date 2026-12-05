@@ -41,6 +41,8 @@ import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket
 import { ImageSocketHandler } from "./agent-socket-handlers/image-socket-handler";
 import { VolumeSocketHandler } from "./agent-socket-handlers/volume-socket-handler";
 import { FilesSocketHandler } from "./agent-socket-handlers/files-socket-handler";
+import { GitSocketHandler } from "./agent-socket-handlers/git-socket-handler";
+import { GitSync } from "./git-sync";
 import { ImageUpdateChecker } from "./image-updates";
 import { StatsHistory } from "./stack-details";
 import { watchStackStatuses } from "./activity";
@@ -80,6 +82,7 @@ export class DockgeServer {
         new ImageSocketHandler(),
         new VolumeSocketHandler(),
         new FilesSocketHandler(),
+        new GitSocketHandler(),
     ];
 
     /**
@@ -421,6 +424,9 @@ export class DockgeServer {
 
             // Image update checks, every 6 hours
             new ImageUpdateChecker(this).start();
+
+            // Stacks loaded from Git: fetch every 5 minutes
+            new GitSync(this).start();
 
             // CPU and memory of each container over the last hour, for the stack page
             StatsHistory.instance.start();

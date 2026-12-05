@@ -1,5 +1,9 @@
 <template>
     <div class="stack-editor" :class="`stack-editor--${currentView}`">
+        <p v-if="ctx.gitStatus" class="stack-editor__git">
+            <font-awesome-icon icon="code-branch" aria-hidden="true" />
+            {{ $t("editingGitStack") }}
+        </p>
         <div class="stack-editor__bar">
             <div class="view-switch" role="radiogroup" :aria-label="$t('editorView')">
                 <button
@@ -161,6 +165,14 @@ function deleteService(name: string) {
 </script>
 
 <style scoped lang="scss">
+.stack-editor__git {
+    margin: 0 0 var(--dk-space-3);
+    padding: var(--dk-space-2) var(--dk-space-3);
+    border-radius: var(--dk-radius-sm);
+    background: color-mix(in srgb, var(--dk-color-status-warning) 14%, transparent);
+    font-size: var(--dk-font-size-sm);
+}
+
 .stack-editor__bar {
     display: flex;
     justify-content: flex-end;

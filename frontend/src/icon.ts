@@ -75,9 +75,14 @@ import {
     faArrowTurnDown, faDownload, faEraser, faArrowDown, faAlignLeft,
     faChartLine, faTable,
     faSort, faSortUp, faSortDown, faBroom, faCubes,
+    faCodeBranch, faFileImport, faKey, faLinkSlash,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
+    faCodeBranch,
+    faFileImport,
+    faKey,
+    faLinkSlash,
     faArrowAltCircleUp,
     faCog,
     faEdit,

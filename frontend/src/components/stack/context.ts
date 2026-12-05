@@ -10,6 +10,7 @@
  * as a wrapper component was added between a child and the page.
  */
 import { inject } from "vue";
+import type { StackGitStatus } from "../git/git";
 import type { InjectionKey } from "vue";
 
 /** A compose.yaml as parsed into JS. Loosely typed: it is user-written YAML. */
@@ -70,6 +71,8 @@ export interface StackContext {
     readonly original: { yaml: string; env: string };
     /** Changed lines in both files since editing started */
     readonly changeCount: number;
+    /** Where the stack stands against Git; null when it isn't loaded from a repository */
+    readonly gitStatus: StackGitStatus | null;
 
     // Navigation
     /** Open a tab; extra query values are added to the address (e.g. service) */
@@ -86,6 +89,13 @@ export interface StackContext {
     updateStack(): void;
     downStack(): void;
     deleteStack(): void;
+
+    // Git
+    loadGitStatus(): void;
+    /** Fetch the repository now */
+    refreshGit(done?: () => void): void;
+    /** Write Git's files into the stack folder, and deploy */
+    syncFromGit(deploy: boolean): void;
 
     // Editing
     yamlCodeChange(): void;
@@ -167,6 +177,9 @@ export function createStackContext(vm: StackContext): StackContext {
         get changeCount() {
             return vm.changeCount;
         },
+        get gitStatus() {
+            return vm.gitStatus;
+        },
 
         showTab: (tab, query) => vm.showTab(tab, query),
         deployStack: () => vm.deployStack(),
@@ -179,6 +192,9 @@ export function createStackContext(vm: StackContext): StackContext {
         updateStack: () => vm.updateStack(),
         downStack: () => vm.downStack(),
         deleteStack: () => vm.deleteStack(),
+        loadGitStatus: () => vm.loadGitStatus(),
+        refreshGit: (done) => vm.refreshGit(done),
+        syncFromGit: (deploy) => vm.syncFromGit(deploy),
         yamlCodeChange: () => vm.yamlCodeChange(),
         stackNameToLowercase: () => vm.stackNameToLowercase(),
         startService: (serviceName) => vm.startService(serviceName),

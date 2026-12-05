@@ -158,6 +158,7 @@ function gotoCommands(): PaletteCommand[] {
         page("home", t("home"), "/", "home", "dashboard"),
         page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),
         page("volumes", t("volumes"), "/volumes", "hard-drive", "storage volume backup restore disk mount bind folder"),
+        page("git", t("gitRepositories"), "/git", "code-branch", "git github repository gitops import sync argo"),
         page("console", t("console"), "/console", "terminal", "shell"),
         page("general", `${t("Settings")} › ${t("general")}`, "/settings/general", "cog"),
         page("appearance", `${t("Settings")} › ${t("Appearance")}`, "/settings/appearance", "cog", "theme dark light"),
