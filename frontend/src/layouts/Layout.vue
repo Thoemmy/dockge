@@ -76,6 +76,10 @@
                 <div><font-awesome-icon icon="home" /></div>
                 {{ $t("home") }}
             </router-link>
+            <router-link to="/images">
+                <div><font-awesome-icon icon="cubes" /></div>
+                {{ $t("images") }}
+            </router-link>
             <router-link to="/console">
                 <div><font-awesome-icon icon="terminal" /></div>
                 {{ $t("console") }}
@@ -142,6 +146,12 @@ export default {
                     icon: "home",
                     label: this.$t("home"),
                     active: path === "/" || path.startsWith("/compose") || path.startsWith("/terminal"),
+                },
+                {
+                    to: "/images",
+                    icon: "cubes",
+                    label: this.$t("images"),
+                    active: path.startsWith("/images"),
                 },
                 {
                     to: "/console",
@@ -306,16 +316,18 @@ main {
     left: 0;
     background-color: var(--dk-color-surface);
     box-shadow: var(--dk-shadow-nav);
+    display: flex;
     text-align: center;
     white-space: nowrap;
-    padding: 0 10px env(safe-area-inset-bottom);
+    padding: 0 6px env(safe-area-inset-bottom);
 
     a {
+        flex: 1 1 0;
+        min-width: 0;
         text-align: center;
-        width: 25%;
-        display: inline-block;
+        display: block;
         height: 100%;
-        padding: 8px 10px 0;
+        padding: 8px 4px 0;
         font-size: var(--dk-font-size-sm);
         color: var(--dk-color-text-muted);
         overflow: hidden;

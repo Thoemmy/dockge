@@ -67,6 +67,7 @@ import {
     faExclamation, faArrowUp, faTriangleExclamation, faClipboard, faPlug,
     faArrowTurnDown, faDownload, faEraser, faArrowDown, faAlignLeft,
     faChartLine, faTable,
+    faSort, faSortUp, faSortDown, faBroom, faCubes,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -148,6 +149,11 @@ library.add(
     faAlignLeft,
     faChartLine,
     faTable,
+    faSort,
+    faSortUp,
+    faSortDown,
+    faBroom,
+    faCubes,
 );
 
 export { FontAwesomeIcon };
