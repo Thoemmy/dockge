@@ -129,9 +129,14 @@
             @update:model-value="deleteTarget = $event ? deleteTarget : null"
             @ok="deleteVolume"
         >
-            <p>{{ $t("deleteVolumeMsg", [ deleteTarget?.name, formatBytes(Math.max(0, deleteTarget?.sizeBytes ?? 0)) ]) }}</p>
+            <i18n-t keypath="deleteVolumeMsg" tag="p">
+                <template #name><code class="volumes-delete__name">{{ deleteTarget?.name }}</code></template>
+                <template #size>{{ formatBytes(Math.max(0, deleteTarget?.sizeBytes ?? 0)) }}</template>
+            </i18n-t>
             <p v-if="deleteTarget && deleteTarget.backups > 0" class="mb-3">{{ $tc("deleteVolumeBackupsStay", deleteTarget.backups, [ deleteTarget.backups ]) }}</p>
-            <label for="delete-confirm" class="form-label">{{ $t("typeNameToConfirm", [ deleteTarget?.name ]) }}</label>
+            <i18n-t keypath="typeNameToConfirm" tag="label" for="delete-confirm" class="form-label">
+                <template #name><code class="volumes-delete__name">{{ deleteTarget?.name }}</code></template>
+            </i18n-t>
             <input id="delete-confirm" v-model="deleteConfirm" class="form-control volumes-mono" autocomplete="off" @keydown.enter.prevent="deleteVolume">
         </DkModal>
 
@@ -489,6 +494,16 @@ function backup(volume: VolumeInfo) {
     :deep(.btn) + :deep(.btn) {
         margin-left: var(--dk-space-1);
     }
+}
+
+.volumes-delete__name {
+    padding: 1px 5px;
+    border-radius: var(--dk-radius-sm);
+    background: var(--dk-color-hover);
+    color: var(--dk-color-text-strong);
+    font-size: 0.9em;
+    word-break: break-all;
+    user-select: all;
 }
 
 .volumes-mono {
