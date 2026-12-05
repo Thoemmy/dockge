@@ -257,9 +257,11 @@ const extensionsEnv = [
     background-color: var(--dk-color-status-warning);
 }
 
+// Scrolls inside once the file is taller than the window, instead of growing the page
 .editor-file__body {
     flex: 1;
     min-height: 420px;
+    max-height: max(420px, calc(100vh - 330px));
     overflow: auto;
 
     :deep(.cm-editor) {

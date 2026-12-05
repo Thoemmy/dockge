@@ -239,7 +239,7 @@ function deleteService(name: string) {
 }
 
 .stack-editor--yaml .stack-editor__grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1100px);
     grid-template-areas: "file";
 }
 

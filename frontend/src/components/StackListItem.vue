@@ -104,11 +104,18 @@ export default {
         background-color: var(--dk-color-hover);
     }
 
-    // The open stack: a tint and an accent bar on the left
+    // The open stack: an accent tint, the name in bold
     &.active {
-        background-color: var(--dk-color-selected);
+        background-color: color-mix(in srgb, var(--dk-color-accent) 14%, transparent);
         color: var(--dk-color-text-strong);
-        box-shadow: inset 2px 0 0 var(--dk-color-accent);
+
+        .item__name {
+            font-weight: 600;
+        }
+
+        .item__meta {
+            color: var(--dk-color-text);
+        }
     }
 
     &.detailed {

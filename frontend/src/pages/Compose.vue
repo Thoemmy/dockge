@@ -1,6 +1,6 @@
 <template>
     <transition name="slide-fade" appear>
-        <div :style="{ '--output-space': `${outputSpace}px` }">
+        <div class="stack-page" :style="{ '--output-space': `${outputSpace}px` }">
             <div v-if="$root.isMobile" class="mobile-top">
                 <router-link to="/stacks" class="mobile-back">
                     <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("stacks") }}
@@ -826,6 +826,11 @@ export default {
 </script>
 
 <style scoped lang="scss">
+// Wide screens: lines of YAML and tables stay readable
+.stack-page {
+    max-width: 1600px;
+}
+
 .mobile-top {
     display: flex;
     align-items: center;
