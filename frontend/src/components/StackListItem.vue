@@ -6,6 +6,10 @@
             <span class="item__name">{{ stack.name }}</span>
             <span v-if="detailed" class="item__sub">{{ subtitle }}</span>
         </span>
+        <template v-if="!detailed && stack.isManagedByDockge">
+            <span class="item__meta" :title="$t('containersUp')">{{ containersText }}</span>
+            <span class="item__meta item__cpu" :title="$t('cpu')">{{ cpuText }}</span>
+        </template>
         <font-awesome-icon v-if="detailed" icon="chevron-right" class="item__chevron" aria-hidden="true" />
     </router-link>
 </template>
@@ -13,7 +17,7 @@
 <script>
 import DkStatus from "./ui/DkStatus.vue";
 import { RUNNING, statusNameShort } from "../../../common/util-common";
-import { stackKey, stackSummaries } from "./stackSummaries";
+import { stackSummary } from "./hostData";
 
 export default {
     components: {
@@ -40,14 +44,26 @@ export default {
             }
         },
 
-        /** Containers up and CPU of a running stack, once fetched (stackSummaries.ts) */
+        /** Containers up, CPU and memory, once the host's data came (hostData.ts) */
         summary() {
-            return this.detailed && this.stack.status === RUNNING ? stackSummaries[stackKey(this.stack)] : undefined;
+            return stackSummary(this.stack);
         },
 
         /** Running, but not all of its containers are up */
         degraded() {
-            return !!this.summary && this.summary.up < this.summary.containers;
+            return this.stack.status === RUNNING && !!this.summary && this.summary.up < this.summary.containers;
+        },
+
+        /** Sidebar: containers up of all ("4/5"), or a dash without containers */
+        containersText() {
+            const summary = this.summary;
+            return summary && summary.containers > 0 ? `${summary.up}/${summary.containers}` : "—";
+        },
+
+        /** Sidebar: CPU of a running stack */
+        cpuText() {
+            const cpu = this.summary?.cpu;
+            return this.stack.status === RUNNING && cpu !== undefined ? `${cpu.toFixed(1)}%` : "—";
         },
 
         /**
@@ -58,7 +74,7 @@ export default {
         subtitle() {
             const key = statusNameShort(this.stack.status);
             let text = key === "?" ? this.$t("unknown") : this.$t(key);
-            const summary = this.summary;
+            const summary = this.stack.status === RUNNING ? this.summary : undefined;
             if (summary && summary.containers > 0) {
                 text = this.degraded ? this.$t("upCount", [ summary.up, summary.containers ]) : this.$tc("runningCount", summary.containers, [ summary.containers ]);
                 if (summary.cpu !== undefined) {
@@ -124,6 +140,19 @@ export default {
 .item__sub {
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-sm);
+}
+
+.item__meta {
+    flex: 0 0 auto;
+    color: var(--dk-color-text-muted);
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.item__cpu {
+    min-width: 4.5ch;
+    text-align: right;
 }
 
 .item__chevron {

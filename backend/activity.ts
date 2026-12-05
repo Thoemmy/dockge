@@ -1,0 +1,162 @@
+/**
+ * Activity log of this host's stacks: what users did (deploy, restart, ...)
+ * and stacks that stopped by themselves. Shown on the home dashboard; the
+ * newest MAX_ENTRIES are kept.
+ */
+import { R } from "redbean-node";
+import { log } from "./log";
+import { DockgeSocket } from "./util-server";
+import { Stack } from "./stack";
+import { EXITED, RUNNING } from "../common/util-common";
+import { listContainers } from "./host-overview";
+
+const MAX_ENTRIES = 500;
+
+export interface ActivityEntry {
+    id: number;
+    /** ISO time, UTC */
+    time: string;
+    stack: string;
+    action: string;
+    service?: string;
+    username?: string;
+    detail?: string;
+}
+
+interface ActivityInput {
+    stack: string;
+    action: string;
+    service?: string;
+    username?: string;
+    detail?: string;
+}
+
+/** When a user last acted on each stack, so the watcher doesn't log their Stop as "exited" too */
+const lastUserAction = new Map<string, number>();
+const USER_ACTION_GRACE = 90_000;
+
+/** Usernames by user id */
+const usernames = new Map<number, string>();
+
+/**
+ * The username of the user a socket is logged in as
+ * @param socket Socket
+ * @returns Username, or undefined
+ */
+async function usernameOf(socket: DockgeSocket): Promise<string | undefined> {
+    if (!socket.userID) {
+        return undefined;
+    }
+    if (!usernames.has(socket.userID)) {
+        const user = await R.findOne("user", " id = ? ", [ socket.userID ]);
+        if (user) {
+            usernames.set(socket.userID, user.username);
+        }
+    }
+    return usernames.get(socket.userID);
+}
+
+/**
+ * Add an entry and drop the oldest beyond MAX_ENTRIES. Never throws: the
+ * log must not break the action it records.
+ * @param entry What happened
+ */
+export async function recordActivity(entry: ActivityInput): Promise<void> {
+    try {
+        const [ id ] = await R.knex("activity").insert({
+            created_date: new Date().toISOString(),
+            stack_name: entry.stack,
+            action: entry.action,
+            service: entry.service ?? null,
+            username: entry.username ?? null,
+            detail: entry.detail ?? null,
+        });
+        if (typeof id === "number" && id > MAX_ENTRIES) {
+            await R.knex("activity").where("id", "<=", id - MAX_ENTRIES).delete();
+        }
+    } catch (e) {
+        log.warn("activity", "Could not record activity: " + (e instanceof Error ? e.message : e));
+    }
+}
+
+/**
+ * A user is about to act on a stack: the watcher leaves it alone for a while
+ * @param stack Stack name
+ */
+export function markUserAction(stack: string): void {
+    lastUserAction.set(stack, Date.now());
+}
+
+/**
+ * Record something a user did through this socket
+ * @param socket The user's socket
+ * @param stack Stack name
+ * @param action Action, e.g. deploy
+ * @param service Service, for service actions
+ */
+export async function recordUserActivity(socket: DockgeSocket, stack: string, action: string, service?: string): Promise<void> {
+    lastUserAction.set(stack, Date.now());
+    await recordActivity({
+        stack,
+        action,
+        service,
+        username: await usernameOf(socket),
+    });
+}
+
+/**
+ * The newest entries
+ * @param limit How many
+ * @returns Entries, newest first
+ */
+export async function getActivity(limit = 20): Promise<ActivityEntry[]> {
+    const rows = await R.knex("activity").orderBy("id", "desc").limit(Math.max(1, Math.min(limit, 100)));
+    return rows.map((row: Record<string, unknown>) => ({
+        id: row.id as number,
+        time: String(row.created_date),
+        stack: String(row.stack_name),
+        action: String(row.action),
+        service: (row.service as string | null) ?? undefined,
+        username: (row.username as string | null) ?? undefined,
+        detail: (row.detail as string | null) ?? undefined,
+    }));
+}
+
+/** Stack statuses at the last check of the watcher */
+let lastStatuses: Map<string, number> | undefined;
+
+/**
+ * Record stacks that went from running to exited since the last call, with
+ * the exit codes of their stopped containers. Called every 30 seconds.
+ */
+export async function watchStackStatuses(): Promise<void> {
+    let statuses: Map<string, number>;
+    try {
+        statuses = await Stack.getStatusList();
+    } catch (e) {
+        return;
+    }
+    const previous = lastStatuses;
+    lastStatuses = statuses;
+    if (!previous) {
+        return;
+    }
+
+    const now = Date.now();
+    const exited = [ ...statuses ]
+        .filter(([ name, status ]) => status === EXITED && previous.get(name) === RUNNING)
+        .map(([ name ]) => name)
+        .filter(name => now - (lastUserAction.get(name) ?? 0) > USER_ACTION_GRACE);
+    if (exited.length === 0) {
+        return;
+    }
+    const containers = await listContainers();
+    for (const name of exited) {
+        const codes = [ ...new Set(containers.filter(c => c.project === name && c.exitCode !== undefined).map(c => c.exitCode)) ];
+        await recordActivity({
+            stack: name,
+            action: "exited",
+            detail: codes.length > 0 ? codes.join(", ") : undefined,
+        });
+    }
+}

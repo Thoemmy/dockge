@@ -3,6 +3,8 @@ import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
 import { Stack } from "../stack";
 import { AgentSocket } from "../../common/agent-socket";
+import { markUserAction, recordUserActivity } from "../activity";
+import { ImageUpdateChecker } from "../image-updates";
 
 export class DockerSocketHandler extends AgentSocketHandler {
     create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
@@ -11,9 +13,11 @@ export class DockerSocketHandler extends AgentSocketHandler {
         agentSocket.on("deployStack", async (name : unknown, composeYAML : unknown, composeENV : unknown, isAdd : unknown, callback) => {
             try {
                 checkLogin(socket);
+                markUserAction(String(name));
                 const stack = await this.saveStack(server, name, composeYAML, composeENV, isAdd);
                 await stack.deploy(socket);
                 server.sendStackList();
+                await recordUserActivity(socket, String(name), "deploy");
                 callbackResult({
                     ok: true,
                     msg: "Deployed",
@@ -28,7 +32,9 @@ export class DockerSocketHandler extends AgentSocketHandler {
         agentSocket.on("saveStack", async (name : unknown, composeYAML : unknown, composeENV : unknown, isAdd : unknown, callback) => {
             try {
                 checkLogin(socket);
+                markUserAction(String(name));
                 await this.saveStack(server, name, composeYAML, composeENV, isAdd);
+                await recordUserActivity(socket, String(name), "save");
                 callbackResult({
                     ok: true,
                     msg: "Saved",
@@ -46,6 +52,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
                 if (typeof(name) !== "string") {
                     throw new ValidationError("Name must be a string");
                 }
+                markUserAction(name);
                 const stack = await Stack.getStack(server, name);
 
                 try {
@@ -56,6 +63,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
                 }
 
                 server.sendStackList();
+                await recordUserActivity(socket, name, "delete");
                 callbackResult({
                     ok: true,
                     msg: "Deleted",
@@ -114,8 +122,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name must be a string");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.start(socket);
+                await recordUserActivity(socket, stackName, "start");
                 callbackResult({
                     ok: true,
                     msg: "Started",
@@ -139,8 +149,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name must be a string");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.stop(socket);
+                await recordUserActivity(socket, stackName, "stop");
                 callbackResult({
                     ok: true,
                     msg: "Stopped",
@@ -163,8 +175,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name must be a string");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.restart(socket);
+                await recordUserActivity(socket, stackName, "restart");
                 callbackResult({
                     ok: true,
                     msg: "Restarted",
@@ -185,8 +199,11 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name must be a string");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.update(socket);
+                await recordUserActivity(socket, stackName, "update");
+                ImageUpdateChecker.instance?.recheckStack(stackName).catch(() => {});
                 callbackResult({
                     ok: true,
                     msg: "Updated",
@@ -207,8 +224,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name must be a string");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.down(socket);
+                await recordUserActivity(socket, stackName, "down");
                 callbackResult({
                     ok: true,
                     msg: "Downed",
@@ -265,9 +284,11 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name and service name must be strings");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.startService(socket, serviceName);
                 stack.joinCombinedTerminal(socket); // Ensure the combined terminal is joined
+                await recordUserActivity(socket, stackName, "start_service", serviceName);
                 callbackResult({
                     ok: true,
                     msg: "Service " + serviceName + " started"
@@ -287,8 +308,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new ValidationError("Stack name and service name must be strings");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
                 await stack.stopService(socket, serviceName);
+                await recordUserActivity(socket, stackName, "stop_service", serviceName);
                 callbackResult({
                     ok: true,
                     msg: "Service " + serviceName + " stopped"
@@ -307,8 +330,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
                     throw new Error("Invalid stackName or serviceName");
                 }
 
+                markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName, true);
                 await stack.restartService(socket, serviceName);
+                await recordUserActivity(socket, stackName, "restart_service", serviceName);
                 callbackResult({
                     ok: true,
                     msg: "Service " + serviceName + " restarted"
