@@ -38,6 +38,7 @@ import { AgentSocket } from "../common/agent-socket";
 import { ManageAgentSocketHandler } from "./socket-handlers/manage-agent-socket-handler";
 import { Terminal } from "./terminal";
 import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket-handler";
+import { ImageSocketHandler } from "./agent-socket-handlers/image-socket-handler";
 import { ImageUpdateChecker } from "./image-updates";
 import { StatsHistory } from "./stack-details";
 import { watchStackStatuses } from "./activity";
@@ -74,6 +75,7 @@ export class DockgeServer {
         new DockerSocketHandler(),
         new TerminalSocketHandler(),
         new DashboardSocketHandler(),
+        new ImageSocketHandler(),
     ];
 
     /**

@@ -10,6 +10,7 @@ import ContainerTerminal from "./pages/ContainerTerminal.vue";
 import Stacks from "./pages/Stacks.vue";
 
 const Settings = () => import("./pages/Settings.vue");
+const Images = () => import("./pages/Images.vue");
 
 // Settings - Sub Pages
 import Appearance from "./components/settings/Appearance.vue";
@@ -60,6 +61,10 @@ const routes = [
                         // Stack list as a page; on desktop it is the sidebar instead
                         path: "/stacks",
                         component: Stacks,
+                    },
+                    {
+                        path: "/images",
+                        component: Images,
                     },
                     {
                         path: "/console",

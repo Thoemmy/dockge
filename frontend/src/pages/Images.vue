@@ -1,0 +1,763 @@
+<template>
+    <div class="images-page">
+        <header class="images-page__head">
+            <h1 class="images-page__title">{{ $t("images") }}</h1>
+            <div v-if="hostOptions.length > 1" class="images-page__hosts" role="group" :aria-label="$t('host')">
+                <button
+                    v-for="host in hostOptions"
+                    :key="host.endpoint"
+                    type="button"
+                    class="host-chip"
+                    :class="{ active: host.endpoint === endpoint }"
+                    :aria-pressed="host.endpoint === endpoint"
+                    :disabled="!host.online"
+                    @click="selectHost(host.endpoint)"
+                >
+                    <span class="images-page__host-dot" :class="{ online: host.online }" aria-hidden="true" />
+                    {{ host.name }}
+                </button>
+            </div>
+        </header>
+
+        <!-- Figures that are also the filters -->
+        <div class="tiles" role="group" :aria-label="$t('filterImages')">
+            <button
+                v-for="tile in tiles"
+                :key="tile.filter"
+                type="button"
+                class="tile"
+                :class="[ { active: filter === tile.filter }, tile.tone ? `tile--${tile.tone}` : '' ]"
+                :aria-pressed="filter === tile.filter"
+                @click="filter = filter === tile.filter && tile.filter !== 'all' ? 'all' : tile.filter"
+            >
+                <span class="tile__label">{{ tile.label }}</span>
+                <span class="tile__value">{{ tile.count }}</span>
+                <span class="tile__sub">{{ tile.sub }}</span>
+            </button>
+        </div>
+
+        <section class="dk-panel">
+            <header class="dk-panel__head images-toolbar">
+                <div class="images-toolbar__search">
+                    <font-awesome-icon icon="search" class="images-toolbar__search-icon" aria-hidden="true" />
+                    <input v-model="search" type="search" class="form-control form-control-sm" :placeholder="$t('searchImages')" :aria-label="$t('searchImages')">
+                </div>
+                <span class="images-toolbar__checked">
+                    <template v-if="checking">{{ $t("checkingForUpdates") }}</template>
+                    <template v-else-if="checkedAt">{{ $t("updatesCheckedAgo", [ ago(checkedAt) ]) }}</template>
+                    <template v-else>{{ $t("updatesNotChecked") }}</template>
+                    <button v-if="!checking" type="button" class="images-toolbar__link" @click="checkUpdates">{{ $t("checkNow") }}</button>
+                </span>
+                <DkMenu :label="$t('cleanUp')" icon="broom" size="sm" align="end" variant="outline-neutral">
+                    <DkMenuItem icon="trash" :disabled="danglingImages.length === 0" @click="askPrune(false)">
+                        {{ $t("removeDangling") }} · {{ formatBytes(sum(danglingImages)) }}
+                    </DkMenuItem>
+                    <DkMenuItem icon="trash" :disabled="unusedImages.length === 0" @click="askPrune(true)">
+                        {{ $t("removeAllUnused") }} · {{ formatBytes(sum(unusedImages)) }}
+                    </DkMenuItem>
+                </DkMenu>
+            </header>
+
+            <p v-if="loading && images.length === 0" class="dk-panel__empty">{{ $t("loading") }}</p>
+            <p v-else-if="error" class="dk-panel__empty">{{ error }}</p>
+            <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ images.length === 0 ? $t("noImages") : $t("noMatchingImages") }}</p>
+
+            <!-- Desktop: table -->
+            <table v-else-if="!$root.isMobile" class="images-table">
+                <thead>
+                    <tr>
+                        <th scope="col" :aria-sort="ariaSort('name')">
+                            <button type="button" class="images-table__sort" @click="sortBy('name')">{{ $t("image") }} <font-awesome-icon :icon="sortIcon('name')" aria-hidden="true" /></button>
+                        </th>
+                        <th scope="col" class="num" :aria-sort="ariaSort('size')">
+                            <button type="button" class="images-table__sort" @click="sortBy('size')">{{ $t("size") }} <font-awesome-icon :icon="sortIcon('size')" aria-hidden="true" /></button>
+                        </th>
+                        <th scope="col" :aria-sort="ariaSort('created')">
+                            <button type="button" class="images-table__sort" @click="sortBy('created')">{{ $t("created") }} <font-awesome-icon :icon="sortIcon('created')" aria-hidden="true" /></button>
+                        </th>
+                        <th scope="col">{{ $t("usedBy") }}</th>
+                        <th scope="col"><span class="visually-hidden">{{ $t("actions") }}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="img in shown" :key="img.id">
+                        <th scope="row" class="images-table__name">
+                            <ImageName :image="img" />
+                        </th>
+                        <td class="num">{{ formatBytes(img.sizeBytes) }}</td>
+                        <td :title="img.createdAt ? new Date(img.createdAt).toLocaleString() : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
+                        <td><ImageUsers :image="img" :endpoint="endpoint" /></td>
+                        <td class="images-table__actions">
+                            <DkButton
+                                v-if="img.users.length === 0"
+                                size="sm"
+                                variant="outline-neutral"
+                                icon="trash"
+                                :disabled="busy"
+                                :title="$t('removeImage')"
+                                :aria-label="`${$t('removeImage')}: ${displayName(img)}`"
+                                @click="removeTarget = img"
+                            />
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Phones: cards -->
+            <ul v-else class="image-cards">
+                <li v-for="img in shown" :key="img.id" class="image-card">
+                    <div class="image-card__top">
+                        <ImageName :image="img" />
+                        <DkButton
+                            v-if="img.users.length === 0"
+                            size="sm"
+                            variant="outline-neutral"
+                            icon="trash"
+                            :disabled="busy"
+                            :aria-label="`${$t('removeImage')}: ${displayName(img)}`"
+                            @click="removeTarget = img"
+                        />
+                    </div>
+                    <div class="image-card__meta">
+                        <span>{{ formatBytes(img.sizeBytes) }}</span>
+                        <span>{{ img.createdAt ? ago(img.createdAt) : "—" }}</span>
+                    </div>
+                    <ImageUsers :image="img" :endpoint="endpoint" />
+                </li>
+            </ul>
+        </section>
+
+        <!-- Remove one image -->
+        <DkModal
+            :model-value="!!removeTarget"
+            :title="$t('removeImage')"
+            :ok-title="$t('removeImage')"
+            ok-variant="danger"
+            keep-open-on-ok
+            :busy="busy"
+            @update:model-value="removeTarget = $event ? removeTarget : null"
+            @ok="removeImage"
+        >
+            <p class="mb-2"><strong class="images-mono">{{ removeTarget ? displayName(removeTarget) : "" }}</strong></p>
+            <p v-if="removeTarget && removeTarget.tags.length > 1" class="mb-2">{{ $t("removeImageTags", [ removeTarget.tags.length ]) }}</p>
+            <p class="mb-0">{{ $t("removeImageMsg", [ formatBytes(removeTarget?.sizeBytes ?? 0) ]) }}</p>
+        </DkModal>
+
+        <!-- Prune -->
+        <DkModal
+            :model-value="pruneAll !== null"
+            :title="pruneAll ? $t('removeAllUnused') : $t('removeDangling')"
+            :ok-title="$t('remove')"
+            ok-variant="danger"
+            keep-open-on-ok
+            :busy="busy"
+            @update:model-value="pruneAll = $event ? pruneAll : null"
+            @ok="prune"
+        >
+            <p>{{ $tc("pruneImagesMsg", pruneList.length, [ pruneList.length, formatBytes(sum(pruneList)) ]) }}</p>
+            <ul class="prune-list">
+                <li v-for="img in pruneList.slice(0, 8)" :key="img.id">
+                    <span class="images-mono">{{ displayName(img) }}</span>
+                    <span>{{ formatBytes(img.sizeBytes) }}</span>
+                </li>
+                <li v-if="pruneList.length > 8" class="prune-list__more">{{ $t("andMore", [ pruneList.length - 8 ]) }}</li>
+            </ul>
+            <p class="form-text mb-0">{{ pruneAll ? $t("pruneAllHint") : $t("pruneDanglingHint") }}</p>
+        </DkModal>
+    </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * The images of a host: size, age, which stacks use them and whether a
+ * newer one is out; removing an unused image, or all dangling or unused
+ * ones at once. Pulling stays with the stacks (Update).
+ */
+import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
+import DkButton from "../components/ui/DkButton.vue";
+import DkMenu from "../components/ui/DkMenu.vue";
+import DkMenuItem from "../components/ui/DkMenuItem.vue";
+import DkModal from "../components/ui/DkModal.vue";
+import ImageName from "../components/images/ImageName.vue";
+import ImageUsers from "../components/images/ImageUsers.vue";
+import { displayName } from "../components/images/images";
+import type { ImageInfo } from "../components/images/images";
+import { formatBytes, shortDuration } from "../components/stack/stackDetails";
+
+type Filter = "all" | "used" | "unused" | "dangling" | "update";
+type SortKey = "name" | "size" | "created";
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const root = getCurrentInstance()?.proxy?.$root as any;
+
+// Host: ?host= picks an agent, this host without
+const endpoint = computed(() => typeof route.query.host === "string" ? route.query.host : "");
+
+const hostOptions = computed(() => Object.keys(root.agentList as Record<string, { name?: string }>)
+    .map(key => ({
+        endpoint: key,
+        name: key === "" ? t("thisHost") : root.endpointDisplayFunction(key),
+        online: root.agentStatusList[key] === "online",
+    }))
+    .sort((a, b) => (a.endpoint === "" ? -1 : b.endpoint === "" ? 1 : a.name.localeCompare(b.name))));
+
+/**
+ * Show the images of another host
+ * @param key Endpoint
+ */
+function selectHost(key: string) {
+    router.replace({ query: { ...route.query,
+        host: key || undefined } });
+}
+
+// Data
+const images = ref<ImageInfo[]>([]);
+const checkedAt = ref<string | null>(null);
+const loading = ref(false);
+const error = ref("");
+const busy = ref(false);
+const checking = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Load the list, and again every minute */
+function load() {
+    clearTimeout(timer);
+    loading.value = true;
+    const key = endpoint.value;
+    root.emitAgent(key, "imageList", (res: { ok: boolean; msg?: string; images?: ImageInfo[]; checkedAt?: string | null }) => {
+        if (key !== endpoint.value) {
+            return;
+        }
+        loading.value = false;
+        if (res.ok) {
+            images.value = res.images ?? [];
+            checkedAt.value = res.checkedAt ?? null;
+            error.value = "";
+        } else {
+            error.value = res.msg ?? t("loadFailed");
+        }
+        timer = setTimeout(load, 60 * 1000);
+    });
+}
+
+watch(endpoint, () => {
+    images.value = [];
+    error.value = "";
+    load();
+}, { immediate: true });
+onBeforeUnmount(() => clearTimeout(timer));
+
+/** Ask the registries now, then show the new update state */
+function checkUpdates() {
+    checking.value = true;
+    root.emitAgent(endpoint.value, "checkImageUpdates", (res: { ok: boolean; msg?: string }) => {
+        checking.value = false;
+        if (!res.ok) {
+            root.toastRes(res);
+        }
+        load();
+    });
+}
+
+// Filters
+const filter = ref<Filter>("all");
+const search = ref("");
+const sortKey = ref<SortKey>("created");
+const sortDesc = ref(true);
+
+const sum = (list: ImageInfo[]) => list.reduce((total, image) => total + image.sizeBytes, 0);
+const usedImages = computed(() => images.value.filter(image => image.users.length > 0));
+const unusedImages = computed(() => images.value.filter(image => image.users.length === 0));
+const danglingImages = computed(() => unusedImages.value.filter(image => image.dangling));
+const updateImages = computed(() => images.value.filter(image => image.update));
+
+const tiles = computed(() => [
+    {
+        filter: "all" as Filter,
+        label: t("allImages"),
+        count: images.value.length,
+        sub: formatBytes(sum(images.value)),
+        tone: "",
+    },
+    {
+        filter: "used" as Filter,
+        label: t("inUse"),
+        count: usedImages.value.length,
+        sub: formatBytes(sum(usedImages.value)),
+        tone: "",
+    },
+    {
+        filter: "unused" as Filter,
+        label: t("unused"),
+        count: unusedImages.value.length,
+        sub: formatBytes(sum(unusedImages.value)),
+        tone: unusedImages.value.length > 0 ? "warning" : "",
+    },
+    {
+        filter: "dangling" as Filter,
+        label: t("dangling"),
+        count: danglingImages.value.length,
+        sub: formatBytes(sum(danglingImages.value)),
+        tone: "",
+    },
+    {
+        filter: "update" as Filter,
+        label: t("updatesAvailable"),
+        count: updateImages.value.length,
+        sub: t("stackCount", [ stacksWithUpdates.value ], stacksWithUpdates.value),
+        tone: updateImages.value.length > 0 ? "accent" : "",
+    },
+]);
+
+const stacksWithUpdates = computed(() => new Set(updateImages.value.flatMap(image => image.users.map(user => user.project).filter(Boolean))).size);
+
+const shown = computed(() => {
+    const query = search.value.trim().toLowerCase();
+    const list = images.value.filter((image) => {
+        if (filter.value === "used" && image.users.length === 0) {
+            return false;
+        }
+        if (filter.value === "unused" && image.users.length > 0) {
+            return false;
+        }
+        if (filter.value === "dangling" && !(image.dangling && image.users.length === 0)) {
+            return false;
+        }
+        if (filter.value === "update" && !image.update) {
+            return false;
+        }
+        if (query) {
+            const text = [ image.id, ...image.tags, ...image.users.map(user => `${user.project} ${user.container}`) ].join(" ").toLowerCase();
+            return text.includes(query);
+        }
+        return true;
+    });
+    const direction = sortDesc.value ? -1 : 1;
+    return list.sort((a, b) => {
+        let order = 0;
+        if (sortKey.value === "size") {
+            order = a.sizeBytes - b.sizeBytes;
+        } else if (sortKey.value === "created") {
+            order = a.createdAt.localeCompare(b.createdAt);
+        } else {
+            // Untagged ones last
+            order = (a.dangling ? 1 : 0) - (b.dangling ? 1 : 0) || displayName(a).localeCompare(displayName(b));
+            return order;
+        }
+        return order * direction;
+    });
+});
+
+/**
+ * Sort by a column; again to turn the order around
+ * @param key Column
+ */
+function sortBy(key: SortKey) {
+    if (sortKey.value === key) {
+        sortDesc.value = !sortDesc.value;
+    } else {
+        sortKey.value = key;
+        sortDesc.value = key !== "name";
+    }
+}
+
+const ariaSort = (key: SortKey) => sortKey.value !== key ? "none" : key === "name" ? "ascending" : sortDesc.value ? "descending" : "ascending";
+const sortIcon = (key: SortKey) => sortKey.value !== key ? "sort" : key === "name" || !sortDesc.value ? "sort-up" : "sort-down";
+
+/**
+ * How long ago
+ * @param iso ISO time
+ * @returns e.g. "3 d ago"
+ */
+function ago(iso: string) {
+    const ms = Date.now() - Date.parse(iso);
+    if (ms < 60 * 1000) {
+        return t("justNow");
+    }
+    const days = Math.floor(ms / 86400000);
+    let text = shortDuration(ms);
+    if (days >= 365) {
+        text = `${Math.floor(days / 365)} y`;
+    } else if (days >= 60) {
+        text = `${Math.floor(days / 30)} mo`;
+    } else if (days >= 1) {
+        text = `${days} d`;
+    }
+    return t("timeAgo", [ text ]);
+}
+
+// Remove one
+const removeTarget = ref<ImageInfo | null>(null);
+
+/**
+ * Remove an image: each of its tags, or by ID when it has none
+ * @returns Promise
+ */
+async function removeImage() {
+    const image = removeTarget.value;
+    if (!image) {
+        return;
+    }
+    busy.value = true;
+    const refs = image.tags.length > 0 ? image.tags : [ image.id ];
+    let last: { ok: boolean; msg?: string } = { ok: true };
+    for (const ref of refs) {
+        last = await new Promise(resolve => root.emitAgent(endpoint.value, "removeImage", ref, resolve));
+        if (!last.ok) {
+            break;
+        }
+    }
+    busy.value = false;
+    if (last.ok) {
+        root.toastSuccess(t("imageRemovedFreed", [ displayName(image), formatBytes(image.sizeBytes) ]));
+        removeTarget.value = null;
+    } else {
+        root.toastRes(last);
+    }
+    load();
+}
+
+// Prune
+const pruneAll = ref<boolean | null>(null);
+const pruneList = computed(() => (pruneAll.value ? unusedImages.value : danglingImages.value));
+
+/**
+ * Open the prune confirm
+ * @param all All unused, or only dangling
+ */
+function askPrune(all: boolean) {
+    pruneAll.value = all;
+}
+
+/** Prune and tell how much space it freed */
+function prune() {
+    busy.value = true;
+    root.emitAgent(endpoint.value, "pruneImages", pruneAll.value === true, (res: { ok: boolean; msg?: string; freedBytes?: number }) => {
+        busy.value = false;
+        if (res.ok) {
+            root.toastSuccess(t("imagesPruned", [ formatBytes(res.freedBytes ?? 0) ]));
+            pruneAll.value = null;
+        } else {
+            root.toastRes(res);
+        }
+        load();
+    });
+}
+</script>
+
+<style scoped lang="scss">
+.images-page {
+    max-width: 1400px;
+}
+
+.images-page__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dk-space-3) var(--dk-space-4);
+    margin-bottom: var(--dk-space-4);
+}
+
+.images-page__title {
+    margin: 0;
+    font-size: var(--dk-font-size-xl, 1.5rem);
+}
+
+.images-page__hosts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dk-space-2);
+}
+
+.host-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px var(--dk-space-3);
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-pill);
+    background: transparent;
+    color: var(--dk-color-text);
+    font-size: var(--dk-font-size-sm);
+
+    &:hover:not(:disabled) {
+        color: var(--dk-color-text-strong);
+    }
+
+    &.active {
+        border-color: var(--dk-color-accent);
+        background: color-mix(in srgb, var(--dk-color-accent) 14%, transparent);
+        color: var(--dk-color-text-strong);
+    }
+
+    &:disabled {
+        opacity: 0.5;
+    }
+}
+
+.images-page__host-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: var(--dk-color-status-inactive);
+    vertical-align: middle;
+
+    &.online {
+        background: var(--dk-color-status-active);
+    }
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--dk-space-3);
+    margin-bottom: var(--dk-space-4);
+
+    @media (max-width: 991.98px) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    // Phones: one row that scrolls sideways
+    @media (max-width: 575.98px) {
+        display: flex;
+        overflow-x: auto;
+        scrollbar-width: none;
+
+        .tile {
+            flex: 0 0 auto;
+            min-width: 120px;
+            padding: var(--dk-space-2) var(--dk-space-3);
+        }
+
+        .tile__value {
+            font-size: 1.15rem;
+        }
+    }
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--dk-space-3) var(--dk-space-4);
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-md);
+    background: var(--dk-color-surface);
+    color: inherit;
+    text-align: left;
+
+    &:hover {
+        border-color: var(--dk-color-text-muted);
+    }
+
+    &.active {
+        border-color: var(--dk-color-accent);
+        box-shadow: inset 0 0 0 1px var(--dk-color-accent);
+    }
+}
+
+.tile__label,
+.tile__sub {
+    overflow: hidden;
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tile__label {
+    font-weight: 500;
+}
+
+.tile__value {
+    color: var(--dk-color-text-strong);
+    font-size: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.tile--warning .tile__value {
+    color: var(--dk-color-status-warning);
+}
+
+.tile--accent .tile__value {
+    color: var(--dk-color-accent-text);
+}
+
+.images-toolbar {
+    flex-wrap: wrap;
+
+    @media (max-width: 575.98px) {
+        .images-toolbar__search {
+            flex: 1 1 100%;
+        }
+
+        .images-toolbar__checked {
+            margin-left: 0;
+        }
+
+        :deep(.dk-menu) {
+            margin-left: auto;
+        }
+    }
+}
+
+.images-toolbar__search {
+    position: relative;
+    flex: 0 1 280px;
+
+    input {
+        padding-left: 28px;
+    }
+}
+
+.images-toolbar__search-icon {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+}
+
+.images-toolbar__checked {
+    margin-left: auto;
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+}
+
+.images-toolbar__link {
+    margin-left: var(--dk-space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--dk-color-accent-text);
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.images-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--dk-font-size-md);
+
+    th,
+    td {
+        padding: var(--dk-space-3) var(--dk-space-4);
+        border-top: 1px solid var(--dk-color-border);
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    thead th {
+        padding-top: var(--dk-space-2);
+        padding-bottom: var(--dk-space-2);
+        color: var(--dk-color-text-muted);
+        font-size: var(--dk-font-size-xs);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    tbody tr:hover {
+        background-color: var(--dk-color-hover);
+    }
+
+    .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    td {
+        white-space: nowrap;
+    }
+}
+
+.images-table__sort {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+
+    svg {
+        margin-left: 2px;
+        opacity: 0.6;
+    }
+}
+
+.images-table__name {
+    width: 40%;
+    font-weight: normal;
+}
+
+.images-table__actions {
+    width: 1%;
+    text-align: right;
+}
+
+.images-mono {
+    font-family: var(--dk-font-mono);
+}
+
+.image-cards {
+    margin: 0;
+    padding: var(--dk-space-3);
+    list-style: none;
+}
+
+.image-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-2);
+    padding: var(--dk-space-3);
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-sm);
+
+    & + & {
+        margin-top: var(--dk-space-2);
+    }
+}
+
+.image-card__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--dk-space-3);
+}
+
+.image-card__meta {
+    display: flex;
+    gap: var(--dk-space-4);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+}
+
+.prune-list {
+    margin: 0 0 var(--dk-space-3);
+    padding: 0;
+    list-style: none;
+    font-size: var(--dk-font-size-sm);
+
+    li {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--dk-space-3);
+        padding: 2px 0;
+    }
+}
+
+.prune-list__more {
+    color: var(--dk-color-text-muted);
+}
+</style>

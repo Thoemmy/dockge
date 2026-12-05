@@ -1,0 +1,265 @@
+/**
+ * The images of this host for the Images page: size, age, which containers
+ * use them, and whether a newer one is out (from the image update checker),
+ * and removing unused ones.
+ */
+import childProcessAsync from "promisify-child-process";
+import { log } from "./log";
+import { parseBytes } from "./stack-details";
+import { ImageUpdateChecker } from "./image-updates";
+import { ValidationError } from "./util-server";
+
+export interface ImageUser {
+    /** Container name */
+    container: string;
+    /** Compose project, "" for containers not made by compose */
+    project: string;
+    service: string;
+    running: boolean;
+}
+
+export interface ImageInfo {
+    /** sha256:… */
+    id: string;
+    /** repo:tag names; empty for a dangling image */
+    tags: string[];
+    /** Repository without tag, for dangling ones the repository it had or "" */
+    repository: string;
+    sizeBytes: number;
+    /** ISO time */
+    createdAt: string;
+    users: ImageUser[];
+    dangling: boolean;
+    /** A newer image is out for one of its tags (only for images of managed stacks) */
+    update: boolean;
+}
+
+export interface ImageList {
+    images: ImageInfo[];
+    /** When the update checker last ran, null before the first check */
+    checkedAt: string | null;
+}
+
+/**
+ * An image reference in one spelling, so compose's "nginx" and docker's
+ * "docker.io/library/nginx:latest" compare equal
+ * @param ref Image reference
+ * @returns e.g. "nginx:latest"
+ */
+export function normalizeRef(ref: string): string {
+    let name = ref.trim().split("@")[0];
+    name = name.replace(/^docker\.io\//, "").replace(/^index\.docker\.io\//, "").replace(/^library\//, "");
+    const lastSlash = name.lastIndexOf("/");
+    if (!name.slice(lastSlash + 1).includes(":")) {
+        name += ":latest";
+    }
+    return name;
+}
+
+/**
+ * Run a docker command and read its output as JSON lines
+ * @param args Arguments
+ * @returns Parsed lines
+ */
+async function dockerJSONLines(args: string[]): Promise<Record<string, unknown>[]> {
+    const res = await childProcessAsync.spawn("docker", args, {
+        encoding: "utf-8",
+        maxBuffer: 32 * 1024 * 1024,
+    });
+    const result: Record<string, unknown>[] = [];
+    for (const line of (res.stdout?.toString() ?? "").split("\n")) {
+        if (line.trim() === "") {
+            continue;
+        }
+        try {
+            result.push(JSON.parse(line));
+        } catch (e) {
+            // Not JSON
+        }
+    }
+    return result;
+}
+
+/**
+ * Which image each container uses, by image ID
+ * @returns Users per image ID
+ */
+async function usersByImage(): Promise<Map<string, ImageUser[]>> {
+    const users = new Map<string, ImageUser[]>();
+    const ids = await childProcessAsync.spawn("docker", [ "ps", "-a", "-q", "--no-trunc" ], {
+        encoding: "utf-8",
+    });
+    const idList = (ids.stdout?.toString() ?? "").split("\n").map(id => id.trim()).filter(id => id !== "");
+    if (idList.length === 0) {
+        return users;
+    }
+    const res = await childProcessAsync.spawn("docker", [ "inspect", ...idList ], {
+        encoding: "utf-8",
+        maxBuffer: 64 * 1024 * 1024,
+    });
+    const list = JSON.parse(res.stdout?.toString() || "[]");
+    if (!Array.isArray(list)) {
+        return users;
+    }
+    for (const obj of list) {
+        const image = String(obj.Image ?? "");
+        if (!image) {
+            continue;
+        }
+        const labels = obj.Config?.Labels ?? {};
+        const entry = users.get(image) ?? [];
+        entry.push({
+            container: String(obj.Name ?? "").replace(/^\//, ""),
+            project: String(labels["com.docker.compose.project"] ?? ""),
+            service: String(labels["com.docker.compose.service"] ?? ""),
+            running: obj.State?.Running === true,
+        });
+        users.set(image, entry);
+    }
+    return users;
+}
+
+/**
+ * Image refs the update checker found outdated
+ * @returns Normalized refs
+ */
+function outdatedRefs(): Set<string> {
+    const refs = new Set<string>();
+    const report = ImageUpdateChecker.instance?.report();
+    for (const images of Object.values(report?.stacks ?? {})) {
+        for (const image of images) {
+            if (image.status === "update") {
+                refs.add(normalizeRef(image.image));
+            }
+        }
+    }
+    return refs;
+}
+
+/**
+ * All images of this host
+ * @returns Images, newest first
+ */
+export async function listImages(): Promise<ImageList> {
+    const [ lines, users ] = await Promise.all([
+        dockerJSONLines([ "image", "ls", "--no-trunc", "--format", "json" ]),
+        usersByImage().catch((e) => {
+            log.warn("images", "Could not read the containers: " + (e instanceof Error ? e.message : e));
+            return new Map<string, ImageUser[]>();
+        }),
+    ]);
+    const outdated = outdatedRefs();
+
+    // docker image ls prints one line per tag: merge them per image ID
+    const byId = new Map<string, ImageInfo>();
+    for (const line of lines) {
+        const id = String(line.ID ?? "");
+        if (!id) {
+            continue;
+        }
+        const repository = String(line.Repository ?? "");
+        const tag = String(line.Tag ?? "");
+        let image = byId.get(id);
+        if (!image) {
+            image = {
+                id,
+                tags: [],
+                repository: repository === "<none>" ? "" : repository,
+                sizeBytes: parseBytes(String(line.Size ?? "")),
+                createdAt: dockerTime(String(line.CreatedAt ?? "")),
+                users: users.get(id) ?? [],
+                dangling: false,
+                update: false,
+            };
+            byId.set(id, image);
+        }
+        if (repository !== "<none>" && tag !== "<none>") {
+            const name = `${repository}:${tag}`;
+            image.tags.push(name);
+            if (outdated.has(normalizeRef(name))) {
+                image.update = true;
+            }
+        }
+    }
+    const images = [ ...byId.values() ];
+    for (const image of images) {
+        image.dangling = image.tags.length === 0;
+        image.tags.sort();
+    }
+    images.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return {
+        images,
+        checkedAt: ImageUpdateChecker.instance?.report().checkedAt ?? null,
+    };
+}
+
+/**
+ * docker image ls's time ("2024-05-01 10:00:00 +0200 CEST") as ISO
+ * @param text Time
+ * @returns ISO time, "" when unreadable
+ */
+export function dockerTime(text: string): string {
+    const match = text.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)/);
+    if (!match) {
+        return "";
+    }
+    const date = new Date(`${match[1]}T${match[2]}${match[3]}:${match[4]}`);
+    return isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
+/**
+ * The space docker says a command freed ("Total reclaimed space: 1.2GB")
+ * @param output Output of docker image prune / rm
+ * @returns Bytes, 0 when it doesn't say
+ */
+export function reclaimedBytes(output: string): number {
+    const match = output.match(/Total reclaimed space:\s*([\d.]+\s*[a-z]+)/i);
+    return match ? parseBytes(match[1].replace(/\s+/g, "")) : 0;
+}
+
+/**
+ * Error text of a failed docker command
+ * @param e Error from childProcessAsync
+ * @returns Message
+ */
+function dockerError(e: unknown): string {
+    const stderr = (e as { stderr?: unknown })?.stderr;
+    const text = stderr ? stderr.toString().trim() : (e instanceof Error ? e.message : String(e));
+    return text.replace(/^Error response from daemon:\s*/i, "");
+}
+
+/**
+ * Remove one image. Without force: docker refuses an image a container
+ * still uses, stopped ones included.
+ * @param ref Image ID, or repo:tag to remove one tag of an image with several
+ * @returns Docker's output
+ */
+export async function removeImage(ref: string): Promise<string> {
+    if (!/^[\w.\-/:@]+$/.test(ref) || ref.startsWith("-")) {
+        throw new ValidationError("Invalid image reference");
+    }
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "image", "rm", ref ], {
+            encoding: "utf-8",
+        });
+        return res.stdout?.toString() ?? "";
+    } catch (e) {
+        throw new ValidationError(dockerError(e));
+    }
+}
+
+/**
+ * Remove images no container uses
+ * @param all true: every unused image; false: only dangling ones (no tag)
+ * @returns Bytes freed
+ */
+export async function pruneImages(all: boolean): Promise<number> {
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "image", "prune", "-f", ...(all ? [ "-a" ] : []) ], {
+            encoding: "utf-8",
+        });
+        return reclaimedBytes(res.stdout?.toString() ?? "");
+    } catch (e) {
+        throw new ValidationError(dockerError(e));
+    }
+}

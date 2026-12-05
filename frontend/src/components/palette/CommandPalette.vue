@@ -156,6 +156,7 @@ function gotoCommands(): PaletteCommand[] {
     return [
         page("compose", t("paletteNewStack"), "/compose", "plus", "compose create add"),
         page("home", t("home"), "/", "home", "dashboard"),
+        page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),
         page("console", t("console"), "/console", "terminal", "shell"),
         page("general", `${t("Settings")} › ${t("general")}`, "/settings/general", "cog"),
         page("appearance", `${t("Settings")} › ${t("Appearance")}`, "/settings/appearance", "cog", "theme dark light"),

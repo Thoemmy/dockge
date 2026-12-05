@@ -101,6 +101,12 @@ export default {
                     ...(params.endpoint ? [{ label: host(params.endpoint) }] : []),
                 ];
             }
+            if (path.startsWith("/images")) {
+                return [
+                    { label: this.$t("images") },
+                    ...(this.$root.agentCount > 1 ? [{ label: host(typeof route.query.host === "string" ? route.query.host : "") }] : []),
+                ];
+            }
             if (path.startsWith("/settings")) {
                 return [{ label: this.$t("Settings") }];
             }
