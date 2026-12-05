@@ -361,7 +361,7 @@ main {
     width: 40px;
     height: 40px;
     border: 0;
-    border-radius: var(--dk-radius-pill);
+    border-radius: var(--dk-radius-sm);
     background-color: var(--dk-color-surface-sunken);
     color: var(--dk-color-text);
 }

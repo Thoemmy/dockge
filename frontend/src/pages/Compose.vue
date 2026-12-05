@@ -1,6 +1,6 @@
 <template>
     <transition name="slide-fade" appear>
-        <div>
+        <div class="stack-page" :style="{ '--output-space': `${outputSpace}px` }">
             <div v-if="$root.isMobile" class="mobile-top">
                 <router-link to="/stacks" class="mobile-back">
                     <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("stacks") }}
@@ -61,7 +61,7 @@
             <StackToolbar v-if="$root.isMobile && stack.isManagedByDockge" layout="bar" class="action-bar" />
 
             <!-- Output of deploy, start, stop, ...: a drawer at the bottom -->
-            <section v-show="showProgressTerminal" class="output" :class="{ 'output--open': outputOpen }" :aria-label="$t('deployOutput')">
+            <section v-show="showProgressTerminal" ref="output" class="output" :class="{ 'output--open': outputOpen }" :aria-label="$t('deployOutput')">
                 <button type="button" class="output__head" :aria-expanded="outputOpen ? 'true' : 'false'" aria-controls="deploy-output" @click="toggleOutput">
                     <font-awesome-icon v-if="processing" icon="spinner" spin aria-hidden="true" />
                     <font-awesome-icon v-else icon="terminal" aria-hidden="true" />
@@ -184,6 +184,8 @@ export default {
             },
             /** Whether the deploy output drawer is open */
             outputOpen: false,
+            /** Height the drawer takes at the bottom, so the logs fit above it */
+            outputSpace: 0,
         };
     },
     computed: {
@@ -386,9 +388,23 @@ export default {
         this.requestDockerStats();
 
         this.unregisterCommands = registerCommands(() => this.paletteCommands());
+
+        // The drawer's height (0 while hidden), for the logs terminal's height
+        this.outputObserver = new ResizeObserver(() => {
+            const el = this.$refs.output;
+            const space = el && el.offsetHeight > 0 ? el.offsetHeight + 16 : 0;
+            if (space !== this.outputSpace) {
+                this.outputSpace = space;
+                this.$nextTick(() => this.$refs.combinedTerminal?.fit());
+            }
+        });
+        if (this.$refs.output) {
+            this.outputObserver.observe(this.$refs.output);
+        }
     },
     unmounted() {
         this.unregisterCommands?.();
+        this.outputObserver?.disconnect();
     },
     methods: {
         /**
@@ -810,6 +826,11 @@ export default {
 </script>
 
 <style scoped lang="scss">
+// Wide screens: lines of YAML and tables stay readable
+.stack-page {
+    max-width: 1600px;
+}
+
 .mobile-top {
     display: flex;
     align-items: center;
@@ -839,21 +860,22 @@ export default {
     box-shadow: var(--dk-shadow-nav);
 }
 
-// Deploy output: pinned to the bottom of the content area
+// Deploy output: a card that stays in view at the bottom of the content area
 .output {
     position: sticky;
-    bottom: 0;
+    bottom: var(--dk-space-4);
     z-index: 5;
     margin-top: var(--dk-space-5);
-    border: 1px solid var(--dk-color-border);
-    border-bottom: 0;
-    border-radius: var(--dk-radius-md) var(--dk-radius-md) 0 0;
+    overflow: hidden;
+    border: 1px solid var(--dk-color-border-strong);
+    border-radius: var(--dk-radius-md);
     background-color: var(--dk-color-surface);
-    box-shadow: 0 -4px 16px rgb(0 0 0 / 8%);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
 }
 
 .output__head {
     display: flex;
+    min-height: 40px;
     align-items: center;
     gap: var(--dk-space-2);
     width: 100%;
@@ -875,6 +897,8 @@ export default {
 
 .output__body {
     padding: 0 var(--dk-space-2) var(--dk-space-2);
+    border-top: 1px solid var(--dk-color-border);
+    padding-top: var(--dk-space-2);
 }
 
 .output__terminal {
@@ -883,9 +907,13 @@ export default {
 }
 
 @media (max-width: 767.98px) {
+    .output__terminal {
+        height: 160px;
+    }
+
     .output {
         // Above the action bar
-        bottom: calc(69px + env(safe-area-inset-bottom));
+        bottom: calc(69px + var(--dk-space-2) + env(safe-area-inset-bottom));
     }
 }
 
@@ -894,7 +922,13 @@ export default {
 }
 
 .logs__terminal {
-    height: max(360px, calc(100vh - 360px));
+    // Fills the window below the header, less the deploy output drawer when it shows
+    height: max(240px, calc(100vh - 360px - var(--output-space, 0px)));
     box-shadow: none; // the panel is the frame
+
+    // Phones: less above it, and the action bar below
+    @media (max-width: 767.98px) {
+        height: max(160px, calc(100dvh - 300px - 70px - var(--output-space, 0px)));
+    }
 }
 </style>

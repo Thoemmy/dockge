@@ -22,7 +22,7 @@ h2 {
 }
 
 textarea.form-control {
-    border-radius: var(--dk-radius-xl);
+    border-radius: var(--dk-radius-sm);
 }
 
 ::-webkit-scrollbar {
@@ -164,12 +164,14 @@ optgroup {
  * Buttons
  */
 .btn {
-    padding-left: var(--dk-space-5);
-    padding-right: var(--dk-space-5);
+    padding-left: var(--dk-space-4);
+    padding-right: var(--dk-space-4);
 }
 
 .btn-sm {
-    border-radius: 25px;
+    padding-left: var(--dk-space-3);
+    padding-right: var(--dk-space-3);
+    border-radius: var(--dk-radius-xs);
 }
 
 .btn-primary {
@@ -218,7 +220,7 @@ optgroup {
     padding: 4px 10px;
     color: var(--dk-color-text);
     border: 1px solid var(--dk-color-border-strong);
-    border-radius: 25px;
+    border-radius: var(--dk-radius-xs);
     background-color: transparent;
 
     &.active {
@@ -426,7 +428,8 @@ optgroup {
     opacity: 0;
 }
 
-[contenteditable=true] {
+// Inline editable text; not CodeMirror's editors, which draw their own
+[contenteditable=true]:not(.cm-content) {
     transition: all var(--dk-ease-in) var(--dk-duration);
     background-color: var(--dk-color-editable-bg);
     border-radius: var(--dk-radius-sm);
@@ -562,6 +565,12 @@ code {
 }
 
 .cm-focused {
+    outline: none !important;
+}
+
+// No frame or focus ring around the text itself: the editor's panel is the frame
+.cm-content {
+    border-radius: 0;
     outline: none !important;
 }
 
