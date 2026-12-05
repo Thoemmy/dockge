@@ -34,7 +34,7 @@
                 <template v-for="mount in external" :key="mount.service + mount.source + mount.target">
                     <li class="file-row file-row--external">
                         <button
-                            v-if="mount.visible && mount.type === 'dir'"
+                            v-if="mount.type !== 'file'"
                             type="button"
                             class="file-row__toggle"
                             :aria-expanded="isOpen(extKey(mount.source)) ? 'true' : 'false'"
@@ -48,7 +48,7 @@
                         <span class="file-row__name">{{ mount.source }}</span>
                         <span class="file-badge file-badge--mount">{{ $t("mountedAt", [ mount.service, mount.target ]) }}</span>
                         <span v-if="mount.readOnly" class="file-badge">ro</span>
-                        <span v-if="!mount.visible" class="file-row__hint">{{ $t("notVisibleToDockge") }}</span>
+                        <span v-if="!mount.visible" class="file-row__hint">{{ $t("readThroughDocker") }}</span>
                     </li>
                     <template v-if="isOpen(extKey(mount.source))">
                         <FileRow

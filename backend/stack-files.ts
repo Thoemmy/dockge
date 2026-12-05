@@ -17,6 +17,7 @@ import { DockgeServer } from "./dockge-server";
 import { ValidationError } from "./util-server";
 import { mountsOfContainers, MountUser } from "./volumes";
 import { log } from "./log";
+import { HELPER_IMAGE } from "./volume-backups";
 
 /** A bind mount of the compose file */
 export interface ComposeMount {
@@ -338,6 +339,10 @@ export async function listStackFiles(server: DockgeServer, stackName: unknown, r
         mountsOfContainers().catch(() => ({ binds: new Map<string, MountUser[]>() })),
     ]);
     const base = checkRoot(dir, mounts, typeof root === "string" ? root : "");
+    if (base !== dir && !fs.existsSync(base)) {
+        // Dockge runs in a container that doesn't mount it: ask Docker
+        return listThroughDocker(base, rel ?? "");
+    }
     const folder = await resolveInside(base, rel ?? "");
     const stat = await fsAsync.stat(folder).catch(() => null);
     if (!stat?.isDirectory()) {
@@ -391,6 +396,90 @@ export async function listStackFiles(server: DockgeServer, stackName: unknown, r
         root: folder,
         entries,
         insideMount,
+    };
+}
+
+/**
+ * List a host folder Dockge can't see itself, through a short-lived helper
+ * container that mounts it read-only. --mount (not -v) so that Docker
+ * doesn't create the folder when it is missing.
+ * @param source Host folder the stack mounts
+ * @param rel Folder inside it
+ * @returns Listing, read-only
+ */
+async function listThroughDocker(source: string, rel: unknown): Promise<FileListing> {
+    if (typeof rel !== "string" || rel.includes("\0") || source.includes(",")) {
+        throw new ValidationError("Invalid path");
+    }
+    const relPath = path.posix.normalize("/" + rel).slice(1);
+    if (relPath.startsWith("..")) {
+        throw new ValidationError("Invalid path");
+    }
+    const script = [
+        "cd \"/x/$1\" || exit 3",
+        "find . -mindepth 1 -maxdepth 1 -exec stat -c '%F|%s|%Y|%n' {} +",
+        "echo '--du--'",
+        "find . -mindepth 1 -maxdepth 1 -exec du -sk {} +",
+    ].join("; ");
+    let output = "";
+    try {
+        const res = await childProcessAsync.spawn("docker", [
+            "run", "--rm", "--network", "none",
+            "--mount", `type=bind,source=${source},target=/x,readonly`,
+            HELPER_IMAGE, "sh", "-c", script, "sh", relPath,
+        ], {
+            encoding: "utf-8",
+            timeout: 30000,
+            maxBuffer: 8 * 1024 * 1024,
+        });
+        output = res.stdout?.toString() ?? "";
+    } catch (e) {
+        const stderr = String((e as { stderr?: unknown })?.stderr ?? "");
+        const stdout = String((e as { stdout?: unknown })?.stdout ?? "");
+        if (/does not exist|no such file/i.test(stderr)) {
+            throw new ValidationError("The folder doesn't exist on the host yet: Docker creates it when the stack is deployed");
+        }
+        if (!stdout.includes("--du--")) {
+            throw new ValidationError("Could not read the folder through Docker: " + (stderr.trim().split("\n").pop() || "unknown error"));
+        }
+        // Some files unreadable: use what was listed
+        output = stdout;
+    }
+    const [ statPart, duPart = "" ] = output.split("--du--");
+    const kb = new Map<string, number>();
+    for (const line of duPart.split("\n")) {
+        const match = /^(\d+)\s+\.\/(.+)$/.exec(line);
+        if (match) {
+            kb.set(match[2], Number(match[1]) * 1024);
+        }
+    }
+    const entries: FileEntry[] = [];
+    for (const line of statPart.split("\n")) {
+        const match = /^([^|]+)\|(\d+)\|(\d+)\|\.\/(.+)$/.exec(line);
+        if (!match) {
+            continue;
+        }
+        const [ , kind, size, mtime, name ] = match;
+        const type = kind.includes("link") ? "link" : kind.includes("directory") ? "dir" : "file";
+        entries.push({
+            name,
+            path: relPath ? `${relPath}/${name}` : name,
+            type,
+            sizeBytes: type === "file" ? Number(size) : kb.get(name) ?? -1,
+            modifiedAt: new Date(Number(mtime) * 1000).toISOString(),
+            mounts: [],
+            containsMounts: false,
+            used: "",
+            mountedBy: [],
+            leftover: false,
+            deletable: false,
+        });
+    }
+    entries.sort((a, b) => Number(b.type === "dir") - Number(a.type === "dir") || a.name.localeCompare(b.name));
+    return {
+        root: path.posix.join(source, relPath),
+        entries: entries.slice(0, MAX_ENTRIES),
+        insideMount: true,
     };
 }
 

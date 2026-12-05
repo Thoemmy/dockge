@@ -33,6 +33,10 @@
             <option v-for="folder in folderOptions" :key="folder" :value="folder">{{ $t("existsInStackFolder") }}</option>
         </datalist>
         <p class="form-text">{{ model.kind === "bind" ? $t("hostFolderHint") : $t("namedVolumeHint") }}</p>
+        <p v-if="model.kind === 'bind' && /^[/~]/.test(model.source.trim())" class="form-text mount-form__warn">
+            <font-awesome-icon icon="circle-info" aria-hidden="true" />
+            {{ $t("absoluteHostPathHint") }}
+        </p>
 
         <label :for="`${uid}-target`" class="form-label">{{ $t("containerPath") }}</label>
         <input :id="`${uid}-target`" v-model="model.target" class="form-control form-control-sm mount-form__mono" placeholder="/data" autocomplete="off" required pattern="/.*">
@@ -132,6 +136,10 @@ function submit() {
 
 .mount-form .form-check-label {
     font-size: var(--dk-font-size-sm);
+}
+
+.mount-form__warn {
+    color: var(--dk-color-text);
 }
 
 .mount-form__kind {
