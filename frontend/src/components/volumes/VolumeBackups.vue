@@ -15,7 +15,7 @@
         <ul v-else class="volume-backups">
             <li v-for="item in backups" :key="item.id" class="volume-backup">
                 <div class="volume-backup__main">
-                    <span class="volume-backup__time" :title="item.createdAt">{{ new Date(item.createdAt).toLocaleString() }}</span>
+                    <span class="volume-backup__time" :title="item.createdAt">{{ localDateTime(item.createdAt) }}</span>
                     <span class="volume-backup__meta">
                         {{ $t("timeAgo", [ ago(item.createdAt) ]) }} · {{ formatBytes(item.sizeBytes) }}
                         <span class="volume-backup__reason" :class="`volume-backup__reason--${item.reason}`">{{ $t(`backupReason_${item.reason}`) }}</span>
@@ -48,7 +48,7 @@ import DkButton from "../ui/DkButton.vue";
 import DkModal from "../ui/DkModal.vue";
 import { ago } from "./volumes";
 import type { VolumeBackup, VolumeInfo } from "./volumes";
-import { formatBytes } from "../stack/stackDetails";
+import { formatBytes, localDateTime } from "../stack/stackDetails";
 
 const props = defineProps<{
     volume: VolumeInfo;

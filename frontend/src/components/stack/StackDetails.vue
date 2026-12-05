@@ -21,6 +21,23 @@ import { useStackContext } from "./context";
 const ctx = useStackContext();
 const { t } = useI18n();
 
+const RESTART_POLICY_KEYS: Record<string, string> = {
+    "no": "restartPolicyNo",
+    "always": "restartPolicyAlways",
+    "unless-stopped": "restartPolicyUnlessStopped",
+    "on-failure": "restartPolicyOnFailure",
+};
+
+/**
+ * A restart policy in words: "unless-stopped" → "Unless Stopped"
+ * @param policy As compose writes it
+ * @returns Label
+ */
+function restartPolicyLabel(policy: string): string {
+    const key = RESTART_POLICY_KEYS[policy.split(":")[0]];
+    return key ? t(key) + (policy.includes(":") ? ` (${policy.split(":")[1]})` : "") : policy;
+}
+
 /** A volume entry that mounts a host path rather than a named volume */
 const isBindMount = (volume: unknown) => {
     const source = typeof volume === "string" ? volume.split(":")[0] : (volume as { type?: string })?.type === "bind" ? "/" : "";
@@ -62,7 +79,7 @@ const items = computed(() => {
         },
         {
             label: t("restartPolicy"),
-            value: restart.length > 0 ? restart.join(", ") : "—",
+            value: restart.length > 0 ? restart.map(restartPolicyLabel).join(", ") : "—",
         },
     ];
 });

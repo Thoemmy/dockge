@@ -223,7 +223,19 @@ const greeting = computed(() => {
  * @returns Time, or ""
  */
 function stoppedAgo(container: ContainerInfo): string {
-    return container.status.replace(/^Exited \(-?\d+\)\s*/, "");
+    const words = container.status.replace(/^Exited \(-?\d+\)\s*/, "");
+    // Docker writes it in English ("12 minutes ago", "About an hour ago"): put it in the app's language
+    const match = /^(\d+|an?|about an?|less than an?)\s+(second|minute|hour|day|week|month|year)s?\s+ago$/i.exec(words);
+    if (!match) {
+        return words;
+    }
+    const n = /^\d+$/.test(match[1]) ? Number(match[1]) : 1;
+    const unit = match[2].toLowerCase();
+    if (unit === "second") {
+        return t("justNow");
+    }
+    const key = unit === "week" ? "unitDays" : `unit${unit[0].toUpperCase()}${unit.slice(1)}s`;
+    return t("timeAgo", [ t(key, [ unit === "week" ? n * 7 : n ]) ]);
 }
 
 /**

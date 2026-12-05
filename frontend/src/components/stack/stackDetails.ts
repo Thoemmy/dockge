@@ -8,6 +8,7 @@
  */
 import { computed, getCurrentInstance, onBeforeUnmount, reactive, watch } from "vue";
 import type { StackContext } from "./context";
+import { i18n } from "../../i18n";
 
 /** One sample: time (ms), CPU percent, memory bytes */
 export type StatSample = [ number, number, number ];
@@ -157,20 +158,30 @@ export function useStackDetails(ctx: StackContext) {
  * @returns Text
  */
 export function shortDuration(ms: number): string {
+    const u = (key: string, n: number) => i18n.global.t(key, [ n ]);
     const s = Math.max(0, Math.floor(ms / 1000));
     if (s < 60) {
-        return `${s} s`;
+        return u("unitSeconds", s);
     }
     const min = Math.floor(s / 60);
     if (min < 60) {
-        return `${min} min`;
+        return u("unitMinutes", min);
     }
     const h = Math.floor(min / 60);
     if (h < 24) {
-        return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+        return min % 60 ? `${u("unitHours", h)} ${u("unitMinutes", min % 60)}` : u("unitHours", h);
     }
     const d = Math.floor(h / 24);
-    return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
+    return h % 24 ? `${u("unitDays", d)} ${u("unitHours", h % 24)}` : u("unitDays", d);
+}
+
+/**
+ * Date and time in the app's language
+ * @param iso Time
+ * @returns e.g. "5.12.2026, 14:03:11"
+ */
+export function localDateTime(iso: string | number | Date): string {
+    return new Date(iso).toLocaleString(i18n.global.locale.value ?? i18n.global.locale);
 }
 
 /**

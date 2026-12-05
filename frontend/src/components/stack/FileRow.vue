@@ -26,7 +26,7 @@
 
         <span class="file-row__meta">
             <span v-if="entry.sizeBytes >= 0">{{ formatBytes(entry.sizeBytes) }}</span>
-            <span class="file-row__age" :title="new Date(entry.modifiedAt).toLocaleString()">{{ $t("timeAgo", [ ago(entry.modifiedAt) ]) }}</span>
+            <span class="file-row__age" :title="localDateTime(entry.modifiedAt)">{{ $t("timeAgo", [ ago(entry.modifiedAt) ]) }}</span>
             <DkButton
                 v-if="entry.deletable"
                 size="sm"
@@ -46,7 +46,7 @@
 import { computed } from "vue";
 import DkButton from "../ui/DkButton.vue";
 import { ago } from "../volumes/volumes";
-import { formatBytes } from "./stackDetails";
+import { formatBytes, localDateTime } from "./stackDetails";
 import type { FolderState, TreeRow } from "./files";
 
 const props = defineProps<{

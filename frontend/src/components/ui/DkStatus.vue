@@ -39,7 +39,7 @@ const props = defineProps<{
     decorative?: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 
 /** Container states from `docker compose ps` (State, or Health when there is a healthcheck) */
 const STATE_KINDS: Record<string, string> = {
@@ -78,7 +78,8 @@ const label = computed(() => {
         return props.label;
     }
     if (props.state !== undefined) {
-        return props.state;
+        const key = `containerState_${props.state}`;
+        return te(key) ? t(key) : props.state;
     }
     const key = statusNameShort(props.status ?? -1);
     return key === "?" ? t("unknown") : t(key);

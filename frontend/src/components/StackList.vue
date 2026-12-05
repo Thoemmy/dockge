@@ -190,7 +190,7 @@ export default {
 
         /** Shortcut shown in the search field */
         shortcutLabel() {
-            return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+            return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : `${this.$t("ctrlKey")} K`;
         },
     },
     created() {
