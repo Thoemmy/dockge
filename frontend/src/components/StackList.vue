@@ -73,7 +73,7 @@ import StackListItem from "../components/StackListItem.vue";
 import DkStatus from "./ui/DkStatus.vue";
 import { openPalette } from "./palette/commands";
 import { CREATED_FILE, CREATED_STACK, EXITED, RUNNING, UNKNOWN } from "../../../common/util-common";
-import { refreshStackSummaries } from "./stackSummaries";
+import { releaseHosts, useHosts } from "./hostData";
 
 /** Sort order of statuses: running first */
 const STATUS_ORDER = [ RUNNING, EXITED, CREATED_STACK, CREATED_FILE, UNKNOWN ];
@@ -193,22 +193,14 @@ export default {
             return /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
         },
     },
-    watch: {
-        // Page mode: summaries for stacks that started since
-        "$root.completeStackList"() {
-            this.refreshSummaries();
-        },
+    created() {
+        // Containers up and CPU for the rows
+        useHosts(this.$root);
     },
-    mounted() {
-        this.refreshSummaries();
+    unmounted() {
+        releaseHosts();
     },
     methods: {
-        /** Page mode (phones): fetch the running stacks' summaries for their rows */
-        refreshSummaries() {
-            if (this.filters) {
-                refreshStackSummaries(this.$root, Object.values(this.$root.completeStackList), RUNNING);
-            }
-        },
 
         /**
          * Which status chip a stack falls under, matching its status shape

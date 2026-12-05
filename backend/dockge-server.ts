@@ -37,6 +37,9 @@ import { AgentSocketHandler } from "./agent-socket-handler";
 import { AgentSocket } from "../common/agent-socket";
 import { ManageAgentSocketHandler } from "./socket-handlers/manage-agent-socket-handler";
 import { Terminal } from "./terminal";
+import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket-handler";
+import { ImageUpdateChecker } from "./image-updates";
+import { watchStackStatuses } from "./activity";
 
 export class DockgeServer {
     app : Express;
@@ -69,6 +72,7 @@ export class DockgeServer {
     agentSocketHandlerList : AgentSocketHandler[] = [
         new DockerSocketHandler(),
         new TerminalSocketHandler(),
+        new DashboardSocketHandler(),
     ];
 
     /**
@@ -402,6 +406,14 @@ export class DockgeServer {
                 //log.debug("server", "Cron job running");
                 this.sendStackList(true);
             });
+
+            // Activity log: stacks that stop by themselves
+            Cron("*/30 * * * * *", {
+                protect: true,
+            }, () => watchStackStatuses());
+
+            // Image update checks, every 6 hours
+            new ImageUpdateChecker(this).start();
 
             checkVersion.startInterval();
         });
