@@ -17,6 +17,7 @@
 
                     <div v-if="currentTab === 'overview'" id="stack-panel-overview" role="tabpanel" aria-labelledby="stack-tab-overview">
                         <StackServices />
+                        <StackGit />
                         <StackResources />
                         <StackDetails />
                     </div>
@@ -100,6 +101,7 @@ import StackEditors from "../components/stack/StackEditors.vue";
 import StackEditor from "../components/stack/StackEditor.vue";
 import StackToolbar from "../components/stack/StackToolbar.vue";
 import StackFiles from "../components/stack/StackFiles.vue";
+import StackGit from "../components/git/StackGit.vue";
 import UpdateDialog from "../components/stack/UpdateDialog.vue";
 import { countChanges, diffLines } from "../components/stack/diff";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
@@ -136,6 +138,7 @@ export default {
         StackLogs,
         UpdateDialog,
         StackFiles,
+        StackGit,
     },
     provide() {
         // Shared state for the section components, see components/stack/context.ts
@@ -189,6 +192,8 @@ export default {
             outputOpen: false,
             /** Height the drawer takes at the bottom, so the logs fit above it */
             outputSpace: 0,
+            /** Where the stack stands against Git, when it is loaded from a repository */
+            gitStatus: null,
         };
     },
     computed: {
@@ -264,6 +269,11 @@ export default {
             return this.globalStack?.status;
         },
 
+        /** behind/drift/error from the stack list, as one value to watch */
+        gitSummaryKey() {
+            return JSON.stringify(this.globalStack?.git ?? null);
+        },
+
         active() {
             return this.status === RUNNING;
         },
@@ -299,6 +309,13 @@ export default {
         },
     },
     watch: {
+        /** The server's view of the stack against Git changed (fetch, sync, a save): load the details again */
+        gitSummaryKey(value, old) {
+            if (value !== old && !this.isAdd) {
+                this.loadGitStatus();
+            }
+        },
+
         "stack.composeYAML": {
             handler() {
                 if (this.editorFocus) {
@@ -593,6 +610,7 @@ export default {
                     this.snapshot();
                     this.processing = false;
                     this.bindTerminal();
+                    this.loadGitStatus();
                 } else {
                     this.$root.toastRes(res);
                 }
@@ -720,6 +738,55 @@ export default {
             this.$root.emitAgent(this.endpoint, "updateStack", this.stack.name, { backup }, (res) => {
                 this.processing = false;
                 this.$root.toastRes(res);
+            });
+        },
+
+        /** Where the stack stands against Git; null when it isn't linked */
+        loadGitStatus() {
+            if (this.isAdd || !this.stack.name) {
+                this.gitStatus = null;
+                return;
+            }
+            const name = this.stack.name;
+            this.$root.emitAgent(this.endpoint, "gitStackStatus", name, (res) => {
+                if (res.ok && name === this.stack.name) {
+                    this.gitStatus = res.status ?? null;
+                }
+            });
+        },
+
+        /**
+         * Fetch the stack's repository now, then show the new state
+         * @param {Function} done Called when finished
+         */
+        refreshGit(done) {
+            if (!this.gitStatus) {
+                done?.();
+                return;
+            }
+            this.$root.emitAgent(this.endpoint, "gitRefresh", this.gitStatus.repoId, (res) => {
+                if (!res.ok) {
+                    this.$root.toastRes(res);
+                }
+                this.loadGitStatus();
+                done?.();
+            });
+        },
+
+        /**
+         * Write Git's files into the stack folder; with deploy, `compose up` afterwards
+         * @param {boolean} deploy Deploy after syncing
+         */
+        syncFromGit(deploy) {
+            this.processing = true;
+            if (deploy) {
+                this.bindTerminal();
+                this.revealOutput();
+            }
+            this.$root.emitAgent(this.endpoint, "gitSyncStack", this.stack.name, deploy, (res) => {
+                this.processing = false;
+                this.$root.toastRes(res);
+                this.loadStack();
             });
         },
 

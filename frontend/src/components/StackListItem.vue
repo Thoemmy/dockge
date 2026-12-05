@@ -3,7 +3,7 @@
         <DkStatus v-if="degraded" state="degraded" hide-label class="item__status" />
         <DkStatus v-else :status="stack.status" hide-label class="item__status" />
         <span class="item__text">
-            <span class="item__name">{{ stack.name }}</span>
+            <span class="item__name">{{ stack.name }}<GitStatePill v-if="stack.git" :summary="stack.git" compact class="item__git" /></span>
             <span v-if="detailed" class="item__sub">{{ subtitle }}</span>
         </span>
         <template v-if="!detailed && stack.isManagedByDockge">
@@ -16,12 +16,14 @@
 
 <script>
 import DkStatus from "./ui/DkStatus.vue";
+import GitStatePill from "./git/GitStatePill.vue";
 import { RUNNING, statusNameShort } from "../../../common/util-common";
 import { stackSummary } from "./hostData";
 
 export default {
     components: {
         DkStatus,
+        GitStatePill,
     },
     props: {
         /** Stack this represents */
@@ -88,6 +90,13 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.item__git {
+    margin-left: var(--dk-space-2);
+    padding: 0 5px;
+    font-size: 0.65rem;
+    vertical-align: 1px;
+}
+
 .item {
     display: flex;
     align-items: center;

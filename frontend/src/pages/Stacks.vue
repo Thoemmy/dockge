@@ -2,6 +2,7 @@
     <div>
         <div class="stacks-head">
             <h1 class="stacks-head__title">{{ $t("stacks") }}</h1>
+            <DkButton to="/git" variant="outline-neutral" icon="code-branch" class="stacks-head__git" :aria-label="$t('gitRepositories')" :title="$t('gitRepositories')" />
             <DkButton to="/compose" variant="primary" icon="plus" class="stacks-head__new" :aria-label="$t('newStack')" :title="$t('newStack')" />
         </div>
         <StackList filters />
@@ -45,7 +46,13 @@ watch(() => root.isMobile, (isMobile) => {
     letter-spacing: -0.02em;
 }
 
-.stacks-head__new {
+.stacks-head__git {
+    margin-right: var(--dk-space-2);
+    margin-left: auto;
+}
+
+.stacks-head__new,
+.stacks-head__git {
     display: inline-flex;
     align-items: center;
     width: 44px;

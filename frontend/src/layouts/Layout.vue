@@ -164,6 +164,12 @@ export default {
                     active: path.startsWith("/volumes"),
                 },
                 {
+                    to: "/git",
+                    icon: "code-branch",
+                    label: this.$t("git"),
+                    active: path.startsWith("/git"),
+                },
+                {
                     to: "/console",
                     icon: "terminal",
                     label: this.$t("console"),

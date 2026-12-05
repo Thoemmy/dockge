@@ -16,6 +16,9 @@
                 {{ ctx.stack.name }}
                 <DkStatus v-if="degraded" state="degraded" :label="$t('degradedSummary', [ upCount, serviceCount ])" pill />
                 <Uptime v-else :stack="ctx.globalStack" />
+                <button v-if="ctx.gitStatus" type="button" class="stack-head__git" :title="$t('showGitDetails')" @click="ctx.showTab('overview')">
+                    <GitStatePill :summary="ctx.gitStatus" />
+                </button>
                 <span v-if="$root.agentCount > 1" class="stack-head__chip">
                     <font-awesome-icon icon="server" aria-hidden="true" />
                     {{ ctx.endpoint ? ctx.endpointDisplay : $t("thisHost") }}
@@ -49,6 +52,7 @@ import { computed } from "vue";
 import Uptime from "../Uptime.vue";
 import DkStatus from "../ui/DkStatus.vue";
 import StackToolbar from "./StackToolbar.vue";
+import GitStatePill from "../git/GitStatePill.vue";
 import { useStackContext } from "./context";
 import { isUp, serviceState } from "./services";
 
@@ -85,6 +89,14 @@ const urls = computed(() => {
 </script>
 
 <style scoped lang="scss">
+.stack-head__git {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    line-height: 1;
+}
+
 .stack-head {
     display: flex;
     flex-wrap: wrap;

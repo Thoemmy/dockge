@@ -93,13 +93,15 @@ export function markUserAction(stack: string): void {
  * @param stack Stack name
  * @param action Action, e.g. deploy
  * @param service Service, for service actions
+ * @param detail Extra words, e.g. the commit a Git sync went to
  */
-export async function recordUserActivity(socket: DockgeSocket, stack: string, action: string, service?: string): Promise<void> {
+export async function recordUserActivity(socket: DockgeSocket, stack: string, action: string, service?: string, detail?: string): Promise<void> {
     lastUserAction.set(stack, Date.now());
     await recordActivity({
         stack,
         action,
         service,
+        detail,
         username: await usernameOf(socket),
     });
 }

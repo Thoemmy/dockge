@@ -62,12 +62,17 @@
                 <DkMenuItem icon="stop" @click="ctx.downStack">
                     {{ $t("downStack") }}
                 </DkMenuItem>
+                <DkMenuItem v-if="!ctx.gitStatus" icon="code-branch" @click="showLinkDialog = true">
+                    {{ $t("linkToGit") }}
+                </DkMenuItem>
                 <DkMenuDivider />
                 <DkMenuItem icon="trash" danger @click="showDeleteDialog = true">
                     {{ $t("deleteStack") }}
                 </DkMenuItem>
             </DkMenu>
         </template>
+
+        <LinkDialog v-if="showLinkDialog && layout !== 'bar'" :endpoint="ctx.endpoint" :stack-name="ctx.stack.name" @close="showLinkDialog = false" @linked="ctx.loadGitStatus()" />
 
         <!-- Delete Dialog -->
         <DkModal v-if="layout !== 'bar'" v-model="showDeleteDialog" :aria-label="$t('deleteStack')" :cancel-title="$t('cancel')" :ok-title="$t('deleteStack')" ok-variant="danger" @ok="ctx.deleteStack">
@@ -92,6 +97,7 @@ import DkMenuItem from "../ui/DkMenuItem.vue";
 import DkMenuDivider from "../ui/DkMenuDivider.vue";
 import DkModal from "../ui/DkModal.vue";
 import { useStackContext } from "./context";
+import LinkDialog from "../git/LinkDialog.vue";
 
 withDefaults(defineProps<{
     layout?: "inline" | "bar" | "menu";
@@ -101,6 +107,7 @@ withDefaults(defineProps<{
 
 const ctx = useStackContext();
 const showDeleteDialog = ref(false);
+const showLinkDialog = ref(false);
 
 // Smaller buttons on phones
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
