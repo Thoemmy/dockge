@@ -17,6 +17,7 @@
 
                     <div v-if="currentTab === 'overview'" id="stack-panel-overview" role="tabpanel" aria-labelledby="stack-tab-overview">
                         <StackServices />
+                        <StackResources />
                         <StackDetails />
                     </div>
 
@@ -87,6 +88,7 @@ import StackLogs from "../components/stack/StackLogs.vue";
 import StackTabs from "../components/stack/StackTabs.vue";
 import StackServices from "../components/stack/StackServices.vue";
 import StackDetails from "../components/stack/StackDetails.vue";
+import StackResources from "../components/stack/StackResources.vue";
 import StackShell from "../components/stack/StackShell.vue";
 import StackEditors from "../components/stack/StackEditors.vue";
 import StackEditor from "../components/stack/StackEditor.vue";
@@ -118,6 +120,7 @@ export default {
         StackTabs,
         StackServices,
         StackDetails,
+        StackResources,
         StackShell,
         StackEditors,
         StackEditor,

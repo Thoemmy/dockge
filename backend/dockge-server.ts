@@ -39,6 +39,7 @@ import { ManageAgentSocketHandler } from "./socket-handlers/manage-agent-socket-
 import { Terminal } from "./terminal";
 import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket-handler";
 import { ImageUpdateChecker } from "./image-updates";
+import { StatsHistory } from "./stack-details";
 import { watchStackStatuses } from "./activity";
 
 export class DockgeServer {
@@ -414,6 +415,9 @@ export class DockgeServer {
 
             // Image update checks, every 6 hours
             new ImageUpdateChecker(this).start();
+
+            // CPU and memory of each container over the last hour, for the stack page
+            StatsHistory.instance.start();
 
             checkVersion.startInterval();
         });

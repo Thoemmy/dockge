@@ -1,10 +1,11 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
 import { DockgeServer } from "../dockge-server";
-import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
+import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { getHostOverview } from "../host-overview";
 import { getActivity } from "../activity";
 import { ImageUpdateChecker } from "../image-updates";
+import { getStackDetails } from "../stack-details";
 
 /** Data for the home dashboard, per host (each agent answers for its own) */
 export class DashboardSocketHandler extends AgentSocketHandler {
@@ -57,6 +58,22 @@ export class DashboardSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     report: ImageUpdateChecker.instance.report(),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Uptime, restarts and the last hour of CPU and memory of a stack's containers
+        agentSocket.on("stackDetails", async (stackName : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof stackName !== "string" || stackName === "") {
+                    throw new ValidationError("Stack name must be a string");
+                }
+                callbackResult({
+                    ok: true,
+                    details: await getStackDetails(stackName),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

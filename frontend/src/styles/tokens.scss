@@ -122,6 +122,17 @@
     --dk-term-bright-cyan: #3192aa;
     --dk-term-bright-white: #6e7781;
 
+    // Chart series, in this fixed order (one per service). Some sit below 3:1 on white: charts always carry a legend with values.
+    --dk-chart-0: #6e7781; // "Other", when a stack has more than eight services
+    --dk-chart-1: #257de0;
+    --dk-chart-2: #f47230;
+    --dk-chart-3: #00b894;
+    --dk-chart-4: #f2a600;
+    --dk-chart-5: #ee7fac;
+    --dk-chart-6: #008a17;
+    --dk-chart-7: #6a4ce2;
+    --dk-chart-8: #ec4647;
+
     --dk-color-scrollbar: #ccc;
     --dk-color-editable-bg: rgba(239, 239, 239, 0.7);
     --dk-color-editable-bg-hover: rgba(239, 239, 239, 0.8);
@@ -261,6 +272,17 @@
     --dk-term-bright-magenta: #ad7fa8;
     --dk-term-bright-cyan: #34e2e2;
     --dk-term-bright-white: #eeeeec;
+
+    // Chart series, in this fixed order (one per service). Stepped for the dark surface.
+    --dk-chart-0: #8b949e;
+    --dk-chart-1: #338ced;
+    --dk-chart-2: #e76624;
+    --dk-chart-3: #00a888;
+    --dk-chart-4: #d28e05;
+    --dk-chart-5: #e24d8b;
+    --dk-chart-6: #0aac23;
+    --dk-chart-7: #9887ef;
+    --dk-chart-8: #eb6263;
 
     --dk-color-editable-bg: transparent;
     --dk-color-editable-bg-hover: transparent;
