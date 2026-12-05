@@ -16,6 +16,8 @@ import { log } from "./log";
  */
 export class Terminal {
     protected static terminalMap : Map<string, Terminal> = new Map();
+    /** Output of terminals that kept it after they exited, for sockets that join late */
+    protected static exitedBuffers : Map<string, string> = new Map();
 
     protected _ptyProcess? : pty.IPty;
     protected server : DockgeServer;
@@ -31,6 +33,8 @@ export class Terminal {
     protected _cols : number = TERMINAL_COLS;
 
     public enableKeepAlive : boolean = false;
+    /** Keep the output after the process exits (a stack's logs, when all its containers have stopped) */
+    public keepBufferAfterExit : boolean = false;
     protected keepAliveInterval? : NodeJS.Timeout;
     protected kickDisconnectedClientsInterval? : NodeJS.Timeout;
 
@@ -158,6 +162,9 @@ export class Terminal {
         this.socketList = {};
 
         Terminal.terminalMap.delete(this.name);
+        if (this.keepBufferAfterExit) {
+            Terminal.exitedBuffers.set(this.name, this.getBuffer());
+        }
         log.debug("Terminal", "Terminal " + this.name + " exited with code " + res.exitCode);
 
         clearInterval(this.keepAliveInterval);
@@ -182,6 +189,11 @@ export class Terminal {
 
     public get ptyProcess() {
         return this._ptyProcess;
+    }
+
+    /** How many chunks of output a socket that joins later gets */
+    set bufferLimit(limit : number) {
+        this.buffer.__limit = limit;
     }
 
     public get name() {
@@ -210,6 +222,15 @@ export class Terminal {
      */
     public static getTerminal(name : string) : Terminal | undefined {
         return Terminal.terminalMap.get(name);
+    }
+
+    /**
+     * The output a terminal kept after it exited
+     * @param name Terminal name
+     * @returns Output, "" when there is none
+     */
+    public static getExitedBuffer(name : string) : string {
+        return Terminal.exitedBuffers.get(name) ?? "";
     }
 
     public static getOrCreateTerminal(server : DockgeServer, name : string, file : string, args : string | string[], cwd : string) : Terminal {

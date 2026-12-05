@@ -33,20 +33,9 @@
                     </div>
                 </template>
 
-                <!-- Logs: always mounted, so the output keeps building up while other tabs are open -->
+                <!-- Logs: always mounted, so lines keep coming in while other tabs are open -->
                 <div v-show="!isEditMode && currentTab === 'logs'" id="stack-panel-logs" role="tabpanel" aria-labelledby="stack-tab-logs">
-                    <section class="dk-panel mb-4">
-                        <div class="logs">
-                            <Terminal
-                                ref="combinedTerminal"
-                                class="logs__terminal"
-                                :name="combinedTerminalName"
-                                :endpoint="endpoint"
-                                :rows="combinedTerminalRows"
-                                :cols="combinedTerminalCols"
-                            ></Terminal>
-                        </div>
-                    </section>
+                    <StackLogs v-if="stack.name" :key="combinedTerminalName" :name="combinedTerminalName" :endpoint="endpoint" />
                 </div>
 
                 <!-- Editing: services, files and a form for the selection -->
@@ -86,8 +75,6 @@
 
 <script>
 import {
-    COMBINED_TERMINAL_COLS,
-    COMBINED_TERMINAL_ROWS,
     copyYAMLComments, envsubstYAML,
     getCombinedTerminalName,
     getComposeTerminalName,
@@ -96,6 +83,7 @@ import {
 } from "../../../common/util-common";
 import { parseDocument, Document } from "yaml";
 import StackHeader from "../components/stack/StackHeader.vue";
+import StackLogs from "../components/stack/StackLogs.vue";
 import StackTabs from "../components/stack/StackTabs.vue";
 import StackServices from "../components/stack/StackServices.vue";
 import StackDetails from "../components/stack/StackDetails.vue";
@@ -134,6 +122,7 @@ export default {
         StackEditors,
         StackEditor,
         StackToolbar,
+        StackLogs,
     },
     provide() {
         // Shared state for the section components, see components/stack/context.ts
@@ -166,8 +155,6 @@ export default {
             processing: true,
             showProgressTerminal: false,
             progressTerminalRows: PROGRESS_TERMINAL_ROWS,
-            combinedTerminalRows: COMBINED_TERMINAL_ROWS,
-            combinedTerminalCols: COMBINED_TERMINAL_COLS,
             stack: {
 
             },
@@ -330,19 +317,9 @@ export default {
             deep: true,
         },
 
-        // Terminals measure their size while visible; fit the logs when its tab opens
-        currentTab(tab) {
-            if (tab === "logs") {
-                this.$nextTick(() => this.$refs.combinedTerminal?.fit());
-            }
-        },
-
         isEditMode(editing) {
             if (editing) {
                 this.snapshot();
-            }
-            if (!editing && this.currentTab === "logs") {
-                this.$nextTick(() => this.$refs.combinedTerminal?.fit());
             }
         },
     },
@@ -395,7 +372,6 @@ export default {
             const space = el && el.offsetHeight > 0 ? el.offsetHeight + 16 : 0;
             if (space !== this.outputSpace) {
                 this.outputSpace = space;
-                this.$nextTick(() => this.$refs.combinedTerminal?.fit());
             }
         });
         if (this.$refs.output) {
@@ -917,18 +893,4 @@ export default {
     }
 }
 
-.logs {
-    padding: var(--dk-space-2);
-}
-
-.logs__terminal {
-    // Fills the window below the header, less the deploy output drawer when it shows
-    height: max(240px, calc(100vh - 360px - var(--output-space, 0px)));
-    box-shadow: none; // the panel is the frame
-
-    // Phones: less above it, and the action bar below
-    @media (max-width: 767.98px) {
-        height: max(160px, calc(100dvh - 300px - 70px - var(--output-space, 0px)));
-    }
-}
 </style>

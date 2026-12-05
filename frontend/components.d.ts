@@ -50,6 +50,7 @@ declare module 'vue' {
     StackHeader: typeof import('./src/components/stack/StackHeader.vue')['default']
     StackList: typeof import('./src/components/StackList.vue')['default']
     StackListItem: typeof import('./src/components/StackListItem.vue')['default']
+    StackLogs: typeof import('./src/components/stack/StackLogs.vue')['default']
     StackNetworks: typeof import('./src/components/stack/StackNetworks.vue')['default']
     StackServices: typeof import('./src/components/stack/StackServices.vue')['default']
     StackShell: typeof import('./src/components/stack/StackShell.vue')['default']
