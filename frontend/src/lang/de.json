@@ -568,5 +568,12 @@
     "gitStackLinked": "Stack mit Git verknüpft",
     "gitStackUnlinked": "Stack von Git getrennt",
     "gitSynced": "Aus Git synchronisiert",
-    "gitSyncedDeployed": "Aus Git synchronisiert und deployt"
+    "gitSyncedDeployed": "Aus Git synchronisiert und deployt",
+    "filterStacks": "Stacks filtern",
+    "noMatchingStacks": "Keine passenden Stacks.",
+    "imageUpdateCount": "{0} Update | {0} Updates",
+    "allStacks": "Alle Stacks",
+    "stoppedWithError": "Gestoppt oder abgestürzt",
+    "notStarted": "Nicht gestartet",
+    "needsAttentionSub": "Eingeschränkt, gestoppt, Git oder Updates"
 }

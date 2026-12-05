@@ -1,7 +1,7 @@
 <template>
     <div class="dashboard" :class="{ 'dashboard--mobile': $root.isMobile }">
-        <!-- Desktop: stack sidebar -->
-        <aside v-if="!$root.isMobile" class="sidebar" :aria-label="$t('stacks')">
+        <!-- Desktop: stack sidebar, while on a stack, to switch between stacks -->
+        <aside v-if="!$root.isMobile && inStackArea" class="sidebar" :aria-label="$t('stacks')">
             <div class="sidebar__head">
                 <h2 class="sidebar__title">{{ $t("stacks") }}</h2>
                 <DkButton to="/compose" variant="primary" size="sm" icon="plus">{{ $t("newStack") }}</DkButton>
@@ -55,6 +55,14 @@ export default {
     },
     computed: {
         /**
+         * On a stack (or making one): the stack list shows as a sidebar
+         * @returns {boolean} In the stack area
+         */
+        inStackArea() {
+            return this.$route.path.startsWith("/compose") || this.$route.path.startsWith("/terminal");
+        },
+
+        /**
          * Where the page sits, for the top bar
          * @returns {{label: string, to?: string}[]} Crumbs, the last is the current page
          */
@@ -64,11 +72,11 @@ export default {
             const params = route.params;
             const host = (endpoint) => endpoint ? this.$root.endpointDisplayFunction(endpoint) : this.$t("thisHost");
 
-            // Stacks live under Home (the sidebar is part of it); the host
-            // shows only when there is more than one
+            // Stacks live under the Stacks page; the host shows only when
+            // there is more than one
             const home = {
-                label: this.$t("home"),
-                to: "/",
+                label: this.$t("stacks"),
+                to: "/stacks",
             };
             const hostCrumb = (endpoint) => this.$root.agentCount > 1 ? [{ label: host(endpoint) }] : [];
 
@@ -106,6 +114,9 @@ export default {
                     { label: this.$t(path.startsWith("/images") ? "images" : path.startsWith("/git") ? "gitRepositories" : "volumes") },
                     ...(this.$root.agentCount > 1 ? [{ label: host(typeof route.query.host === "string" ? route.query.host : "") }] : []),
                 ];
+            }
+            if (path === "/stacks") {
+                return [{ label: this.$t("stacks") }];
             }
             if (path.startsWith("/settings")) {
                 return [{ label: this.$t("Settings") }];

@@ -16,7 +16,7 @@
                 <span class="visually-hidden">Dockge</span>
             </router-link>
 
-            <router-link v-for="item in railItems" :key="item.to" :to="item.to" class="rail__item" :class="{ active: item.active }" :title="item.label" :aria-label="item.label" :aria-current="item.active ? 'page' : undefined">
+            <router-link v-for="item in railItems" :key="item.to" :to="item.to" class="rail__item" active-class="" exact-active-class="" :class="{ active: item.active }" :title="item.label" :aria-label="item.label" :aria-current="item.active ? 'page' : undefined">
                 <font-awesome-icon :icon="item.icon" aria-hidden="true" />
             </router-link>
 
@@ -149,7 +149,13 @@ export default {
                     to: "/",
                     icon: "home",
                     label: this.$t("home"),
-                    active: path === "/" || path.startsWith("/compose") || path.startsWith("/terminal"),
+                    active: path === "/",
+                },
+                {
+                    to: "/stacks",
+                    icon: "layer-group",
+                    label: this.$t("stacks"),
+                    active: path === "/stacks" || path.startsWith("/compose") || path.startsWith("/terminal"),
                 },
                 {
                     to: "/images",

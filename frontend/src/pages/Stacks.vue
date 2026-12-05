@@ -1,33 +1,29 @@
 <template>
-    <div>
+    <div :class="{ 'stacks-page': !$root.isMobile }">
         <div class="stacks-head">
             <h1 class="stacks-head__title">{{ $t("stacks") }}</h1>
-            <DkButton to="/git" variant="outline-neutral" icon="code-branch" class="stacks-head__git" :aria-label="$t('gitRepositories')" :title="$t('gitRepositories')" />
-            <DkButton to="/compose" variant="primary" icon="plus" class="stacks-head__new" :aria-label="$t('newStack')" :title="$t('newStack')" />
+            <template v-if="$root.isMobile">
+                <DkButton to="/git" variant="outline-neutral" icon="code-branch" class="stacks-head__git" :aria-label="$t('gitRepositories')" :title="$t('gitRepositories')" />
+                <DkButton to="/compose" variant="primary" icon="plus" class="stacks-head__new" :aria-label="$t('newStack')" :title="$t('newStack')" />
+            </template>
+            <div v-else class="stacks-head__actions">
+                <DkButton to="/git" size="sm" variant="outline-neutral" icon="code-branch">{{ $t("gitRepositories") }}</DkButton>
+                <DkButton to="/compose" size="sm" variant="primary" icon="plus">{{ $t("newStack") }}</DkButton>
+            </div>
         </div>
-        <StackList filters />
+        <StackList v-if="$root.isMobile" filters />
+        <StacksTable v-else />
     </div>
 </template>
 
 <script setup lang="ts">
 /**
- * The stack list as a page, for mobile. On wider screens the list is the
- * sidebar of every page, so this redirects home.
+ * All stacks: a table with status, resources, Git and updates on wider
+ * screens, the stack list on phones.
  */
-import { getCurrentInstance, watch } from "vue";
-import { useRouter } from "vue-router";
 import DkButton from "../components/ui/DkButton.vue";
 import StackList from "../components/StackList.vue";
-
-const router = useRouter();
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const root = getCurrentInstance()?.proxy?.$root as any;
-
-watch(() => root.isMobile, (isMobile) => {
-    if (!isMobile) {
-        router.replace("/");
-    }
-}, { immediate: true });
+import StacksTable from "../components/StacksTable.vue";
 </script>
 
 <style scoped lang="scss">
@@ -44,6 +40,20 @@ watch(() => root.isMobile, (isMobile) => {
     font-size: 28px;
     font-weight: 700;
     letter-spacing: -0.02em;
+}
+
+.stacks-page .stacks-head {
+    margin: var(--dk-space-4) 0;
+}
+
+.stacks-head__actions {
+    display: flex;
+    gap: var(--dk-space-2);
+    margin-left: auto;
+}
+
+.stacks-page .stacks-head__title {
+    font-size: var(--dk-font-size-xl);
 }
 
 .stacks-head__git {

@@ -72,6 +72,7 @@ declare module 'vue' {
     StackResources: typeof import('./src/components/stack/StackResources.vue')['default']
     StackServices: typeof import('./src/components/stack/StackServices.vue')['default']
     StackShell: typeof import('./src/components/stack/StackShell.vue')['default']
+    StacksTable: typeof import('./src/components/StacksTable.vue')['default']
     StackTabs: typeof import('./src/components/stack/StackTabs.vue')['default']
     StackToolbar: typeof import('./src/components/stack/StackToolbar.vue')['default']
     Terminal: typeof import('./src/components/Terminal.vue')['default']
