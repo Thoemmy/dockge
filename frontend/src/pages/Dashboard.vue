@@ -64,23 +64,33 @@ export default {
             const params = route.params;
             const host = (endpoint) => endpoint ? this.$root.endpointDisplayFunction(endpoint) : this.$t("thisHost");
 
+            // Stacks live under Home (the sidebar is part of it); the host
+            // shows only when there is more than one
+            const home = {
+                label: this.$t("home"),
+                to: "/",
+            };
+            const hostCrumb = (endpoint) => this.$root.agentCount > 1 ? [{ label: host(endpoint) }] : [];
+
             if (path.startsWith("/compose")) {
                 if (!params.stackName) {
-                    return [{ label: this.$t("stacks") }, { label: this.$t("newStack") }];
+                    return [ home, { label: this.$t("newStack") }];
                 }
                 return [
-                    { label: this.$t("stacks") },
-                    { label: host(params.endpoint) },
+                    home,
+                    ...hostCrumb(params.endpoint),
                     { label: params.stackName },
                 ];
             }
             if (path.startsWith("/terminal")) {
                 const stackUrl = `/compose/${params.stackName}` + (params.endpoint ? `/${params.endpoint}` : "");
                 return [
-                    { label: this.$t("stacks") },
-                    { label: host(params.endpoint) },
-                    { label: params.stackName,
-                        to: stackUrl },
+                    home,
+                    ...hostCrumb(params.endpoint),
+                    {
+                        label: params.stackName,
+                        to: stackUrl,
+                    },
                     { label: params.serviceName },
                 ];
             }
