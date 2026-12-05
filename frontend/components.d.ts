@@ -66,6 +66,7 @@ declare module 'vue' {
     StackToolbar: typeof import('./src/components/stack/StackToolbar.vue')['default']
     Terminal: typeof import('./src/components/Terminal.vue')['default']
     TwoFADialog: typeof import('./src/components/TwoFADialog.vue')['default']
+    UpdateDialog: typeof import('./src/components/stack/UpdateDialog.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']
     VolumeBackups: typeof import('./src/components/volumes/VolumeBackups.vue')['default']
     VolumeName: typeof import('./src/components/volumes/VolumeName.vue')['default']

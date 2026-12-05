@@ -426,6 +426,8 @@
     "deleteBackup": "Delete backup",
     "updateStackMsg": "Pull the newest images and recreate the containers that changed.",
     "backupBeforeUpdate": "Back up volumes first",
-    "backupBeforeUpdateHint": "Stops the stack, saves {0}, then starts it with the new images. Restore from the Volumes page if the update goes wrong.",
-    "update": "Update"
+    "backupBeforeUpdateHint": "Stops the stack, saves volume {0} ({1}), then starts it with the new images. If the update goes wrong, restore it on the Volumes page. | Stops the stack, saves volumes {0} ({1}), then starts it with the new images. If the update goes wrong, restore them on the Volumes page.",
+    "update": "Update",
+    "updateStackTitle": "Update {0}",
+    "lastBackupWas": "Last backup: {0}"
 }
