@@ -361,7 +361,7 @@
     "removeImageMsg": "No container uses it. Removing it frees up to {0}; a stack that needs it again pulls it anew.",
     "remove": "Remove",
     "pruneImagesMsg": "Removes {0} image, up to {1}. | Removes {0} images, up to {1}.",
-    "pruneAllHint": "Images that no container uses, stopped ones included, are removed. Images of running and stopped containers stay.",
+    "pruneAllHint": "Only images that no container uses are removed. Images of running or stopped containers stay; a stack that needs a removed image pulls it again.",
     "pruneDanglingHint": "Dangling images have no tag left: usually older versions an update or a build replaced.",
     "loadFailed": "Could not load.",
     "allImages": "All images",
