@@ -17,6 +17,8 @@ import {
     UNKNOWN
 } from "../common/util-common";
 import { InteractiveTerminal, Terminal } from "./terminal";
+import { volumesOfStack } from "./volumes";
+import { backupVolume } from "./volume-backups";
 import childProcessAsync from "promisify-child-process";
 import { Settings } from "./settings";
 
@@ -454,17 +456,50 @@ export class Stack {
         return exitCode;
     }
 
-    async update(socket: DockgeSocket) {
+    /**
+     * Pull newer images and recreate the containers if the stack runs
+     * @param socket Socket whose terminal shows the output
+     * @param backup Back up the stack's volumes after the pull: the stack
+     * stops for the backup (consistent files, e.g. of databases) and starts
+     * with the new images right after
+     * @returns Exit code
+     */
+    async update(socket: DockgeSocket, backup = false) {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("pull"), this.path);
         if (exitCode !== 0) {
             throw new Error("Failed to pull, please check the terminal output for more information.");
         }
 
-        // If the stack is not running, we don't need to restart it
         await this.updateStatus();
         log.debug("update", "Status: " + this.status);
-        if (this.status !== RUNNING) {
+        const running = this.status === RUNNING;
+
+        if (backup) {
+            const volumes = await volumesOfStack(this.server, this.name);
+            if (volumes.length > 0) {
+                if (running) {
+                    exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("stop"), this.path);
+                    if (exitCode !== 0) {
+                        throw new Error("Failed to stop for the backup, please check the terminal output for more information.");
+                    }
+                }
+                try {
+                    for (const volume of volumes) {
+                        await backupVolume(this.server, socket, terminalName, volume.name, "before-update", this.name);
+                    }
+                } catch (e) {
+                    // Don't leave the stack stopped: start it as it was, without the update
+                    if (running) {
+                        await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("start"), this.path);
+                    }
+                    throw e;
+                }
+            }
+        }
+
+        // If the stack is not running, we don't need to restart it
+        if (!running) {
             return exitCode;
         }
 

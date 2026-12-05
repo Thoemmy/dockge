@@ -1,0 +1,210 @@
+/**
+ * Backups of Docker volumes: a gzipped tar of the volume's files in
+ * Dockge's data folder (data/backups/volumes/<volume>/), with a small JSON
+ * file beside it that says when and why it was made.
+ *
+ * The tar is made by a short-lived helper container that mounts the
+ * volume, and streamed through Dockge's own shell into the file. So it
+ * works the same whether Dockge runs on the host or in a container, and
+ * needs no host path that Docker and Dockge must agree on.
+ */
+import fs from "fs";
+import fsAsync from "fs/promises";
+import path from "path";
+import { DockgeServer } from "./dockge-server";
+import { DockgeSocket, ValidationError } from "./util-server";
+import { Terminal } from "./terminal";
+import { log } from "./log";
+
+/** Small image with tar and gzip; pulled on first use */
+export const HELPER_IMAGE = "busybox:stable";
+
+export interface VolumeBackup {
+    /** File name without extension, e.g. 2026-12-05T10-00-00-000Z */
+    id: string;
+    volume: string;
+    /** ISO time */
+    createdAt: string;
+    sizeBytes: number;
+    /** manual, before-update, before-restore */
+    reason: string;
+    /** Stack the backup was made for, if any */
+    stack?: string;
+}
+
+const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
+const BACKUP_ID = /^[0-9TZ-]+$/;
+
+/**
+ * Throw unless the name is a valid Docker volume name
+ * @param name Volume name
+ */
+export function checkVolumeName(name : unknown) : asserts name is string {
+    if (typeof name !== "string" || !VOLUME_NAME.test(name) || name.length > 255) {
+        throw new ValidationError("Invalid volume name");
+    }
+}
+
+/**
+ * A string as one shell word
+ * @param text Text
+ * @returns Quoted text
+ */
+function shellQuote(text : string) : string {
+    return "'" + text.replace(/'/g, "'\\''") + "'";
+}
+
+/**
+ * Folder of all backups
+ * @param server Server
+ * @returns Absolute path
+ */
+function backupRoot(server : DockgeServer) : string {
+    return path.resolve(server.config.dataDir, "backups", "volumes");
+}
+
+/**
+ * Folder of one volume's backups
+ * @param server Server
+ * @param volume Volume name
+ * @returns Absolute path
+ */
+function volumeDir(server : DockgeServer, volume : string) : string {
+    checkVolumeName(volume);
+    return path.join(backupRoot(server), volume);
+}
+
+/**
+ * Back up one volume. Output (and errors) go to the terminal, so a
+ * stack's Update shows them in its deploy output.
+ * @param server Server
+ * @param socket Socket whose terminal shows the output, if any
+ * @param terminalName Terminal to run in
+ * @param volume Volume name
+ * @param reason Why
+ * @param stack Stack it is made for
+ * @returns The backup
+ */
+export async function backupVolume(server : DockgeServer, socket : DockgeSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string) : Promise<VolumeBackup> {
+    const dir = volumeDir(server, volume);
+    await fsAsync.mkdir(dir, { recursive: true });
+    const createdAt = new Date().toISOString();
+    const id = createdAt.replace(/[:.]/g, "-");
+    const file = path.join(dir, `${id}.tar.gz`);
+    const partial = file + ".part";
+
+    const script = [
+        `echo ${shellQuote(`Backing up volume ${volume}…`)}`,
+        `docker run --rm -v ${shellQuote(volume + ":/source:ro")} ${HELPER_IMAGE} tar -czf - -C /source . > ${shellQuote(partial)}`,
+    ].join(" && ");
+    const exitCode = await Terminal.exec(server, socket, terminalName, "sh", [ "-c", script ], dir);
+    if (exitCode !== 0) {
+        await fsAsync.rm(partial, { force: true });
+        throw new ValidationError(`Backup of volume ${volume} failed, see the output for details`);
+    }
+    await fsAsync.rename(partial, file);
+    const sizeBytes = (await fsAsync.stat(file)).size;
+    const backup : VolumeBackup = {
+        id,
+        volume,
+        createdAt,
+        sizeBytes,
+        reason,
+        ...(stack ? { stack } : {}),
+    };
+    await fsAsync.writeFile(path.join(dir, `${id}.json`), JSON.stringify(backup, null, 2));
+    log.info("volumeBackup", `Backed up volume ${volume} (${sizeBytes} bytes, ${reason})`);
+    return backup;
+}
+
+/**
+ * Put a backup's files back into its volume, replacing what is there
+ * @param server Server
+ * @param socket Socket whose terminal shows the output, if any
+ * @param terminalName Terminal to run in
+ * @param volume Volume name
+ * @param id Backup
+ */
+export async function restoreVolume(server : DockgeServer, socket : DockgeSocket | undefined, terminalName : string, volume : string, id : string) : Promise<void> {
+    const file = backupFile(server, volume, id);
+    if (!fs.existsSync(file)) {
+        throw new ValidationError("Backup not found");
+    }
+    const script = [
+        `echo ${shellQuote(`Restoring volume ${volume}…`)}`,
+        `docker run --rm -i -v ${shellQuote(volume + ":/target")} ${HELPER_IMAGE} sh -c 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf {} + && tar -xzf - -C /target' < ${shellQuote(file)}`,
+    ].join(" && ");
+    const exitCode = await Terminal.exec(server, socket, terminalName, "sh", [ "-c", script ], path.dirname(file));
+    if (exitCode !== 0) {
+        throw new ValidationError(`Restore of volume ${volume} failed, see the output for details`);
+    }
+    log.info("volumeBackup", `Restored volume ${volume} from ${id}`);
+}
+
+/**
+ * Path of a backup's tar file
+ * @param server Server
+ * @param volume Volume name
+ * @param id Backup
+ * @returns Absolute path
+ */
+function backupFile(server : DockgeServer, volume : string, id : string) : string {
+    if (typeof id !== "string" || !BACKUP_ID.test(id)) {
+        throw new ValidationError("Invalid backup");
+    }
+    return path.join(volumeDir(server, volume), `${id}.tar.gz`);
+}
+
+/**
+ * Backups of one volume, or of all
+ * @param server Server
+ * @param volume Volume name; all volumes without
+ * @returns Backups, newest first
+ */
+export async function listBackups(server : DockgeServer, volume? : string) : Promise<VolumeBackup[]> {
+    const root = backupRoot(server);
+    let volumes : string[];
+    if (volume) {
+        checkVolumeName(volume);
+        volumes = [ volume ];
+    } else {
+        volumes = fs.existsSync(root) ? (await fsAsync.readdir(root)).filter(name => VOLUME_NAME.test(name)) : [];
+    }
+    const backups : VolumeBackup[] = [];
+    for (const name of volumes) {
+        const dir = path.join(root, name);
+        if (!fs.existsSync(dir)) {
+            continue;
+        }
+        for (const entry of await fsAsync.readdir(dir)) {
+            if (!entry.endsWith(".json")) {
+                continue;
+            }
+            try {
+                const backup = JSON.parse(await fsAsync.readFile(path.join(dir, entry), "utf-8")) as VolumeBackup;
+                if (fs.existsSync(path.join(dir, `${backup.id}.tar.gz`))) {
+                    backups.push({
+                        ...backup,
+                        volume: name,
+                    });
+                }
+            } catch (e) {
+                // Not ours
+            }
+        }
+    }
+    return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Delete a backup
+ * @param server Server
+ * @param volume Volume name
+ * @param id Backup
+ */
+export async function deleteBackup(server : DockgeServer, volume : string, id : string) : Promise<void> {
+    const file = backupFile(server, volume, id);
+    await fsAsync.rm(file, { force: true });
+    await fsAsync.rm(file.replace(/\.tar\.gz$/, ".json"), { force: true });
+    log.info("volumeBackup", `Deleted backup ${id} of volume ${volume}`);
+}

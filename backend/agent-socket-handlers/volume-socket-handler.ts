@@ -1,0 +1,147 @@
+import { AgentSocketHandler } from "../agent-socket-handler";
+import { DockgeServer } from "../dockge-server";
+import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
+import { AgentSocket } from "../../common/agent-socket";
+import { createVolume, listVolumes, removeVolume, volumesOfStack } from "../volumes";
+import { backupVolume, checkVolumeName, deleteBackup, listBackups, restoreVolume } from "../volume-backups";
+
+/** The Volumes page and volume backups, per host (each agent answers for its own) */
+export class VolumeSocketHandler extends AgentSocketHandler {
+    create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
+        const terminalName = (volume : string) => `volume-${socket.endpoint}-${volume}`;
+
+        // All volumes and bind mounts; fresh: measure sizes now
+        agentSocket.on("volumeList", async (fresh : unknown, callback) => {
+            if (typeof fresh === "function") {
+                callback = fresh;
+            }
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    ...(await listVolumes(server, fresh === true)),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Volumes of one stack, for the Update dialog
+        agentSocket.on("stackVolumes", async (stackName : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof stackName !== "string") {
+                    throw new ValidationError("Stack name must be a string");
+                }
+                callbackResult({
+                    ok: true,
+                    volumes: await volumesOfStack(server, stackName),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        agentSocket.on("createVolume", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                await createVolume(name);
+                callbackResult({
+                    ok: true,
+                    msg: "volumeCreated",
+                    msgi18n: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        agentSocket.on("removeVolume", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                await removeVolume(name);
+                callbackResult({
+                    ok: true,
+                    msg: "volumeRemoved",
+                    msgi18n: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        agentSocket.on("volumeBackups", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                checkVolumeName(name);
+                callbackResult({
+                    ok: true,
+                    backups: await listBackups(server, name),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Back up now; answers when done
+        agentSocket.on("backupVolume", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                checkVolumeName(name);
+                const backup = await backupVolume(server, undefined, terminalName(name), name, "manual");
+                callbackResult({
+                    ok: true,
+                    backup,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Replace the volume's files with a backup's. Refused while a
+        // running container uses the volume; the current files are backed
+        // up first.
+        agentSocket.on("restoreVolume", async (name : unknown, id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                checkVolumeName(name);
+                if (typeof id !== "string") {
+                    throw new ValidationError("Invalid backup");
+                }
+                const { volumes } = await listVolumes(server);
+                const volume = volumes.find(item => item.name === name);
+                if (!volume) {
+                    throw new ValidationError(`Volume ${name} not found`);
+                }
+                const running = [ ...new Set(volume.users.filter(user => user.running).map(user => user.project || user.container)) ];
+                if (running.length > 0) {
+                    throw new ValidationError(`Stop ${running.join(", ")} first: ${name} is in use`);
+                }
+                const safety = await backupVolume(server, undefined, terminalName(name), name, "before-restore");
+                await restoreVolume(server, undefined, terminalName(name), name, id);
+                callbackResult({
+                    ok: true,
+                    safety,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        agentSocket.on("deleteVolumeBackup", async (name : unknown, id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                checkVolumeName(name);
+                if (typeof id !== "string") {
+                    throw new ValidationError("Invalid backup");
+                }
+                await deleteBackup(server, name, id);
+                callbackResult({
+                    ok: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+    }
+}

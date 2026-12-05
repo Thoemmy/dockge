@@ -11,6 +11,7 @@ import Stacks from "./pages/Stacks.vue";
 
 const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
+const Volumes = () => import("./pages/Volumes.vue");
 
 // Settings - Sub Pages
 import Appearance from "./components/settings/Appearance.vue";
@@ -65,6 +66,10 @@ const routes = [
                     {
                         path: "/images",
                         component: Images,
+                    },
+                    {
+                        path: "/volumes",
+                        component: Volumes,
                     },
                     {
                         path: "/console",

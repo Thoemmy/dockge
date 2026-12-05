@@ -1,0 +1,279 @@
+/**
+ * The volumes of this host for the Volumes page: size, which containers
+ * mount them (and whether those run), the stack they belong to, their
+ * backups; host folders that containers mount (bind mounts); creating and
+ * removing volumes.
+ */
+import childProcessAsync from "promisify-child-process";
+import { log } from "./log";
+import { parseBytes } from "./stack-details";
+import { ValidationError } from "./util-server";
+import { DockgeServer } from "./dockge-server";
+import { checkVolumeName, listBackups, VolumeBackup } from "./volume-backups";
+
+export interface MountUser {
+    container: string;
+    /** Compose project, "" for containers not made by compose */
+    project: string;
+    service: string;
+    running: boolean;
+    /** Path inside the container */
+    destination: string;
+    readOnly: boolean;
+}
+
+/** mounted: a running container uses it; idle: only stopped ones; unused: none */
+export type MountStatus = "mounted" | "idle" | "unused";
+
+export interface VolumeInfo {
+    name: string;
+    driver: string;
+    /** ISO time, "" when docker doesn't say */
+    createdAt: string;
+    /** Bytes; -1 when docker doesn't report it */
+    sizeBytes: number;
+    /** Compose project from the volume's labels, "" when it has none */
+    project: string;
+    users: MountUser[];
+    status: MountStatus;
+    /** Not created by compose and no container uses it: a leftover, or made by hand */
+    anonymous: boolean;
+    backups: number;
+    lastBackup: string | null;
+}
+
+export interface BindMount {
+    /** Host path */
+    source: string;
+    users: MountUser[];
+    status: MountStatus;
+}
+
+export interface VolumeList {
+    volumes: VolumeInfo[];
+    binds: BindMount[];
+    /** Bytes all backups take */
+    backupBytes: number;
+}
+
+/**
+ * Status from who mounts something
+ * @param users Users
+ * @returns Status
+ */
+function statusOf(users: MountUser[]): MountStatus {
+    if (users.some(user => user.running)) {
+        return "mounted";
+    }
+    return users.length > 0 ? "idle" : "unused";
+}
+
+/**
+ * What each container mounts
+ * @returns Volume users by volume name, bind users by host path
+ */
+async function mountsOfContainers(): Promise<{ volumes: Map<string, MountUser[]>; binds: Map<string, MountUser[]> }> {
+    const volumes = new Map<string, MountUser[]>();
+    const binds = new Map<string, MountUser[]>();
+    const ids = await childProcessAsync.spawn("docker", [ "ps", "-a", "-q", "--no-trunc" ], {
+        encoding: "utf-8",
+    });
+    const idList = (ids.stdout?.toString() ?? "").split("\n").map(id => id.trim()).filter(id => id !== "");
+    if (idList.length === 0) {
+        return {
+            volumes,
+            binds,
+        };
+    }
+    const res = await childProcessAsync.spawn("docker", [ "inspect", ...idList ], {
+        encoding: "utf-8",
+        maxBuffer: 64 * 1024 * 1024,
+    });
+    const list = JSON.parse(res.stdout?.toString() || "[]");
+    for (const obj of Array.isArray(list) ? list : []) {
+        const labels = obj.Config?.Labels ?? {};
+        for (const mount of Array.isArray(obj.Mounts) ? obj.Mounts : []) {
+            const user: MountUser = {
+                container: String(obj.Name ?? "").replace(/^\//, ""),
+                project: String(labels["com.docker.compose.project"] ?? ""),
+                service: String(labels["com.docker.compose.service"] ?? ""),
+                running: obj.State?.Running === true,
+                destination: String(mount.Destination ?? ""),
+                readOnly: mount.RW === false,
+            };
+            const map = mount.Type === "volume" ? volumes : mount.Type === "bind" ? binds : null;
+            const key = String(mount.Type === "volume" ? mount.Name : mount.Source ?? "");
+            if (!map || !key) {
+                continue;
+            }
+            const entry = map.get(key) ?? [];
+            entry.push(user);
+            map.set(key, entry);
+        }
+    }
+    return {
+        volumes,
+        binds,
+    };
+}
+
+let sizeCache: { at: number; sizes: Map<string, number> } | undefined;
+const SIZE_CACHE_MS = 60 * 1000;
+
+/**
+ * Size of each volume. `docker system df -v` walks every volume, so its
+ * answer is kept for a minute.
+ * @param fresh Ask docker even if the last answer is recent
+ * @returns Bytes per volume name
+ */
+async function volumeSizes(fresh = false): Promise<Map<string, number>> {
+    if (!fresh && sizeCache && Date.now() - sizeCache.at < SIZE_CACHE_MS) {
+        return sizeCache.sizes;
+    }
+    const sizes = new Map<string, number>();
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "system", "df", "-v", "--format", "json" ], {
+            encoding: "utf-8",
+            maxBuffer: 64 * 1024 * 1024,
+        });
+        const data = JSON.parse(res.stdout?.toString() || "{}");
+        for (const volume of Array.isArray(data.Volumes) ? data.Volumes : []) {
+            sizes.set(String(volume.Name), parseBytes(String(volume.Size ?? "")));
+        }
+    } catch (e) {
+        log.warn("volumes", "Could not read volume sizes: " + (e instanceof Error ? e.message : e));
+    }
+    sizeCache = {
+        at: Date.now(),
+        sizes,
+    };
+    return sizes;
+}
+
+/**
+ * All volumes and bind mounts of this host
+ * @param server Server
+ * @param fresh Measure sizes now
+ * @returns List
+ */
+export async function listVolumes(server: DockgeServer, fresh = false): Promise<VolumeList> {
+    const names = await childProcessAsync.spawn("docker", [ "volume", "ls", "-q" ], {
+        encoding: "utf-8",
+    });
+    const nameList = (names.stdout?.toString() ?? "").split("\n").map(name => name.trim()).filter(name => name !== "");
+
+    const [ inspected, mounts, sizes, backups ] = await Promise.all([
+        nameList.length > 0 ? childProcessAsync.spawn("docker", [ "volume", "inspect", ...nameList ], {
+            encoding: "utf-8",
+            maxBuffer: 32 * 1024 * 1024,
+        }).then(res => JSON.parse(res.stdout?.toString() || "[]")) : Promise.resolve([]),
+        mountsOfContainers(),
+        volumeSizes(fresh),
+        listBackups(server),
+    ]);
+
+    const backupsOf = new Map<string, VolumeBackup[]>();
+    for (const backup of backups) {
+        const list = backupsOf.get(backup.volume) ?? [];
+        list.push(backup);
+        backupsOf.set(backup.volume, list);
+    }
+
+    const volumes: VolumeInfo[] = (Array.isArray(inspected) ? inspected : []).map((obj: Record<string, unknown>) => {
+        const name = String(obj.Name ?? "");
+        const labels = (obj.Labels ?? {}) as Record<string, string>;
+        const users = mounts.volumes.get(name) ?? [];
+        const project = labels["com.docker.compose.project"] ?? users.find(user => user.project)?.project ?? "";
+        const own = backupsOf.get(name) ?? [];
+        return {
+            name,
+            driver: String(obj.Driver ?? "local"),
+            createdAt: typeof obj.CreatedAt === "string" ? new Date(obj.CreatedAt).toISOString() : "",
+            sizeBytes: sizes.get(name) ?? -1,
+            project,
+            users,
+            status: statusOf(users),
+            anonymous: !project && users.length === 0 && /^[0-9a-f]{64}$/.test(name),
+            backups: own.length,
+            lastBackup: own[0]?.createdAt ?? null,
+        };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+
+    const binds: BindMount[] = [ ...mounts.binds.entries() ]
+        // The Docker socket is how Dockge itself works, not storage
+        .filter(([ source ]) => !source.endsWith("docker.sock"))
+        .map(([ source, users ]) => ({
+            source,
+            users,
+            status: statusOf(users),
+        }))
+        .sort((a, b) => a.source.localeCompare(b.source));
+
+    return {
+        volumes,
+        binds,
+        backupBytes: backups.reduce((sum, backup) => sum + backup.sizeBytes, 0),
+    };
+}
+
+/**
+ * Error text of a failed docker command
+ * @param e Error from childProcessAsync
+ * @returns Message
+ */
+function dockerError(e: unknown): string {
+    const stderr = (e as { stderr?: unknown })?.stderr;
+    const text = stderr ? stderr.toString().trim() : (e instanceof Error ? e.message : String(e));
+    return text.replace(/^Error response from daemon:\s*/i, "");
+}
+
+/**
+ * Create a volume with the local driver
+ * @param name Name
+ */
+export async function createVolume(name: unknown): Promise<void> {
+    checkVolumeName(name);
+    const existing = await childProcessAsync.spawn("docker", [ "volume", "ls", "-q", "--filter", `name=^${name}$` ], {
+        encoding: "utf-8",
+    });
+    if ((existing.stdout?.toString() ?? "").trim() !== "") {
+        throw new ValidationError(`A volume named ${name} already exists`);
+    }
+    try {
+        await childProcessAsync.spawn("docker", [ "volume", "create", name ], {
+            encoding: "utf-8",
+        });
+    } catch (e) {
+        throw new ValidationError(dockerError(e));
+    }
+    sizeCache = undefined;
+}
+
+/**
+ * Remove a volume and its data. Docker refuses one a container uses,
+ * stopped ones included. Its backups stay.
+ * @param name Name
+ */
+export async function removeVolume(name: unknown): Promise<void> {
+    checkVolumeName(name);
+    try {
+        await childProcessAsync.spawn("docker", [ "volume", "rm", name ], {
+            encoding: "utf-8",
+        });
+    } catch (e) {
+        throw new ValidationError(dockerError(e));
+    }
+    sizeCache = undefined;
+}
+
+/**
+ * Names of the volumes a stack's containers mount, and the volumes compose
+ * made for it
+ * @param server Server
+ * @param project Stack name
+ * @returns Volumes
+ */
+export async function volumesOfStack(server: DockgeServer, project: string): Promise<VolumeInfo[]> {
+    const { volumes } = await listVolumes(server);
+    return volumes.filter(volume => volume.project === project || volume.users.some(user => user.project === project));
+}
