@@ -21,6 +21,10 @@
                         <StackDetails />
                     </div>
 
+                    <div v-if="currentTab === 'files'" id="stack-panel-files" role="tabpanel" aria-labelledby="stack-tab-files">
+                        <StackFiles />
+                    </div>
+
                     <div v-if="currentTab === 'compose'" id="stack-panel-compose" role="tabpanel" aria-labelledby="stack-tab-compose">
                         <StackEditors section="compose" />
                     </div>
@@ -95,6 +99,7 @@ import StackShell from "../components/stack/StackShell.vue";
 import StackEditors from "../components/stack/StackEditors.vue";
 import StackEditor from "../components/stack/StackEditor.vue";
 import StackToolbar from "../components/stack/StackToolbar.vue";
+import StackFiles from "../components/stack/StackFiles.vue";
 import UpdateDialog from "../components/stack/UpdateDialog.vue";
 import { countChanges, diffLines } from "../components/stack/diff";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
@@ -130,6 +135,7 @@ export default {
         StackToolbar,
         StackLogs,
         UpdateDialog,
+        StackFiles,
     },
     provide() {
         // Shared state for the section components, see components/stack/context.ts
@@ -198,8 +204,13 @@ export default {
                     label: this.$t("logs"),
                 },
                 {
+                    value: "files",
+                    label: this.$t("files"),
+                },
+                {
                     value: "compose",
                     label: this.stack.composeFileName || "compose.yaml",
+                    short: this.$t("compose"),
                 },
                 {
                     value: "env",

@@ -72,7 +72,7 @@ function statusOf(users: MountUser[]): MountStatus {
  * What each container mounts
  * @returns Volume users by volume name, bind users by host path
  */
-async function mountsOfContainers(): Promise<{ volumes: Map<string, MountUser[]>; binds: Map<string, MountUser[]> }> {
+export async function mountsOfContainers(): Promise<{ volumes: Map<string, MountUser[]>; binds: Map<string, MountUser[]> }> {
     const volumes = new Map<string, MountUser[]>();
     const binds = new Map<string, MountUser[]>();
     const ids = await childProcessAsync.spawn("docker", [ "ps", "-a", "-q", "--no-trunc" ], {

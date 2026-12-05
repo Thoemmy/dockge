@@ -13,7 +13,7 @@
             :tabindex="ctx.currentTab === tab.value ? 0 : -1"
             @click="ctx.showTab(tab.value)"
         >
-            {{ tab.label }}
+            {{ $root.isMobile && tab.short ? tab.short : tab.label }}
         </button>
     </div>
 </template>
@@ -101,7 +101,7 @@ function onKeydown(event: KeyboardEvent) {
     }
 }
 
-// Phones: tighter tabs, so all five usually fit; 44px tall to tap
+// Phones: tighter tabs and short labels, so all six usually fit; 44px tall to tap
 @media (max-width: 767.98px) {
     .stack-tabs {
         gap: 0;
@@ -110,7 +110,7 @@ function onKeydown(event: KeyboardEvent) {
 
     .stack-tabs__tab {
         min-height: 44px;
-        padding: var(--dk-space-2) var(--dk-space-2);
+        padding: var(--dk-space-2) 6px;
         font-size: var(--dk-font-size-sm);
     }
 }

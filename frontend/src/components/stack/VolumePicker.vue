@@ -19,10 +19,10 @@
                     <DkButton v-if="!mount.long" size="sm" variant="outline-neutral" icon="pen" :aria-label="$t('editMount', [ mount.target ])" :title="$t('edit')" @click="startEdit(index)" />
                     <DkButton size="sm" variant="outline-neutral" icon="times" :aria-label="$t('removeMount', [ mount.target ])" :title="$t('remove')" @click="remove(index)" />
                 </template>
-                <MountForm v-else v-model="draft" :volume-options="volumeOptions" @save="save" @cancel="editing = null" />
+                <MountForm v-else v-model="draft" :volume-options="volumeOptions" :folder-options="folderOptions" @save="save" @cancel="editing = null" />
             </li>
         </ul>
-        <MountForm v-if="editing === -1" v-model="draft" :volume-options="volumeOptions" class="volume-picker__new" @save="save" @cancel="editing = null" />
+        <MountForm v-if="editing === -1" v-model="draft" :volume-options="volumeOptions" :folder-options="folderOptions" class="volume-picker__new" @save="save" @cancel="editing = null" />
         <DkButton v-else size="sm" variant="outline-neutral" icon="plus" class="mt-2" @click="startAdd">{{ $t("addStorage") }}</DkButton>
     </div>
 </template>
@@ -114,6 +114,19 @@ onMounted(() => {
 });
 
 const stackName = computed(() => ctx.stack.name ?? "");
+
+// Folders in the stack's folder, for host folder suggestions (none for a new stack)
+const folderOptions = ref<string[]>([]);
+onMounted(() => {
+    if (ctx.isAdd || !ctx.stack.name) {
+        return;
+    }
+    root.emitAgent(ctx.endpoint, "stackFiles", ctx.stack.name, (res: { ok: boolean; entries?: { name: string; type: string }[] }) => {
+        if (res.ok) {
+            folderOptions.value = (res.entries ?? []).filter(entry => entry.type === "dir").map(entry => `./${entry.name}`);
+        }
+    });
+});
 
 /** Named volumes to suggest: this stack's (by their compose name), then the host's others */
 const volumeOptions = computed<VolumeOption[]>(() => {

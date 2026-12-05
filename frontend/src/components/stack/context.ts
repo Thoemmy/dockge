@@ -35,9 +35,11 @@ export interface StackData {
 export interface StackTab {
     value: StackTabName;
     label: string;
+    /** Label on phones, where space is short */
+    short?: string;
 }
 
-export type StackTabName = "overview" | "logs" | "compose" | "env" | "terminal";
+export type StackTabName = "overview" | "logs" | "files" | "compose" | "env" | "terminal";
 
 export interface StackContext {
     // State

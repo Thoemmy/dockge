@@ -21,13 +21,16 @@
             ref="sourceEl"
             v-model="model.source"
             class="form-control form-control-sm mount-form__mono"
-            :list="model.kind === 'volume' ? `${uid}-volumes` : undefined"
+            :list="model.kind === 'volume' ? `${uid}-volumes` : `${uid}-folders`"
             :placeholder="model.kind === 'bind' ? './data' : 'data'"
             autocomplete="off"
             required
         >
         <datalist :id="`${uid}-volumes`">
             <option v-for="option in volumeOptions" :key="option.name" :value="option.name">{{ option.note }}</option>
+        </datalist>
+        <datalist :id="`${uid}-folders`">
+            <option v-for="folder in folderOptions" :key="folder" :value="folder">{{ $t("existsInStackFolder") }}</option>
         </datalist>
         <p class="form-text">{{ model.kind === "bind" ? $t("hostFolderHint") : $t("namedVolumeHint") }}</p>
 
@@ -73,6 +76,8 @@ const model = defineModel<MountDraft>({ required: true });
 
 defineProps<{
     volumeOptions: VolumeOption[];
+    /** Folders in the stack's folder, as ./name */
+    folderOptions: string[];
 }>();
 
 const emit = defineEmits<{
