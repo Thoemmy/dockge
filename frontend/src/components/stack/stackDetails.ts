@@ -1,0 +1,191 @@
+/**
+ * Uptime, restarts and the last hour of CPU and memory of a stack's
+ * containers (the agent event stackDetails, backend/stack-details.ts).
+ *
+ * The services table and the Resources panel both read it: one request
+ * every 30 seconds per open stack, shared by everyone who uses it, and one
+ * more right after a container changes state, so a restart shows at once.
+ */
+import { computed, getCurrentInstance, onBeforeUnmount, reactive, watch } from "vue";
+import type { StackContext } from "./context";
+
+/** One sample: time (ms), CPU percent, memory bytes */
+export type StatSample = [ number, number, number ];
+
+export interface ContainerDetails {
+    name: string;
+    service: string;
+    state: string;
+    startedAt: string;
+    finishedAt: string;
+    restartCount: number;
+    exitCode: number;
+    health: string;
+    image: string;
+}
+
+export interface StackDetailsData {
+    containers: ContainerDetails[];
+    history: Record<string, StatSample[]>;
+    /** Seconds between samples */
+    interval: number;
+    loaded: boolean;
+}
+
+const POLL_MS = 30 * 1000;
+
+interface Entry {
+    data: StackDetailsData;
+    users: number;
+    timer?: ReturnType<typeof setTimeout>;
+    busy: boolean;
+}
+
+const entries = reactive(new Map<string, Entry>());
+
+/**
+ * Details of the stack the page shows, kept up to date while the calling
+ * component lives
+ * @param ctx Stack page context
+ * @returns Details and a refresh function
+ */
+export function useStackDetails(ctx: StackContext) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const root = getCurrentInstance()?.proxy?.$root as any;
+    const key = computed(() => `${ctx.endpoint}\n${ctx.stack.name ?? ""}`);
+
+    /**
+     * Ask the agent now, then again after POLL_MS
+     * @param k Key of the stack
+     */
+    function load(k: string) {
+        const entry = entries.get(k);
+        if (!entry || entry.busy) {
+            return;
+        }
+        const [ endpoint, name ] = k.split("\n");
+        if (!name) {
+            return;
+        }
+        clearTimeout(entry.timer);
+        entry.busy = true;
+        root.emitAgent(endpoint, "stackDetails", name, (res: { ok: boolean; details?: Omit<StackDetailsData, "loaded"> }) => {
+            entry.busy = false;
+            if (res.ok && res.details) {
+                Object.assign(entry.data, res.details, { loaded: true });
+            }
+            if (entries.get(k) === entry && entry.users > 0) {
+                entry.timer = setTimeout(() => load(k), POLL_MS);
+            }
+        });
+    }
+
+    /**
+     * Start using the details of a stack
+     * @param k Key of the stack
+     */
+    function use(k: string) {
+        let entry = entries.get(k);
+        if (!entry) {
+            entry = {
+                data: {
+                    containers: [],
+                    history: {},
+                    interval: 30,
+                    loaded: false,
+                },
+                users: 0,
+                busy: false,
+            };
+            entries.set(k, entry);
+        }
+        entry.users++;
+        if (entry.users === 1) {
+            load(k);
+        }
+    }
+
+    /**
+     * Stop using them; the last user stops the polling
+     * @param k Key of the stack
+     */
+    function release(k: string) {
+        const entry = entries.get(k);
+        if (!entry) {
+            return;
+        }
+        entry.users--;
+        if (entry.users <= 0) {
+            clearTimeout(entry.timer);
+            entries.delete(k);
+        }
+    }
+
+    watch(key, (k, old) => {
+        if (old !== undefined) {
+            release(old);
+        }
+        use(k);
+    }, { immediate: true });
+
+    onBeforeUnmount(() => release(key.value));
+
+    // A container started, stopped or restarted: its start time and restart count changed
+    const states = computed(() => JSON.stringify(ctx.serviceStatusList));
+    watch(states, (now, before) => {
+        if (before !== undefined && before !== "{}" && now !== before) {
+            load(key.value);
+        }
+    });
+
+    const empty: StackDetailsData = {
+        containers: [],
+        history: {},
+        interval: 30,
+        loaded: false,
+    };
+
+    return {
+        details: computed<StackDetailsData>(() => entries.get(key.value)?.data ?? empty),
+        refresh: () => load(key.value),
+    };
+}
+
+/**
+ * A duration in its largest unit or two: "45 s", "12 min", "3 h 20 min", "2 d 4 h"
+ * @param ms Milliseconds
+ * @returns Text
+ */
+export function shortDuration(ms: number): string {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    if (s < 60) {
+        return `${s} s`;
+    }
+    const min = Math.floor(s / 60);
+    if (min < 60) {
+        return `${min} min`;
+    }
+    const h = Math.floor(min / 60);
+    if (h < 24) {
+        return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
+    }
+    const d = Math.floor(h / 24);
+    return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
+}
+
+/**
+ * Bytes as memory is usually read: "842 MB", "1.1 GB"
+ * @param bytes Bytes
+ * @returns Text
+ */
+export function formatBytes(bytes: number): string {
+    const units = [ "B", "KB", "MB", "GB", "TB" ];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1000 && unit < units.length - 1) {
+        value /= 1000;
+        unit++;
+    }
+    const digits = value >= 100 || unit === 0 ? 0 : value >= 10 ? 1 : 2;
+    return `${value.toFixed(digits)} ${units[unit]}`;
+}
