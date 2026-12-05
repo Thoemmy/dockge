@@ -19,8 +19,8 @@
         </div>
 
         <div class="inspector__field">
-            <span class="form-label">{{ $tc("volume", 2) }}</span>
-            <ArrayInput name="volumes" :display-name="$t('volume')" placeholder="HOST:CONTAINER" />
+            <span class="form-label">{{ $t("storage") }}</span>
+            <VolumePicker :service="service" />
         </div>
 
         <div class="inspector__field">
@@ -72,6 +72,7 @@ import { useI18n } from "vue-i18n";
 import ArrayInput from "../ArrayInput.vue";
 import ArraySelect from "../ArraySelect.vue";
 import DkButton from "../ui/DkButton.vue";
+import VolumePicker from "./VolumePicker.vue";
 import { SERVICE_CONTEXT, useStackContext } from "./context";
 import type { ServiceConfig } from "./context";
 
@@ -173,33 +174,5 @@ const networkList = computed(() => Object.keys(ctx.jsonConfig.networks ?? {}));
 .inspector__mono {
     font-family: var(--dk-font-mono);
     font-size: var(--dk-font-size-sm);
-}
-
-.segmented {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    padding: 2px;
-    border: 1px solid var(--dk-color-border);
-    border-radius: var(--dk-radius-sm);
-}
-
-.segmented__item {
-    padding: var(--dk-space-1) var(--dk-space-1);
-    border: 0;
-    border-radius: var(--dk-radius-xs);
-    background: transparent;
-    color: var(--dk-color-text-muted);
-    font-size: var(--dk-font-size-xs);
-    line-height: 1.3;
-
-    &:hover {
-        color: var(--dk-color-text-strong);
-    }
-
-    &.active {
-        background-color: var(--dk-color-selected);
-        color: var(--dk-color-text-strong);
-        font-weight: 600;
-    }
 }
 </style>

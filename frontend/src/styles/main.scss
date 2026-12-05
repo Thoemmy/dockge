@@ -635,3 +635,33 @@ body.mobile .Vue-Toastification__container.bottom-right {
     border-top: 1px solid var(--dk-color-border);
     color: var(--dk-color-text-muted);
 }
+
+// Segmented control: radio buttons in one row (role=radiogroup)
+.segmented {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    padding: 2px;
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-sm);
+}
+
+.segmented__item {
+    padding: var(--dk-space-1) var(--dk-space-1);
+    border: 0;
+    border-radius: var(--dk-radius-xs);
+    background: transparent;
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+    line-height: 1.3;
+
+    &:hover {
+        color: var(--dk-color-text-strong);
+    }
+
+    &.active {
+        background-color: var(--dk-color-selected);
+        color: var(--dk-color-text-strong);
+        font-weight: 600;
+    }
+}

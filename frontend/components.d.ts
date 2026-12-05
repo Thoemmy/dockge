@@ -41,6 +41,7 @@ declare module 'vue' {
     ImageUsers: typeof import('./src/components/images/ImageUsers.vue')['default']
     KpiCard: typeof import('./src/components/dashboard/KpiCard.vue')['default']
     Login: typeof import('./src/components/Login.vue')['default']
+    MountForm: typeof import('./src/components/stack/MountForm.vue')['default']
     MountStatus: typeof import('./src/components/volumes/MountStatus.vue')['default']
     MountUsers: typeof import('./src/components/volumes/MountUsers.vue')['default']
     NetworkInput: typeof import('./src/components/NetworkInput.vue')['default']
@@ -70,5 +71,6 @@ declare module 'vue' {
     Uptime: typeof import('./src/components/Uptime.vue')['default']
     VolumeBackups: typeof import('./src/components/volumes/VolumeBackups.vue')['default']
     VolumeName: typeof import('./src/components/volumes/VolumeName.vue')['default']
+    VolumePicker: typeof import('./src/components/stack/VolumePicker.vue')['default']
   }
 }

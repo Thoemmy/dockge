@@ -429,5 +429,17 @@
     "backupBeforeUpdateHint": "Stops the stack, saves volume {0} ({1}), then starts it with the new images. If the update goes wrong, restore it on the Volumes page. | Stops the stack, saves volumes {0} ({1}), then starts it with the new images. If the update goes wrong, restore them on the Volumes page.",
     "update": "Update",
     "updateStackTitle": "Update {0}",
-    "lastBackupWas": "Last backup: {0}"
+    "lastBackupWas": "Last backup: {0}",
+    "namedVolume": "Named volume",
+    "hostFolder": "Host folder",
+    "storageKind": "Kind of storage",
+    "containerPath": "Path in the container",
+    "hostFolderHint": "A folder on the host. A relative path starts at the stack's folder.",
+    "namedVolumeHint": "Docker keeps the data. Pick an existing volume or type a new name: it is created on deploy.",
+    "addStorage": "Add storage",
+    "editMount": "Edit mount at {0}",
+    "removeMount": "Remove mount at {0}",
+    "longSyntax": "long syntax",
+    "storage": "Storage",
+    "edit": "Edit"
 }
