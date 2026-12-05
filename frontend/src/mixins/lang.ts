@@ -29,6 +29,11 @@ export default defineComponent({
          * @returns {Promise<void>}
          */
         async changeLang(lang : string) {
+            // A regional variant falls back to its language (de-CH → de): load that too
+            const base = lang.split("-")[0];
+            if (base !== lang && base !== "en" && langModules["../lang/" + base + ".json"]) {
+                this.$i18n.setLocaleMessage(base, (await langModules["../lang/" + base + ".json"]()).default);
+            }
             const message = (await langModules["../lang/" + lang + ".json"]()).default;
             this.$i18n.setLocaleMessage(lang, message);
             this.$i18n.locale = lang;

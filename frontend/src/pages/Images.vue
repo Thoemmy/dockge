@@ -57,7 +57,7 @@
                             <ImageName :image="img" />
                         </th>
                         <td class="num">{{ formatBytes(img.sizeBytes) }}</td>
-                        <td :title="img.createdAt ? new Date(img.createdAt).toLocaleString() : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
+                        <td :title="img.createdAt ? localDateTime(img.createdAt) : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
                         <td><ImageUsers :image="img" :endpoint="endpoint" /></td>
                         <td class="images-table__actions">
                             <DkButton
@@ -158,7 +158,7 @@ import ImageName from "../components/images/ImageName.vue";
 import ImageUsers from "../components/images/ImageUsers.vue";
 import { displayName } from "../components/images/images";
 import type { ImageInfo } from "../components/images/images";
-import { formatBytes, shortDuration } from "../components/stack/stackDetails";
+import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
 
 type Filter = "all" | "used" | "unused" | "dangling" | "update";
 type SortKey = "name" | "size" | "created";
@@ -337,11 +337,11 @@ function ago(iso: string) {
     const days = Math.floor(ms / 86400000);
     let text = shortDuration(ms);
     if (days >= 365) {
-        text = `${Math.floor(days / 365)} y`;
+        text = t("unitYears", [ Math.floor(days / 365) ]);
     } else if (days >= 60) {
-        text = `${Math.floor(days / 30)} mo`;
+        text = t("unitMonths", [ Math.floor(days / 30) ]);
     } else if (days >= 1) {
-        text = `${days} d`;
+        text = t("unitDays", [ days ]);
     }
     return t("timeAgo", [ text ]);
 }

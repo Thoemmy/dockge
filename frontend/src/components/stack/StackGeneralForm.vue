@@ -13,7 +13,7 @@
                 <label for="stack-agent" class="form-label">{{ $t("dockgeAgent") }}</label>
                 <select id="stack-agent" v-model="ctx.stack.endpoint" class="form-select">
                     <option v-for="(agent, agentEndpoint) in $root.agentList" :key="agentEndpoint" :value="agentEndpoint" :disabled="$root.agentStatusList[agentEndpoint] != 'online'">
-                        ({{ $root.agentStatusList[agentEndpoint] }}) {{ (agent.name !== '') ? agent.name : agent.url || $t("Current") }}
+                        ({{ $t($root.agentStatusList[agentEndpoint] ?? 'connecting') }}) {{ (agent.name !== '') ? agent.name : agent.url || $t("Current") }}
                     </option>
                 </select>
             </div>

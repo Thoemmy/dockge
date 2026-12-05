@@ -12,7 +12,7 @@
         <div class="page">
             <!-- Desktop: top bar -->
             <header v-if="!$root.isMobile" class="topbar">
-                <nav class="topbar__crumbs" aria-label="Breadcrumb">
+                <nav class="topbar__crumbs" :aria-label="$t('breadcrumb')">
                     <ol>
                         <li v-for="(crumb, index) in breadcrumbs" :key="index" :aria-current="index === breadcrumbs.length - 1 ? 'page' : undefined">
                             <router-link v-if="crumb.to && index < breadcrumbs.length - 1" :to="crumb.to">{{ crumb.label }}</router-link>

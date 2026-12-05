@@ -60,7 +60,11 @@ export const localeDirection = () => {
 
 export const i18n = createI18n({
     locale: currentLocale(),
-    fallbackLocale: "en",
+    // Swiss German falls back to standard German before English
+    fallbackLocale: {
+        "de-CH": [ "de", "en" ],
+        default: [ "en" ],
+    },
     silentFallbackWarn: true,
     silentTranslationWarn: true,
     messages: messages,
