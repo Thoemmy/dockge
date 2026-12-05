@@ -21,6 +21,10 @@
                         <StackDetails />
                     </div>
 
+                    <div v-if="currentTab === 'files'" id="stack-panel-files" role="tabpanel" aria-labelledby="stack-tab-files">
+                        <StackFiles />
+                    </div>
+
                     <div v-if="currentTab === 'compose'" id="stack-panel-compose" role="tabpanel" aria-labelledby="stack-tab-compose">
                         <StackEditors section="compose" />
                     </div>
@@ -49,6 +53,8 @@
 
             <!-- Phones: the main actions, pinned at the bottom in place of the tab bar -->
             <StackToolbar v-if="$root.isMobile && stack.isManagedByDockge" layout="bar" class="action-bar" />
+
+            <UpdateDialog v-model="showUpdateDialog" :stack-name="stack.name ?? ''" :volumes="updateVolumes" @confirm="runUpdate" />
 
             <!-- Output of deploy, start, stop, ...: a drawer at the bottom -->
             <section v-show="showProgressTerminal" ref="output" class="output" :class="{ 'output--open': outputOpen }" :aria-label="$t('deployOutput')">
@@ -93,6 +99,8 @@ import StackShell from "../components/stack/StackShell.vue";
 import StackEditors from "../components/stack/StackEditors.vue";
 import StackEditor from "../components/stack/StackEditor.vue";
 import StackToolbar from "../components/stack/StackToolbar.vue";
+import StackFiles from "../components/stack/StackFiles.vue";
+import UpdateDialog from "../components/stack/UpdateDialog.vue";
 import { countChanges, diffLines } from "../components/stack/diff";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import { registerCommands } from "../components/palette/commands";
@@ -126,6 +134,8 @@ export default {
         StackEditor,
         StackToolbar,
         StackLogs,
+        UpdateDialog,
+        StackFiles,
     },
     provide() {
         // Shared state for the section components, see components/stack/context.ts
@@ -164,6 +174,9 @@ export default {
             serviceStatusList: {},
             dockerStats: {},
             isEditMode: false,
+            /** Update dialog, shown when the stack has volumes that can be backed up first */
+            showUpdateDialog: false,
+            updateVolumes: [],
             submitted: false,
             stopServiceStatusTimeout: false,
             stopDockerStatsTimeout: false,
@@ -191,8 +204,13 @@ export default {
                     label: this.$t("logs"),
                 },
                 {
+                    value: "files",
+                    label: this.$t("files"),
+                },
+                {
                     value: "compose",
                     label: this.stack.composeFileName || "compose.yaml",
+                    short: this.$t("compose"),
                 },
                 {
                     value: "env",
@@ -679,11 +697,27 @@ export default {
             });
         },
 
+        /** Update: when the stack has volumes, ask whether to back them up first */
         updateStack() {
+            this.$root.emitAgent(this.endpoint, "stackVolumes", this.stack.name, (res) => {
+                if (res.ok && res.volumes?.length > 0) {
+                    this.updateVolumes = res.volumes;
+                    this.showUpdateDialog = true;
+                } else {
+                    this.runUpdate(false);
+                }
+            });
+        },
+
+        /**
+         * Pull and recreate
+         * @param {boolean} backup Back up the stack's volumes first
+         */
+        runUpdate(backup) {
             this.processing = true;
             this.revealOutput();
 
-            this.$root.emitAgent(this.endpoint, "updateStack", this.stack.name, (res) => {
+            this.$root.emitAgent(this.endpoint, "updateStack", this.stack.name, { backup }, (res) => {
                 this.processing = false;
                 this.$root.toastRes(res);
             });

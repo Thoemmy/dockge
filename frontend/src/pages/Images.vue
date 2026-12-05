@@ -2,39 +2,11 @@
     <div class="images-page">
         <header class="images-page__head">
             <h1 class="images-page__title">{{ $t("images") }}</h1>
-            <div v-if="hostOptions.length > 1" class="images-page__hosts" role="group" :aria-label="$t('host')">
-                <button
-                    v-for="host in hostOptions"
-                    :key="host.endpoint"
-                    type="button"
-                    class="host-chip"
-                    :class="{ active: host.endpoint === endpoint }"
-                    :aria-pressed="host.endpoint === endpoint"
-                    :disabled="!host.online"
-                    @click="selectHost(host.endpoint)"
-                >
-                    <span class="images-page__host-dot" :class="{ online: host.online }" aria-hidden="true" />
-                    {{ host.name }}
-                </button>
-            </div>
+            <HostPicker />
         </header>
 
         <!-- Figures that are also the filters -->
-        <div class="tiles" role="group" :aria-label="$t('filterImages')">
-            <button
-                v-for="tile in tiles"
-                :key="tile.filter"
-                type="button"
-                class="tile"
-                :class="[ { active: filter === tile.filter }, tile.tone ? `tile--${tile.tone}` : '' ]"
-                :aria-pressed="filter === tile.filter"
-                @click="filter = filter === tile.filter && tile.filter !== 'all' ? 'all' : tile.filter"
-            >
-                <span class="tile__label">{{ tile.label }}</span>
-                <span class="tile__value">{{ tile.count }}</span>
-                <span class="tile__sub">{{ tile.sub }}</span>
-            </button>
-        </div>
+        <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterImages')" />
 
         <section class="dk-panel">
             <header class="dk-panel__head images-toolbar">
@@ -174,12 +146,14 @@
  * ones at once. Pulling stays with the stacks (Update).
  */
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import DkButton from "../components/ui/DkButton.vue";
 import DkMenu from "../components/ui/DkMenu.vue";
 import DkMenuItem from "../components/ui/DkMenuItem.vue";
 import DkModal from "../components/ui/DkModal.vue";
+import HostPicker, { hostFromRoute } from "../components/HostPicker.vue";
+import FilterTiles from "../components/FilterTiles.vue";
 import ImageName from "../components/images/ImageName.vue";
 import ImageUsers from "../components/images/ImageUsers.vue";
 import { displayName } from "../components/images/images";
@@ -191,29 +165,10 @@ type SortKey = "name" | "size" | "created";
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const root = getCurrentInstance()?.proxy?.$root as any;
 
-// Host: ?host= picks an agent, this host without
-const endpoint = computed(() => typeof route.query.host === "string" ? route.query.host : "");
-
-const hostOptions = computed(() => Object.keys(root.agentList as Record<string, { name?: string }>)
-    .map(key => ({
-        endpoint: key,
-        name: key === "" ? t("thisHost") : root.endpointDisplayFunction(key),
-        online: root.agentStatusList[key] === "online",
-    }))
-    .sort((a, b) => (a.endpoint === "" ? -1 : b.endpoint === "" ? 1 : a.name.localeCompare(b.name))));
-
-/**
- * Show the images of another host
- * @param key Endpoint
- */
-function selectHost(key: string) {
-    router.replace({ query: { ...route.query,
-        host: key || undefined } });
-}
+const endpoint = computed(() => hostFromRoute(route.query.host));
 
 // Data
 const images = ref<ImageInfo[]>([]);
@@ -278,35 +233,35 @@ const updateImages = computed(() => images.value.filter(image => image.update));
 
 const tiles = computed(() => [
     {
-        filter: "all" as Filter,
+        key: "all" as Filter,
         label: t("allImages"),
         count: images.value.length,
         sub: formatBytes(sum(images.value)),
         tone: "",
     },
     {
-        filter: "used" as Filter,
+        key: "used" as Filter,
         label: t("inUse"),
         count: usedImages.value.length,
         sub: formatBytes(sum(usedImages.value)),
         tone: "",
     },
     {
-        filter: "unused" as Filter,
+        key: "unused" as Filter,
         label: t("unused"),
         count: unusedImages.value.length,
         sub: formatBytes(sum(unusedImages.value)),
         tone: unusedImages.value.length > 0 ? "warning" : "",
     },
     {
-        filter: "dangling" as Filter,
+        key: "dangling" as Filter,
         label: t("dangling"),
         count: danglingImages.value.length,
         sub: formatBytes(sum(danglingImages.value)),
         tone: "",
     },
     {
-        filter: "update" as Filter,
+        key: "update" as Filter,
         label: t("updatesAvailable"),
         count: updateImages.value.length,
         sub: t("stackCount", [ stacksWithUpdates.value ], stacksWithUpdates.value),
@@ -466,130 +421,6 @@ function prune() {
 .images-page__title {
     margin: 0;
     font-size: var(--dk-font-size-xl, 1.5rem);
-}
-
-.images-page__hosts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--dk-space-2);
-}
-
-.host-chip {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px var(--dk-space-3);
-    border: 1px solid var(--dk-color-border);
-    border-radius: var(--dk-radius-pill);
-    background: transparent;
-    color: var(--dk-color-text);
-    font-size: var(--dk-font-size-sm);
-
-    &:hover:not(:disabled) {
-        color: var(--dk-color-text-strong);
-    }
-
-    &.active {
-        border-color: var(--dk-color-accent);
-        background: color-mix(in srgb, var(--dk-color-accent) 14%, transparent);
-        color: var(--dk-color-text-strong);
-    }
-
-    &:disabled {
-        opacity: 0.5;
-    }
-}
-
-.images-page__host-dot {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 4px;
-    border-radius: 50%;
-    background: var(--dk-color-status-inactive);
-    vertical-align: middle;
-
-    &.online {
-        background: var(--dk-color-status-active);
-    }
-}
-
-.tiles {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--dk-space-3);
-    margin-bottom: var(--dk-space-4);
-
-    @media (max-width: 991.98px) {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    // Phones: one row that scrolls sideways
-    @media (max-width: 575.98px) {
-        display: flex;
-        overflow-x: auto;
-        scrollbar-width: none;
-
-        .tile {
-            flex: 0 0 auto;
-            min-width: 120px;
-            padding: var(--dk-space-2) var(--dk-space-3);
-        }
-
-        .tile__value {
-            font-size: 1.15rem;
-        }
-    }
-}
-
-.tile {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    padding: var(--dk-space-3) var(--dk-space-4);
-    border: 1px solid var(--dk-color-border);
-    border-radius: var(--dk-radius-md);
-    background: var(--dk-color-surface);
-    color: inherit;
-    text-align: left;
-
-    &:hover {
-        border-color: var(--dk-color-text-muted);
-    }
-
-    &.active {
-        border-color: var(--dk-color-accent);
-        box-shadow: inset 0 0 0 1px var(--dk-color-accent);
-    }
-}
-
-.tile__label,
-.tile__sub {
-    overflow: hidden;
-    color: var(--dk-color-text-muted);
-    font-size: var(--dk-font-size-xs);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tile__label {
-    font-weight: 500;
-}
-
-.tile__value {
-    color: var(--dk-color-text-strong);
-    font-size: 1.5rem;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    line-height: 1.2;
-}
-
-.tile--warning .tile__value {
-    color: var(--dk-color-status-warning);
-}
-
-.tile--accent .tile__value {
-    color: var(--dk-color-accent-text);
 }
 
 .images-toolbar {

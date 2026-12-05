@@ -80,6 +80,10 @@
                 <div><font-awesome-icon icon="cubes" /></div>
                 {{ $t("images") }}
             </router-link>
+            <router-link to="/volumes">
+                <div><font-awesome-icon icon="hard-drive" /></div>
+                {{ $t("volumes") }}
+            </router-link>
             <router-link to="/console">
                 <div><font-awesome-icon icon="terminal" /></div>
                 {{ $t("console") }}
@@ -152,6 +156,12 @@ export default {
                     icon: "cubes",
                     label: this.$t("images"),
                     active: path.startsWith("/images"),
+                },
+                {
+                    to: "/volumes",
+                    icon: "hard-drive",
+                    label: this.$t("volumes"),
+                    active: path.startsWith("/volumes"),
                 },
                 {
                     to: "/console",

@@ -191,7 +191,10 @@ export class DockerSocketHandler extends AgentSocketHandler {
         });
 
         // updateStack
-        agentSocket.on("updateStack", async (stackName : unknown, callback) => {
+        agentSocket.on("updateStack", async (stackName : unknown, ...rest : unknown[]) => {
+            // (stackName, callback) or (stackName, { backup }, callback)
+            const callback = rest[rest.length - 1];
+            const options = (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null ? rest[0] : {}) as { backup?: unknown };
             try {
                 checkLogin(socket);
 
@@ -201,7 +204,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
-                await stack.update(socket);
+                await stack.update(socket, options.backup === true);
                 await recordUserActivity(socket, stackName, "update");
                 ImageUpdateChecker.instance?.recheckStack(stackName).catch(() => {});
                 callbackResult({

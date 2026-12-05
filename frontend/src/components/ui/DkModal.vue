@@ -152,6 +152,7 @@ async function onOpen() {
     isOpen = true;
     returnFocusTo = document.activeElement as HTMLElement | null;
     zIndex.value = pushModal(id);
+    document.addEventListener("keydown", onStrayKeydown);
     await nextTick();
     // Prefer the first form field, then the dialog itself (not the close button)
     const field = dialogEl.value?.querySelector<HTMLElement>(".modal-body input:not([disabled]), .modal-body select, .modal-body textarea");
@@ -168,6 +169,7 @@ function onClose() {
     }
     isOpen = false;
     removeModal(id);
+    document.removeEventListener("keydown", onStrayKeydown);
     returnFocusTo?.focus?.();
     returnFocusTo = null;
 }
@@ -184,6 +186,7 @@ onBeforeUnmount(() => {
     if (isOpen) {
         isOpen = false;
         removeModal(id);
+        document.removeEventListener("keydown", onStrayKeydown);
     }
 });
 
@@ -260,6 +263,23 @@ function onKeydown(event: KeyboardEvent) {
             event.preventDefault();
             first.focus();
         }
+    }
+}
+
+/**
+ * Keys pressed while focus is on nothing, e.g. after the focused button
+ * was removed: handle them as if inside the dialog, and take focus back
+ * @param event Keyboard event
+ * @returns {void}
+ */
+function onStrayKeydown(event: KeyboardEvent) {
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+        return;
+    }
+    onKeydown(event);
+    if (isOpen && event.key !== "Escape") {
+        dialogEl.value?.focus();
     }
 }
 

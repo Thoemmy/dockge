@@ -11,6 +11,7 @@
             :dark="$root.isDark"
             tab="true"
             :disabled="!ctx.isEditMode"
+            :readonly="!ctx.isEditMode"
             :hasFocus="ctx.editorFocus"
             @change="ctx.yamlCodeChange"
         />
@@ -31,6 +32,7 @@
                 :dark="$root.isDark"
                 tab="true"
                 :disabled="!ctx.isEditMode"
+                :readonly="!ctx.isEditMode"
                 :hasFocus="ctx.editorFocus"
                 @change="ctx.yamlCodeChange"
             />
