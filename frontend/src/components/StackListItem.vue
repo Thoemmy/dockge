@@ -71,7 +71,7 @@ export default {
         /**
          * Status in words, or for a running stack its containers and CPU
          * ("3 running · 2.1% CPU", "2/3 up · 12% CPU"), and a note for
-         * stacks Dockge doesn't manage
+         * stacks Houtama doesn't manage
          */
         subtitle() {
             const key = statusNameShort(this.stack.status);

@@ -46,7 +46,7 @@
     "addContainer": "添加容器",
     "addNetwork": "添加网络",
     "disableauth.message1": "你确定要<strong>禁用身份验证</strong>吗?",
-    "disableauth.message2": "该选项设计用于某些场景，<strong>例如在Dockge之上接入第三方认证</strong>，比如Cloudflare Access、Authelia或其他认证机制，如果你不清楚这个选项的作用，不要禁用验证！",
+    "disableauth.message2": "该选项设计用于某些场景，<strong>例如在Houtama之上接入第三方认证</strong>，比如Cloudflare Access、Authelia或其他认证机制，如果你不清楚这个选项的作用，不要禁用验证！",
     "passwordNotMatchMsg": "两次输入的密码不一致。",
     "autoGet": "自动获取",
     "add": "添加",

@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { DockgeServer } from "../dockge-server";
-import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
+import { HoutamaServer } from "../houtama-server";
+import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { GitSync } from "../git-sync";
 import { Stack } from "../stack";
@@ -12,7 +12,7 @@ import { recordUserActivity } from "../activity";
  * leave it out, so the callback can arrive in its place.
  */
 export class GitSocketHandler extends AgentSocketHandler {
-    create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
+    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
         const sync = () => GitSync.instance;
         const stackName = (name: unknown): string => {
             if (typeof name !== "string" || !/^[a-z0-9_-]+$/.test(name)) {

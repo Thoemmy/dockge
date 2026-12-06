@@ -116,7 +116,7 @@ export default {
             });
 
             stacks.sort((a, b) => {
-                // stacks managed by Dockge first
+                // stacks managed by Houtama first
                 if (a.isManagedByDockge !== b.isManagedByDockge) {
                     return a.isManagedByDockge ? -1 : 1;
                 }

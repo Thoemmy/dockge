@@ -2,6 +2,7 @@
 // https://stackoverflow.com/questions/9781218/how-to-change-node-jss-console-font-color
 import { intHash, isDev } from "../common/util-common";
 import dayjs from "dayjs";
+import { envSetting } from "./env";
 
 export const CONSOLE_STYLE_Reset = "\x1b[0m";
 export const CONSOLE_STYLE_Bright = "\x1b[1m";
@@ -60,7 +61,7 @@ const consoleLevelColors : Record<string, string> = {
 class Logger {
 
     /**
-     * DOCKGE_HIDE_LOG=debug_monitor,info_monitor
+     * HOUTAMA_HIDE_LOG=debug_monitor,info_monitor (or DOCKGE_HIDE_LOG)
      *
      * Example:
      *  [
@@ -79,8 +80,9 @@ class Logger {
      *
      */
     constructor() {
-        if (typeof process !== "undefined" && process.env.DOCKGE_HIDE_LOG) {
-            const list = process.env.DOCKGE_HIDE_LOG.split(",").map(v => v.toLowerCase());
+        const hide = typeof process !== "undefined" ? envSetting("HIDE_LOG") : undefined;
+        if (hide) {
+            const list = hide.split(",").map(v => v.toLowerCase());
 
             for (const pair of list) {
                 // split first "_" only
@@ -91,7 +93,7 @@ class Logger {
                 }
             }
 
-            this.debug("server", "DOCKGE_HIDE_LOG is set");
+            this.debug("server", "HOUTAMA_HIDE_LOG is set");
             this.debug("server", this.hideLog);
         }
     }

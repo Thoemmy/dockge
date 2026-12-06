@@ -1,19 +1,19 @@
 /**
  * Backups of Docker volumes: a gzipped tar of the volume's files in
- * Dockge's data folder (data/backups/volumes/<volume>/), with a small JSON
+ * Houtama's data folder (data/backups/volumes/<volume>/), with a small JSON
  * file beside it that says when and why it was made.
  *
  * The tar is made by a short-lived helper container that mounts the
- * volume, and streamed through Dockge's own shell into the file. So it
- * works the same whether Dockge runs on the host or in a container, and
- * needs no host path that Docker and Dockge must agree on.
+ * volume, and streamed through Houtama's own shell into the file. So it
+ * works the same whether Houtama runs on the host or in a container, and
+ * needs no host path that Docker and Houtama must agree on.
  */
 import fs from "fs";
 import fsAsync from "fs/promises";
 import path from "path";
 import zlib from "zlib";
-import { DockgeServer } from "./dockge-server";
-import { DockgeSocket, ValidationError } from "./util-server";
+import { HoutamaServer } from "./houtama-server";
+import { HoutamaSocket, ValidationError } from "./util-server";
 import { Terminal } from "./terminal";
 import { log } from "./log";
 
@@ -62,7 +62,7 @@ function shellQuote(text : string) : string {
  * @param server Server
  * @returns Absolute path
  */
-function backupRoot(server : DockgeServer) : string {
+function backupRoot(server : HoutamaServer) : string {
     return path.resolve(server.config.dataDir, "backups", "volumes");
 }
 
@@ -72,7 +72,7 @@ function backupRoot(server : DockgeServer) : string {
  * @param volume Volume name
  * @returns Absolute path
  */
-function volumeDir(server : DockgeServer, volume : string) : string {
+function volumeDir(server : HoutamaServer, volume : string) : string {
     checkVolumeName(volume);
     return path.join(backupRoot(server), volume);
 }
@@ -88,7 +88,7 @@ function volumeDir(server : DockgeServer, volume : string) : string {
  * @param stack Stack it is made for
  * @returns The backup
  */
-export async function backupVolume(server : DockgeServer, socket : DockgeSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string) : Promise<VolumeBackup> {
+export async function backupVolume(server : HoutamaServer, socket : HoutamaSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string) : Promise<VolumeBackup> {
     const dir = volumeDir(server, volume);
     await fsAsync.mkdir(dir, { recursive: true });
     const createdAt = new Date().toISOString();
@@ -128,7 +128,7 @@ export async function backupVolume(server : DockgeServer, socket : DockgeSocket 
  * @param volume Volume name
  * @param id Backup
  */
-export async function restoreVolume(server : DockgeServer, socket : DockgeSocket | undefined, terminalName : string, volume : string, id : string) : Promise<void> {
+export async function restoreVolume(server : HoutamaServer, socket : HoutamaSocket | undefined, terminalName : string, volume : string, id : string) : Promise<void> {
     const file = backupFile(server, volume, id);
     if (!fs.existsSync(file)) {
         throw new ValidationError("Backup not found");
@@ -151,7 +151,7 @@ export async function restoreVolume(server : DockgeServer, socket : DockgeSocket
  * @param id Backup
  * @returns Absolute path
  */
-function backupFile(server : DockgeServer, volume : string, id : string) : string {
+function backupFile(server : HoutamaServer, volume : string, id : string) : string {
     if (typeof id !== "string" || !BACKUP_ID.test(id)) {
         throw new ValidationError("Invalid backup");
     }
@@ -164,7 +164,7 @@ function backupFile(server : DockgeServer, volume : string, id : string) : strin
  * @param volume Volume name; all volumes without
  * @returns Backups, newest first
  */
-export async function listBackups(server : DockgeServer, volume? : string) : Promise<VolumeBackup[]> {
+export async function listBackups(server : HoutamaServer, volume? : string) : Promise<VolumeBackup[]> {
     const root = backupRoot(server);
     let volumes : string[];
     if (volume) {
@@ -206,7 +206,7 @@ export async function listBackups(server : DockgeServer, volume? : string) : Pro
  * @param id Backup
  * @returns Absolute path
  */
-export function backupFileFor(server : DockgeServer, volume : string, id : string) : string {
+export function backupFileFor(server : HoutamaServer, volume : string, id : string) : string {
     const file = backupFile(server, volume, id);
     if (!fs.existsSync(file)) {
         throw new ValidationError("Backup not found");
@@ -220,7 +220,7 @@ export function backupFileFor(server : DockgeServer, volume : string, id : strin
  * @param volume Volume name
  * @returns Absolute path of a new partial file, in the volume's backup folder
  */
-export async function uploadTarget(server : DockgeServer, volume : string) : Promise<string> {
+export async function uploadTarget(server : HoutamaServer, volume : string) : Promise<string> {
     const dir = volumeDir(server, volume);
     await fsAsync.mkdir(dir, { recursive: true });
     return path.join(dir, `upload-${process.pid}-${Date.now()}.part`);
@@ -269,7 +269,7 @@ function isTarGz(file : string) : Promise<boolean> {
  * @param fileName Its name on the uploader's computer
  * @returns The backup
  */
-export async function keepUploadedBackup(server : DockgeServer, volume : string, partial : string, fileName : string) : Promise<VolumeBackup> {
+export async function keepUploadedBackup(server : HoutamaServer, volume : string, partial : string, fileName : string) : Promise<VolumeBackup> {
     if (!await isTarGz(partial)) {
         await fsAsync.rm(partial, { force: true });
         throw new ValidationError("This is not a volume backup (a .tar.gz file)");
@@ -298,7 +298,7 @@ export async function keepUploadedBackup(server : DockgeServer, volume : string,
  * @param volume Volume name
  * @param id Backup
  */
-export async function deleteBackup(server : DockgeServer, volume : string, id : string) : Promise<void> {
+export async function deleteBackup(server : HoutamaServer, volume : string, id : string) : Promise<void> {
     const file = backupFile(server, volume, id);
     await fsAsync.rm(file, { force: true });
     await fsAsync.rm(file.replace(/\.tar\.gz$/, ".json"), { force: true });

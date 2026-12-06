@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { DockgeServer } from "../dockge-server";
-import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
+import { HoutamaServer } from "../houtama-server";
+import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { getHostOverview } from "../host-overview";
 import { getActivity } from "../activity";
@@ -10,7 +10,7 @@ import type { StatsRange } from "../stack-details";
 
 /** Data for the home dashboard, per host (each agent answers for its own) */
 export class DashboardSocketHandler extends AgentSocketHandler {
-    create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
+    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
 
         // CPU, memory and all containers of this host
         agentSocket.on("hostOverview", async (callback) => {

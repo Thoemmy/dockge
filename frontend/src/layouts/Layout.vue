@@ -11,9 +11,9 @@
 
         <!-- Desktop: icon rail -->
         <nav v-if="! $root.isMobile && $root.loggedIn" class="rail" :aria-label="$t('Navigation')">
-            <router-link to="/" class="rail__logo" :title="'Dockge'">
+            <router-link to="/" class="rail__logo" :title="'Houtama'">
                 <object width="32" height="32" data="/icon.svg" aria-hidden="true" />
-                <span class="visually-hidden">Dockge</span>
+                <span class="visually-hidden">Houtama</span>
             </router-link>
 
             <router-link v-for="item in railItems" :key="item.to" :to="item.to" class="rail__item" active-class="" exact-active-class="" :class="{ active: item.active }" :title="item.label" :aria-label="item.label" :aria-current="item.active ? 'page' : undefined">
@@ -50,7 +50,7 @@
         <header v-if="$root.isMobile" class="mobile-header">
             <router-link to="/" class="mobile-header__brand text-decoration-none">
                 <object width="28" height="28" data="/icon.svg" aria-hidden="true" />
-                <span class="title">Dockge</span>
+                <span class="title">Houtama</span>
             </router-link>
             <button v-if="$root.loggedIn" type="button" class="mobile-header__search" :aria-label="$t('commandPalette')" @click="openPalette">
                 <font-awesome-icon icon="search" />

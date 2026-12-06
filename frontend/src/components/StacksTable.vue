@@ -237,7 +237,7 @@ const rows = computed(() => {
         return filter.value === "all" || group(row) === filter.value;
     });
     return list.sort((a, b) => {
-        // Stacks Dockge doesn't manage last
+        // Stacks Houtama doesn't manage last
         if (a.stack.isManagedByDockge !== b.stack.isManagedByDockge) {
             return a.stack.isManagedByDockge ? -1 : 1;
         }

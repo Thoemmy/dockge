@@ -1,12 +1,12 @@
 import { SocketHandler } from "../socket-handler.js";
-import { DockgeServer } from "../dockge-server";
+import { HoutamaServer } from "../houtama-server";
 import { log } from "../log";
-import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
+import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
 import { LooseObject } from "../../common/util-common";
 
 export class ManageAgentSocketHandler extends SocketHandler {
 
-    create(socket : DockgeSocket, server : DockgeServer) {
+    create(socket : HoutamaSocket, server : HoutamaServer) {
         // addAgent
         socket.on("addAgent", async (requestData : unknown, callback : unknown) => {
             try {

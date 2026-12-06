@@ -1,19 +1,15 @@
 # Translations
 
-A simple guide on how to translate `Dockge` in your native language.
+A simple guide on how to translate Houtama into your language.
 
 ## How to Translate
 
-(11-26-2023) Updated
-
-1. Go to <https://weblate.kuma.pet>
-2. Register an account on Weblate
-3. Make sure your GitHub email is matched with Weblate's account, so that it could show you as a contributor on GitHub
-4. Choose your language on Weblate and start translating.
+1. Copy `en.json` (all keys, in English) or edit an existing language file in this folder.
+2. Translate the values; keep the keys and the `{0}`-style placeholders as they are.
+3. Make a pull request.
 
 ## How to add a new language in the dropdown
 
-1. Add your Language at <https://weblate.kuma.pet/projects/dockge/dockge/>.
-2. Find the language code (You can find it at the end of the URL)
-3. Add your language at the end of `languageList` in `frontend/src/i18n.ts`, format: `"zh-TW": "繁體中文 (台灣)"`,
-4. Commit to new branch and make a new Pull Request for me to approve.
+1. Add the language file, named after its language code (for example `zh-TW.json`).
+2. Add your language at the end of `languageList` in `frontend/src/i18n.ts`, format: `"zh-TW": "繁體中文 (台灣)"`,
+3. Commit to a new branch and make a pull request.

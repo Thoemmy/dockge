@@ -1,7 +1,7 @@
-import { DockgeServer } from "./dockge-server";
+import { HoutamaServer } from "./houtama-server";
 import { AgentSocket } from "../common/agent-socket";
-import { DockgeSocket } from "./util-server";
+import { HoutamaSocket } from "./util-server";
 
 export abstract class AgentSocketHandler {
-    abstract create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket): void;
+    abstract create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket): void;
 }

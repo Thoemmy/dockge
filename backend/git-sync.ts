@@ -27,7 +27,7 @@ import git from "isomorphic-git";
 import http from "isomorphic-git/http/node";
 import { R } from "redbean-node";
 import { log } from "./log";
-import { DockgeServer } from "./dockge-server";
+import { HoutamaServer } from "./houtama-server";
 import { ValidationError } from "./util-server";
 import { acceptedComposeFileNames, RUNNING } from "../common/util-common";
 import { Stack } from "./stack";
@@ -150,7 +150,7 @@ interface LinkRow {
 type FileMap = Map<string, { oid: string; mode: string }>;
 
 /**
- * A repository URL Dockge accepts: http(s) only, no credentials in it
+ * A repository URL Houtama accepts: http(s) only, no credentials in it
  * @param url As typed
  * @returns Cleaned URL
  */
@@ -206,7 +206,7 @@ export function stackNameFor(folder: string, url: string): string {
 export class GitSync {
     static instance: GitSync;
 
-    protected server: DockgeServer;
+    protected server: HoutamaServer;
     protected timer?: NodeJS.Timeout;
     /** Repositories being fetched, so two fetches of one don't overlap */
     protected fetching = new Map<number, Promise<void>>();
@@ -217,7 +217,7 @@ export class GitSync {
     /** When each repository was last fetched (or tried), for the schedule */
     protected lastFetch = new Map<number, number>();
 
-    constructor(server: DockgeServer) {
+    constructor(server: HoutamaServer) {
         this.server = server;
         GitSync.instance = this;
     }

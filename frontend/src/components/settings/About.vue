@@ -2,7 +2,10 @@
     <div class="d-flex justify-content-center align-items-center">
         <div class="logo d-flex flex-column justify-content-center align-items-center">
             <object class="my-4" width="200" height="200" data="/icon.svg" />
-            <div class="fs-4 fw-bold">Dockge</div>
+            <div class="fs-4 fw-bold">Houtama</div>
+            <i18n-t keypath="basedOnDockge" tag="div" class="about__credit">
+                <a href="https://github.com/louislam/dockge" target="_blank" rel="noopener">Dockge</a>
+            </i18n-t>
             <div>{{ $t("Version") }}: {{ $root.info.version }}</div>
             <div class="frontend-version">{{ $t("Frontend Version") }}: {{ $root.frontendVersion }}</div>
 
@@ -10,7 +13,7 @@
                 ⚠️ {{ $t("Frontend Version do not match backend version!") }}
             </div>
 
-            <div class="my-3 update-link"><a href="https://github.com/louislam/dockge/releases" target="_blank" rel="noopener">{{ $t("Check Update On GitHub") }}</a></div>
+            <div class="my-3 update-link"><a href="https://github.com/Thoemmy/houtama/releases" target="_blank" rel="noopener">{{ $t("Check Update On GitHub") }}</a></div>
 
             <div class="mt-1">
                 <div class="form-check">
@@ -50,6 +53,12 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.about__credit {
+    margin-bottom: var(--dk-space-2);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+
 .logo {
     margin: 4em 1em;
 }

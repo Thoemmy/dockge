@@ -3,7 +3,7 @@
  * list a folder, read and write text files, make folders, rename, delete,
  * download and upload.
  *
- * Dockge often runs in a container without the host's volume folder, so
+ * Houtama often runs in a container without the host's volume folder, so
  * every operation runs in a short-lived helper container that mounts the
  * volume at /v (read-only for reading). Paths are passed as arguments, never
  * put into the script. New files and folders get the owner of the folder
@@ -387,8 +387,8 @@ export async function uploadIntoVolume(volume: string, dir: string, name: string
         `[ -d "$(dirname "/v/$1")" ] || exit ${EXIT_MISSING}`,
         overwrite ? `[ -d "/v/$1" ] && exit ${EXIT_EXISTS}` : `[ -e "/v/$1" ] && exit ${EXIT_EXISTS}`,
         "new=1; [ -e \"/v/$1\" ] && new=0",
-        "cat > \"/v/$1.dockge-upload\" || { rm -f \"/v/$1.dockge-upload\"; exit 1; }",
-        "mv \"/v/$1.dockge-upload\" \"/v/$1\"",
+        "cat > \"/v/$1.houtama-upload\" || { rm -f \"/v/$1.houtama-upload\"; exit 1; }",
+        "mv \"/v/$1.houtama-upload\" \"/v/$1\"",
         `[ "$new" = 1 ] && { ${TAKE_OWNER}; }`,
         "exit 0",
     ].join("; ");

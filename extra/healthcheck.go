@@ -1,5 +1,5 @@
 /*
- * If changed, have to run `npm run build-docker-builder-go`.
+ * Built from source in docker/Dockerfile.
  * This script should be run after a period of time (180s), because the server may need some time to prepare.
  */
 package main
@@ -14,10 +14,18 @@ import (
 	"time"
 )
 
+// setting reads HOUTAMA_<name>, or DOCKGE_<name>, its name before the rename
+func setting(name string) string {
+	if value, ok := os.LookupEnv("HOUTAMA_" + name); ok {
+		return value
+	}
+	return os.Getenv("DOCKGE_" + name)
+}
+
 func main() {
-	// Is K8S + "dockge" as the container name
+	// Is K8S + "houtama" (or "dockge") as the container name
 	// See https://github.com/louislam/uptime-kuma/pull/2083
-	isK8s := strings.HasPrefix(os.Getenv("DOCKGE_PORT"), "tcp://")
+	isK8s := strings.HasPrefix(setting("PORT"), "tcp://")
 
 	// process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 	http.DefaultTransport.(*http.Transport).TLSClientConfig = &tls.Config{
@@ -28,18 +36,18 @@ func main() {
 		Timeout: 28 * time.Second,
 	}
 
-	sslKey := os.Getenv("DOCKGE_SSL_KEY")
-	sslCert := os.Getenv("DOCKGE_SSL_CERT")
+	sslKey := setting("SSL_KEY")
+	sslCert := setting("SSL_CERT")
 
-	hostname := os.Getenv("DOCKGE_HOST")
+	hostname := setting("HOST")
 	if len(hostname) == 0 {
 		hostname = "127.0.0.1"
 	}
 
 	port := ""
-	// DOCKGE_PORT is override by K8S unexpectedly,
+	// HOUTAMA_PORT is override by K8S unexpectedly,
 	if !isK8s {
-		port = os.Getenv("DOCKGE_PORT")
+		port = setting("PORT")
 	}
 	if len(port) == 0 {
 		port = "5001"

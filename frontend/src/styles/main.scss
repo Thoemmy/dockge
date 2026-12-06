@@ -684,3 +684,10 @@ body.mobile .Vue-Toastification__container.bottom-right {
         font-weight: 600;
     }
 }
+
+// Native checkboxes, radios and ranges in the accent colour
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+    accent-color: var(--dk-color-accent);
+}
