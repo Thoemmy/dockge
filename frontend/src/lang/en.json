@@ -399,9 +399,9 @@
     "create": "Create",
     "volumeName": "Name",
     "createVolumeHint": "Letters, digits, and _ . - after the first character. To use it in a stack, pick it in the stack editor's storage settings.",
-    "deleteVolumeMsg": "This deletes volume {0} and all its data ({1}). It can't be undone.",
+    "deleteVolumeMsg": "This deletes volume {name} and all its data ({size}). It can't be undone.",
     "deleteVolumeBackupsStay": "Its backup stays and can be restored into a new volume of the same name. | Its {0} backups stay and can be restored into a new volume of the same name.",
-    "typeNameToConfirm": "Type {0} to confirm",
+    "typeNameToConfirm": "Type {name} to confirm",
     "allVolumes": "All volumes",
     "mountStatus_mounted": "Mounted",
     "mountStatus_idle": "Idle",
@@ -568,5 +568,12 @@
     "gitStackLinked": "Stack linked to Git",
     "gitStackUnlinked": "Stack unlinked from Git",
     "gitSynced": "Synced from Git",
-    "gitSyncedDeployed": "Synced from Git and deployed"
+    "gitSyncedDeployed": "Synced from Git and deployed",
+    "filterStacks": "Filter stacks",
+    "noMatchingStacks": "No stacks match.",
+    "imageUpdateCount": "{0} update | {0} updates",
+    "allStacks": "All stacks",
+    "stoppedWithError": "Stopped or crashed",
+    "notStarted": "Not started",
+    "needsAttentionSub": "Degraded, stopped, Git or updates"
 }

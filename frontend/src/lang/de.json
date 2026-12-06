@@ -399,9 +399,9 @@
     "create": "Erstellen",
     "volumeName": "Name",
     "createVolumeHint": "Buchstaben, Ziffern und ab dem zweiten Zeichen _ . -. Um es in einem Stack zu verwenden, wähle es im Stack-Editor unter Speicher.",
-    "deleteVolumeMsg": "Damit werden das Volume {0} und alle seine Daten ({1}) gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "deleteVolumeMsg": "Damit werden das Volume {name} und alle seine Daten ({size}) gelöscht. Das kann nicht rückgängig gemacht werden.",
     "deleteVolumeBackupsStay": "Sein Backup bleibt erhalten und kann in ein neues Volume mit demselben Namen wiederhergestellt werden. | Seine {0} Backups bleiben erhalten und können in ein neues Volume mit demselben Namen wiederhergestellt werden.",
-    "typeNameToConfirm": "Zum Bestätigen {0} eingeben",
+    "typeNameToConfirm": "Zum Bestätigen {name} eingeben",
     "allVolumes": "Alle Volumes",
     "mountStatus_mounted": "Eingebunden",
     "mountStatus_idle": "Ruhend",
@@ -568,5 +568,12 @@
     "gitStackLinked": "Stack mit Git verknüpft",
     "gitStackUnlinked": "Stack von Git getrennt",
     "gitSynced": "Aus Git synchronisiert",
-    "gitSyncedDeployed": "Aus Git synchronisiert und deployt"
+    "gitSyncedDeployed": "Aus Git synchronisiert und deployt",
+    "filterStacks": "Stacks filtern",
+    "noMatchingStacks": "Keine passenden Stacks.",
+    "imageUpdateCount": "{0} Update | {0} Updates",
+    "allStacks": "Alle Stacks",
+    "stoppedWithError": "Gestoppt oder abgestürzt",
+    "notStarted": "Nicht gestartet",
+    "needsAttentionSub": "Eingeschränkt, gestoppt, Git oder Updates"
 }

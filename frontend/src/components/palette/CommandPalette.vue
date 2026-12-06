@@ -156,6 +156,7 @@ function gotoCommands(): PaletteCommand[] {
     return [
         page("compose", t("paletteNewStack"), "/compose", "plus", "compose create add"),
         page("home", t("home"), "/", "home", "dashboard"),
+        page("stacks", t("stacks"), "/stacks", "layer-group", "stacks list table all overview"),
         page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),
         page("volumes", t("volumes"), "/volumes", "hard-drive", "storage volume backup restore disk mount bind folder"),
         page("git", t("gitRepositories"), "/git", "code-branch", "git github repository gitops import sync argo"),

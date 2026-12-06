@@ -296,6 +296,13 @@ defineExpose({ close });
     opacity: 0.5;
 }
 
+// Long words without spaces (volume hashes, paths, URLs) wrap instead of running out of the dialog
+.dk-modal .modal-title,
+.dk-modal .modal-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 // Same motion as Bootstrap's modal: backdrop fades, dialog slides down
 .dk-modal-enter-active,
 .dk-modal-leave-active {
