@@ -14,6 +14,7 @@ const Images = () => import("./pages/Images.vue");
 const Volumes = () => import("./pages/Volumes.vue");
 const Networks = () => import("./pages/Networks.vue");
 const Git = () => import("./pages/Git.vue");
+const Templates = () => import("./pages/Templates.vue");
 
 // Settings - Sub Pages
 import Appearance from "./components/settings/Appearance.vue";
@@ -76,6 +77,10 @@ const routes = [
                     {
                         path: "/networks",
                         component: Networks,
+                    },
+                    {
+                        path: "/templates",
+                        component: Templates,
                     },
                     {
                         path: "/git",

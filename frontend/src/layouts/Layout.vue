@@ -133,7 +133,7 @@ export default {
 
         /** The stack list and stack pages, for the mobile "Stacks" tab */
         isStacksRoute() {
-            return this.$route.path === "/stacks" || this.$route.path.startsWith("/compose");
+            return this.$route.path === "/stacks" || this.$route.path.startsWith("/compose") || this.$route.path.startsWith("/templates");
         },
 
         /** A stack's page: on phones its action bar takes the tab bar's place, and "Stacks" leads back */
@@ -155,7 +155,7 @@ export default {
                     to: "/stacks",
                     icon: "layer-group",
                     label: this.$t("stacks"),
-                    active: path === "/stacks" || path.startsWith("/compose") || path.startsWith("/terminal"),
+                    active: path === "/stacks" || path.startsWith("/compose") || path.startsWith("/terminal") || path.startsWith("/templates"),
                 },
                 {
                     to: "/images",

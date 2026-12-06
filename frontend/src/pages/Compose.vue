@@ -417,14 +417,16 @@ export default {
                 composeENV = envDefault;
             }
 
-            // Default Values
+            // Default Values; an app template can name the stack and pick the host
             this.stack = {
-                name: "",
+                name: this.$root.stackNameTemplate || "",
                 composeYAML,
                 composeENV,
                 isManagedByDockge: true,
-                endpoint: "",
+                endpoint: this.$root.endpointTemplate || "",
             };
+            this.$root.stackNameTemplate = "";
+            this.$root.endpointTemplate = "";
 
             this.yamlCodeChange();
             this.snapshot();

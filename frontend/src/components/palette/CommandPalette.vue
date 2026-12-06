@@ -155,6 +155,7 @@ function gotoCommands(): PaletteCommand[] {
 
     return [
         page("compose", t("paletteNewStack"), "/compose", "plus", "compose create add"),
+        page("templates", t("appTemplates"), "/templates", "shapes", "template app catalog install portainer new stack"),
         page("home", t("home"), "/", "home", "dashboard"),
         page("stacks", t("stacks"), "/stacks", "layer-group", "stacks list table all overview"),
         page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),

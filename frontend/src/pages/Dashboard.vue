@@ -125,6 +125,13 @@ export default {
             if (path === "/stacks") {
                 return [{ label: this.$t("stacks") }];
             }
+            if (path.startsWith("/templates")) {
+                return [
+                    { label: this.$t("stacks"),
+                        to: "/stacks" },
+                    { label: this.$t("appTemplates") },
+                ];
+            }
             if (path.startsWith("/settings")) {
                 return [{ label: this.$t("Settings") }];
             }
