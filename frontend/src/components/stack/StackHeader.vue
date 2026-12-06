@@ -126,8 +126,9 @@ const urls = computed(() => {
     gap: var(--dk-space-3);
     margin: 0;
     color: var(--dk-color-text-strong);
-    font-size: 28px;
-    font-weight: 600;
+    // Same as the other pages' titles (.dk-page-title)
+    font-size: var(--dk-font-size-xl);
+    font-weight: 500;
     letter-spacing: -0.01em;
     overflow-wrap: anywhere;
 }

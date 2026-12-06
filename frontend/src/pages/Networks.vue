@@ -1,7 +1,7 @@
 <template>
     <div class="networks-page">
         <header class="networks-page__head">
-            <h1 class="networks-page__title">{{ $t("networks") }}</h1>
+            <h1 class="dk-page-title networks-page__title">{{ $t("networks") }}</h1>
             <HostPicker />
             <StorageSwitch v-if="$root.isMobile" />
         </header>

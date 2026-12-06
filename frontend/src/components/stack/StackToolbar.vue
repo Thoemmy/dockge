@@ -90,7 +90,7 @@
  * `layout`: inline (desktop header), bar (phones: the main actions, pinned
  * at the bottom) or menu (phones: the rest, in a ⋯ menu at the top).
  */
-import { computed, getCurrentInstance, ref } from "vue";
+import { ref } from "vue";
 import DkButton from "../ui/DkButton.vue";
 import DkMenu from "../ui/DkMenu.vue";
 import DkMenuItem from "../ui/DkMenuItem.vue";
@@ -109,10 +109,8 @@ const ctx = useStackContext();
 const showDeleteDialog = ref(false);
 const showLinkDialog = ref(false);
 
-// Smaller buttons on phones
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const root = getCurrentInstance()?.proxy?.$root as any;
-const size = computed(() => (root.isMobile ? "sm" : "md"));
+// Small like the buttons in the other pages' headers
+const size = "sm";
 </script>
 
 <style scoped lang="scss">

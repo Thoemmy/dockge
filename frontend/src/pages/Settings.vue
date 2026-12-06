@@ -3,9 +3,9 @@
         <router-link v-if="$root.isMobile && currentPage" to="/settings" class="mobile-back">
             <font-awesome-icon icon="chevron-left" /> {{ $t("Settings") }}
         </router-link>
-        <h1 v-show="show" class="mb-3">
-            {{ $t("Settings") }}
-        </h1>
+        <header v-show="show" class="dk-page-head">
+            <h1 class="dk-page-title">{{ $t("Settings") }}</h1>
+        </header>
 
         <div class="shadow-box shadow-box-settings">
             <div class="row">

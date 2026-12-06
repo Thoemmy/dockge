@@ -1,7 +1,7 @@
 <template>
     <div class="git-page">
         <header class="git-page__head">
-            <h1 class="git-page__title">{{ $t("gitRepositories") }}</h1>
+            <h1 class="dk-page-title git-page__title">{{ $t("gitRepositories") }}</h1>
             <HostPicker />
             <div class="git-page__actions">
                 <DkButton size="sm" variant="outline-neutral" icon="rotate" :loading="refreshing === 'all'" :disabled="!!refreshing || repos.length === 0" @click="refresh()">{{ $t("checkForChanges") }}</DkButton>

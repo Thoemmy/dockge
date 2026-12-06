@@ -351,8 +351,10 @@ function deleteVolume() {
 
 .volume-page__title {
     margin: 0 0 var(--dk-space-2);
-    font-family: var(--dk-font-mono);
-    font-size: var(--dk-font-size-xl, 1.5rem);
+    color: var(--dk-color-text-strong);
+    font-size: var(--dk-font-size-xl);
+    font-weight: 500;
+    letter-spacing: -0.01em;
     word-break: break-all;
 }
 

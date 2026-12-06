@@ -1,7 +1,7 @@
 <template>
     <div :class="{ 'stacks-page': !$root.isMobile }">
         <div class="stacks-head">
-            <h1 class="stacks-head__title">{{ $t("stacks") }}</h1>
+            <h1 class="dk-page-title stacks-head__title">{{ $t("stacks") }}</h1>
             <template v-if="$root.isMobile">
                 <DkButton to="/git" variant="outline-neutral" icon="code-branch" class="stacks-head__git" :aria-label="$t('gitRepositories')" :title="$t('gitRepositories')" />
                 <DkButton to="/templates" variant="outline-neutral" icon="shapes" class="stacks-head__git stacks-head__templates" :aria-label="$t('appTemplates')" :title="$t('appTemplates')" />
@@ -36,13 +36,6 @@ import StacksTable from "../components/StacksTable.vue";
     margin-bottom: var(--dk-space-3);
 }
 
-.stacks-head__title {
-    margin: 0;
-    color: var(--dk-color-text-strong);
-    font-size: 28px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-}
 
 .stacks-page .stacks-head {
     margin: var(--dk-space-4) 0;
@@ -52,10 +45,6 @@ import StacksTable from "../components/StacksTable.vue";
     display: flex;
     gap: var(--dk-space-2);
     margin-left: auto;
-}
-
-.stacks-page .stacks-head__title {
-    font-size: var(--dk-font-size-xl);
 }
 
 .stacks-head__git {
