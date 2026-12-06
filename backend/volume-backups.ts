@@ -11,6 +11,7 @@
 import fs from "fs";
 import fsAsync from "fs/promises";
 import path from "path";
+import zlib from "zlib";
 import { DockgeServer } from "./dockge-server";
 import { DockgeSocket, ValidationError } from "./util-server";
 import { Terminal } from "./terminal";
@@ -26,10 +27,12 @@ export interface VolumeBackup {
     /** ISO time */
     createdAt: string;
     sizeBytes: number;
-    /** manual, before-update, before-restore */
+    /** manual, before-update, before-deploy, before-restore, uploaded */
     reason: string;
     /** Stack the backup was made for, if any */
     stack?: string;
+    /** Uploaded: the file's name on the uploader's computer */
+    fileName?: string;
 }
 
 const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
@@ -194,6 +197,99 @@ export async function listBackups(server : DockgeServer, volume? : string) : Pro
         }
     }
     return backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * A backup's tar file, for a download
+ * @param server Server
+ * @param volume Volume name
+ * @param id Backup
+ * @returns Absolute path
+ */
+export function backupFileFor(server : DockgeServer, volume : string, id : string) : string {
+    const file = backupFile(server, volume, id);
+    if (!fs.existsSync(file)) {
+        throw new ValidationError("Backup not found");
+    }
+    return file;
+}
+
+/**
+ * Where an upload is written while it arrives
+ * @param server Server
+ * @param volume Volume name
+ * @returns Absolute path of a new partial file, in the volume's backup folder
+ */
+export async function uploadTarget(server : DockgeServer, volume : string) : Promise<string> {
+    const dir = volumeDir(server, volume);
+    await fsAsync.mkdir(dir, { recursive: true });
+    return path.join(dir, `upload-${process.pid}-${Date.now()}.part`);
+}
+
+/**
+ * Whether a file is a gzipped tar: its first block unpacks to a tar header
+ * @param file File
+ * @returns True for a .tar.gz
+ */
+function isTarGz(file : string) : Promise<boolean> {
+    return new Promise((resolve) => {
+        const chunks : Buffer[] = [];
+        let size = 0;
+        let done = false;
+        const finish = (ok : boolean) => {
+            if (!done) {
+                done = true;
+                input.destroy();
+                gunzip.destroy();
+                resolve(ok);
+            }
+        };
+        const input = fs.createReadStream(file);
+        const gunzip = zlib.createGunzip();
+        gunzip.on("data", (chunk : Buffer) => {
+            chunks.push(chunk);
+            size += chunk.length;
+            if (size >= 512) {
+                // "ustar" at offset 257 of the first header
+                finish(Buffer.concat(chunks).subarray(257, 262).toString("latin1") === "ustar");
+            }
+        });
+        gunzip.on("error", () => finish(false));
+        gunzip.on("end", () => finish(false));
+        input.on("error", () => finish(false));
+        input.pipe(gunzip);
+    });
+}
+
+/**
+ * Keep an uploaded file as a backup of a volume, after checking it is a .tar.gz
+ * @param server Server
+ * @param volume Volume name
+ * @param partial The uploaded file (from uploadTarget); moved or deleted
+ * @param fileName Its name on the uploader's computer
+ * @returns The backup
+ */
+export async function keepUploadedBackup(server : DockgeServer, volume : string, partial : string, fileName : string) : Promise<VolumeBackup> {
+    if (!await isTarGz(partial)) {
+        await fsAsync.rm(partial, { force: true });
+        throw new ValidationError("This is not a volume backup (a .tar.gz file)");
+    }
+    const dir = volumeDir(server, volume);
+    const createdAt = new Date().toISOString();
+    const id = createdAt.replace(/[:.]/g, "-");
+    const file = path.join(dir, `${id}.tar.gz`);
+    await fsAsync.rename(partial, file);
+    const backup : VolumeBackup = {
+        id,
+        volume,
+        createdAt,
+        sizeBytes: (await fsAsync.stat(file)).size,
+        reason: "uploaded",
+        fileName: fileName.slice(0, 255),
+    };
+    await fsAsync.writeFile(path.join(dir, `${id}.json`), JSON.stringify(backup, null, 2));
+    log.info("volumeBackup", `Uploaded a backup of volume ${volume} (${backup.sizeBytes} bytes)`);
+    return backup;
 }
 
 /**

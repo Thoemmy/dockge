@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { MainRouter } from "./routers/main-router";
+import { BackupTransferRouter } from "./backup-transfer";
 import * as fs from "node:fs";
 import { PackageJson } from "type-fest";
 import { Database } from "./database";
@@ -40,6 +41,7 @@ import { Terminal } from "./terminal";
 import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket-handler";
 import { ImageSocketHandler } from "./agent-socket-handlers/image-socket-handler";
 import { VolumeSocketHandler } from "./agent-socket-handlers/volume-socket-handler";
+import { NetworkSocketHandler } from "./agent-socket-handlers/network-socket-handler";
 import { FilesSocketHandler } from "./agent-socket-handlers/files-socket-handler";
 import { GitSocketHandler } from "./agent-socket-handlers/git-socket-handler";
 import { GitSync } from "./git-sync";
@@ -60,6 +62,7 @@ export class DockgeServer {
      */
     routerList : Router[] = [
         new MainRouter(),
+        new BackupTransferRouter(),
     ];
 
     /**
@@ -81,6 +84,7 @@ export class DockgeServer {
         new DashboardSocketHandler(),
         new ImageSocketHandler(),
         new VolumeSocketHandler(),
+        new NetworkSocketHandler(),
         new FilesSocketHandler(),
         new GitSocketHandler(),
     ];

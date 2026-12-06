@@ -15,7 +15,7 @@ import dotenv from "dotenv";
 import childProcessAsync from "promisify-child-process";
 import { DockgeServer } from "./dockge-server";
 import { ValidationError } from "./util-server";
-import { mountsOfContainers, MountUser } from "./volumes";
+import { listVolumes, mountsOfContainers, MountStatus, MountUser } from "./volumes";
 import { log } from "./log";
 import { HELPER_IMAGE } from "./volume-backups";
 
@@ -64,6 +64,22 @@ export interface ExternalMount extends ComposeMount {
     /** Dockge can see the path (it may run in a container that doesn't) */
     visible: boolean;
     type: "dir" | "file" | "missing";
+}
+
+/** A named volume of the stack, as compose declares it and Docker has it */
+export interface StackVolume {
+    /** Key in the compose file */
+    key: string;
+    /** Docker's name for it */
+    name: string;
+    external: boolean;
+    /** Docker has it; false until the stack is deployed */
+    exists: boolean;
+    sizeBytes: number;
+    status: MountStatus | "missing";
+    backups: number;
+    lastBackup: string | null;
+    mounts: { service: string; target: string; readOnly: boolean }[];
 }
 
 const STACK_NAME = /^[a-z0-9_-]+$/;
@@ -505,6 +521,86 @@ export async function externalMounts(server: DockgeServer, stackName: unknown): 
         });
     }
     return result;
+}
+
+/**
+ * The named volumes a stack's compose file uses, with what Docker knows of them
+ * @param server Server
+ * @param stackName Stack
+ * @returns Volumes, in the order the file names them
+ */
+export async function stackNamedVolumes(server: DockgeServer, stackName: unknown): Promise<StackVolume[]> {
+    const dir = stackDir(server, stackName);
+    const { config } = await readCompose(dir);
+    const declared = (config.volumes && typeof config.volumes === "object" ? config.volumes : {}) as Record<string, unknown>;
+    const byKey = new Map<string, StackVolume>();
+    const volumeFor = (key: string) => {
+        let volume = byKey.get(key);
+        if (!volume) {
+            const def = (declared[key] && typeof declared[key] === "object" ? declared[key] : {}) as { name?: unknown; external?: unknown };
+            const external = def.external === true || (typeof def.external === "object" && def.external !== null);
+            const name = typeof def.name === "string" && def.name ? def.name : external ? key : `${stackName}_${key}`;
+            volume = { key,
+                name,
+                external,
+                exists: false,
+                sizeBytes: -1,
+                status: "missing",
+                backups: 0,
+                lastBackup: null,
+                mounts: [] };
+            byKey.set(key, volume);
+        }
+        return volume;
+    };
+    for (const key of Object.keys(declared)) {
+        volumeFor(key);
+    }
+
+    const services = (config.services ?? {}) as Record<string, Record<string, unknown>>;
+    for (const [ service, def ] of Object.entries(typeof services === "object" ? services : {})) {
+        if (!def || typeof def !== "object") {
+            continue;
+        }
+        for (const entry of Array.isArray(def.volumes) ? def.volumes : []) {
+            let key = "";
+            let target = "";
+            let readOnly = false;
+            if (typeof entry === "string") {
+                const parts = entry.split(":");
+                if (parts.length < 2 || /^[/.~$]/.test(parts[0]) || /^[a-zA-Z]$/.test(parts[0])) {
+                    continue;
+                }
+                [ key, target ] = parts;
+                readOnly = parts.slice(2).join(":").split(",").includes("ro");
+            } else if (entry && typeof entry === "object" && entry.type === "volume" && typeof entry.source === "string" && entry.source) {
+                key = entry.source;
+                target = String(entry.target ?? "");
+                readOnly = entry.read_only === true;
+            } else {
+                continue;
+            }
+            volumeFor(key).mounts.push({ service,
+                target,
+                readOnly });
+        }
+    }
+
+    if (byKey.size === 0) {
+        return [];
+    }
+    const { volumes } = await listVolumes(server);
+    for (const volume of byKey.values()) {
+        const info = volumes.find(item => item.name === volume.name);
+        if (info) {
+            Object.assign(volume, { exists: true,
+                sizeBytes: info.sizeBytes,
+                status: info.status,
+                backups: info.backups,
+                lastBackup: info.lastBackup });
+        }
+    }
+    return [ ...byKey.values() ];
 }
 
 /**

@@ -3,7 +3,8 @@ import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { createVolume, listVolumes, removeVolume, volumesOfStack } from "../volumes";
-import { backupVolume, checkVolumeName, deleteBackup, listBackups, restoreVolume } from "../volume-backups";
+import { backupFileFor, backupVolume, checkVolumeName, deleteBackup, listBackups, restoreVolume } from "../volume-backups";
+import { createTicket } from "../backup-transfer";
 
 /** The Volumes page and volume backups, per host (each agent answers for its own) */
 export class VolumeSocketHandler extends AgentSocketHandler {
@@ -122,6 +123,38 @@ export class VolumeSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     safety,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // A ticket to download a backup over HTTP (backup-transfer.ts)
+        agentSocket.on("volumeBackupDownload", async (name : unknown, id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                checkVolumeName(name);
+                if (typeof id !== "string") {
+                    throw new ValidationError("Invalid backup");
+                }
+                backupFileFor(server, name, id);
+                callbackResult({
+                    ok: true,
+                    ticket: createTicket("download", name, id),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // A ticket to upload a .tar.gz as a backup of the volume
+        agentSocket.on("volumeBackupUpload", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                checkVolumeName(name);
+                callbackResult({
+                    ok: true,
+                    ticket: createTicket("upload", name),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

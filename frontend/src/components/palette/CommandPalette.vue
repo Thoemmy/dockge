@@ -159,6 +159,7 @@ function gotoCommands(): PaletteCommand[] {
         page("stacks", t("stacks"), "/stacks", "layer-group", "stacks list table all overview"),
         page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),
         page("volumes", t("volumes"), "/volumes", "hard-drive", "storage volume backup restore disk mount bind folder"),
+        page("networks", t("networks"), "/networks", "network-wired", "network subnet bridge ip prune"),
         page("git", t("gitRepositories"), "/git", "code-branch", "git github repository gitops import sync argo"),
         page("console", t("console"), "/console", "terminal", "shell"),
         page("general", `${t("Settings")} › ${t("general")}`, "/settings/general", "cog"),

@@ -64,6 +64,34 @@
             </ul>
         </section>
 
+        <section v-if="volumes.length > 0" class="dk-panel mt-4" aria-labelledby="stack-volumes-title">
+            <header class="dk-panel__head">
+                <h2 id="stack-volumes-title" class="dk-panel__title">{{ $t("volumes") }} <span class="dk-panel__count">{{ volumes.length }}</span></h2>
+                <span class="dk-panel__hint">{{ $t("stackVolumesHint") }}</span>
+            </header>
+            <ul class="file-tree">
+                <li v-for="volume in volumes" :key="volume.key" class="file-row stack-volume" :data-volume="volume.name">
+                    <span class="file-row__toggle file-row__toggle--none" />
+                    <font-awesome-icon icon="hard-drive" class="file-row__icon" aria-hidden="true" />
+                    <router-link v-if="volume.exists" :to="volumeLink(volume.name)" class="file-row__name stack-volume__name">{{ volume.name }}</router-link>
+                    <span v-else class="file-row__name">{{ volume.name }}</span>
+                    <span v-for="mount in volume.mounts" :key="mount.service + mount.target" class="file-badge file-badge--mount">
+                        {{ $t("mountedAt", [ mount.service, mount.target ]) }}<template v-if="mount.readOnly"> · ro</template>
+                    </span>
+                    <span v-if="volume.external" class="file-badge" :title="$t('externalVolumeHint')">external</span>
+                    <span v-if="!volume.exists" class="file-row__hint">{{ $t(volume.external ? "externalVolumeMissing" : "volumeCreatedOnDeploy") }}</span>
+                    <span v-else-if="volume.mounts.length === 0" class="file-badge file-badge--leftover">{{ $t("volumeDeclaredUnused") }}</span>
+                    <span class="stack-volume__meta">
+                        <span v-if="volume.exists && volume.sizeBytes >= 0">{{ formatBytes(volume.sizeBytes) }}</span>
+                        <router-link v-if="volume.exists" :to="volumeLink(volume.name)" class="stack-volume__backups">
+                            <template v-if="volume.backups > 0">{{ $tc("backupCount", volume.backups, [ volume.backups ]) }}</template>
+                            <template v-else>{{ $t("noBackups") }}</template>
+                        </router-link>
+                    </span>
+                </li>
+            </ul>
+        </section>
+
         <DkModal
             :model-value="!!deleteTarget"
             :title="$t(deleteTarget?.type === 'dir' ? 'deleteFolder' : 'deleteFile')"
@@ -94,7 +122,7 @@ import { useI18n } from "vue-i18n";
 import DkButton from "../ui/DkButton.vue";
 import DkModal from "../ui/DkModal.vue";
 import FileRow from "./FileRow.vue";
-import type { ExternalMount, FileEntry, FolderState, TreeRow } from "./files";
+import type { ExternalMount, FileEntry, FolderState, StackVolume, TreeRow } from "./files";
 import { useStackContext } from "./context";
 import { formatBytes } from "./stackDetails";
 
@@ -107,6 +135,18 @@ const root = getCurrentInstance()?.proxy?.$root as any;
 const folders = reactive<Record<string, FolderState>>({});
 const open = reactive(new Set<string>());
 const external = ref<ExternalMount[]>([]);
+const volumes = ref<StackVolume[]>([]);
+
+/**
+ * The Volumes page, filtered to one volume
+ * @param name Volume
+ * @returns Route
+ */
+function volumeLink(name: string) {
+    return { path: "/volumes",
+        query: { ...(ctx.endpoint ? { host: ctx.endpoint } : {}),
+            search: name } };
+}
 
 const rootPath = computed(() => folders[""]?.root ?? "");
 const leftovers = computed(() => (folders[""]?.entries ?? []).filter(entry => entry.leftover).length);
@@ -159,14 +199,15 @@ function load(key: string) {
     root.emitAgent(ctx.endpoint, "stackFiles", ctx.stack.name, {
         path: rel,
         root: base,
-    }, (res: { ok: boolean; msg?: string; root?: string; entries?: FileEntry[]; external?: ExternalMount[] }) => {
+    }, (res: { ok: boolean; msg?: string; root?: string; entries?: FileEntry[]; external?: ExternalMount[]; volumes?: StackVolume[] }) => {
         state.loading = false;
         if (res.ok) {
             state.entries = res.entries ?? [];
             state.root = res.root ?? "";
             state.error = "";
-            if (key === "" && res.external) {
-                external.value = res.external;
+            if (key === "") {
+                external.value = res.external ?? [];
+                volumes.value = res.volumes ?? [];
             }
         } else {
             state.entries = state.entries ?? [];
@@ -192,6 +233,13 @@ watch(() => [ ctx.endpoint, ctx.stack.name ], () => {
         load("");
     }
 }, { immediate: true });
+
+// The files changed on the host (a Git sync, a save elsewhere): show them again
+watch(() => [ ctx.stack.composeYAML, ctx.stack.composeENV ], (value, old) => {
+    if (ctx.stack.name && old && old.some(item => item !== undefined)) {
+        reload();
+    }
+});
 
 /**
  * Visible rows under a loaded folder, depth first
@@ -370,6 +418,36 @@ function confirmDelete() {
 .file-row__hint {
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-xs);
+}
+
+.stack-volume__name {
+    color: var(--dk-color-text-strong);
+    text-decoration: none;
+
+    &:hover {
+        color: var(--dk-color-accent-text);
+        text-decoration: underline;
+    }
+}
+
+.stack-volume__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-3);
+    margin-left: auto;
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.stack-volume__backups {
+    color: var(--dk-color-accent-text);
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
 }
 
 .file-badge {

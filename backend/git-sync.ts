@@ -33,8 +33,24 @@ import { acceptedComposeFileNames, RUNNING } from "../common/util-common";
 import { Stack } from "./stack";
 import { markUserAction, recordActivity } from "./activity";
 
-const FETCH_INTERVAL = 5 * 60 * 1000;
+/** How often a repository can be checked, in minutes; 5 unless the user picks another */
+export const FETCH_CHOICES = [ 1, 5, 15, 60 ];
+const DEFAULT_FETCH_MINUTES = 5;
+/** The scheduler looks this often which repositories are due (a database read, no network) */
+const TICK = 15 * 1000;
 const FIRST_FETCH_DELAY = 30 * 1000;
+
+/**
+ * A valid check interval, or throw
+ * @param value Minutes from the browser
+ * @returns Minutes
+ */
+function checkFetchMinutes(value: unknown): number {
+    if (typeof value !== "number" || !FETCH_CHOICES.includes(value)) {
+        throw new ValidationError("Check every 1, 5, 15 or 60 minutes");
+    }
+    return value;
+}
 /** Biggest file the diff shows as text */
 const MAX_DIFF_BYTES = 256 * 1024;
 /** Commits looked at for the "new commits" list */
@@ -48,6 +64,8 @@ export interface GitRepo {
     headCommit: string | null;
     fetchedAt: string | null;
     error: string | null;
+    /** Checked for new commits every so many minutes */
+    fetchMinutes: number;
     /** Stacks linked to it */
     stacks: string[];
 }
@@ -114,6 +132,7 @@ interface RepoRow {
     head_commit: string | null;
     fetched_at: string | null;
     error: string | null;
+    fetch_minutes?: number;
 }
 
 interface LinkRow {
@@ -195,21 +214,23 @@ export class GitSync {
     protected summary = new Map<string, { behind: boolean; drift: boolean; error: boolean; auto: boolean }>();
     /** Stacks being auto-deployed */
     protected deploying = new Set<string>();
+    /** When each repository was last fetched (or tried), for the schedule */
+    protected lastFetch = new Map<number, number>();
 
     constructor(server: DockgeServer) {
         this.server = server;
         GitSync.instance = this;
     }
 
-    /** Fetch every repository now and then */
+    /** Fetch each repository as often as it is set to */
     start() {
         const run = async () => {
             try {
-                await this.fetchAll();
+                await this.fetchDue();
             } catch (e) {
                 log.warn("git", "Fetch failed: " + (e instanceof Error ? e.message : e));
             }
-            this.timer = setTimeout(run, FETCH_INTERVAL);
+            this.timer = setTimeout(run, TICK);
         };
         this.timer = setTimeout(run, FIRST_FETCH_DELAY);
         // The stack list shows the state from the start
@@ -246,6 +267,7 @@ export class GitSync {
             headCommit: row.head_commit,
             fetchedAt: row.fetched_at,
             error: row.error,
+            fetchMinutes: row.fetch_minutes ?? DEFAULT_FETCH_MINUTES,
             stacks: links.filter(link => link.repo_id === row.id).map(link => link.stack_name).sort(),
         };
     }
@@ -260,16 +282,17 @@ export class GitSync {
 
     /**
      * Add a repository and fetch it once, so a wrong URL or token shows at once
-     * @param input url, branch, token
+     * @param input url, branch, token, fetchMinutes
      * @returns The repository
      */
-    async addRepo(input: { url?: unknown; branch?: unknown; token?: unknown }): Promise<GitRepo> {
+    async addRepo(input: { url?: unknown; branch?: unknown; token?: unknown; fetchMinutes?: unknown }): Promise<GitRepo> {
         const url = checkRepoURL(input.url);
         const branch = typeof input.branch === "string" && input.branch.trim() ? input.branch.trim() : "main";
         if (!/^[\w./-]+$/.test(branch) || branch.includes("..")) {
             throw new ValidationError("Invalid branch name");
         }
         const token = typeof input.token === "string" && input.token.trim() ? input.token.trim() : null;
+        const fetchMinutes = input.fetchMinutes === undefined ? DEFAULT_FETCH_MINUTES : checkFetchMinutes(input.fetchMinutes);
         const existing = await R.knex("git_repo").where({ url,
             branch }).first();
         if (existing) {
@@ -288,7 +311,8 @@ export class GitSync {
 
         const [ id ] = await R.knex("git_repo").insert({ url,
             branch,
-            token });
+            token,
+            fetch_minutes: fetchMinutes });
         await this.fetchRepo(id);
         const row = await this.getRepoRow(id);
         return this.repoJSON(row, []);
@@ -299,9 +323,15 @@ export class GitSync {
      * @param id Repository
      * @param input branch, and token: a string to set, "" to remove, undefined to keep
      */
-    async updateRepo(id: unknown, input: { branch?: unknown; token?: unknown }) {
+    async updateRepo(id: unknown, input: { branch?: unknown; token?: unknown; fetchMinutes?: unknown }) {
         const row = await this.getRepoRow(id);
         const changes: Partial<RepoRow> = {};
+        if (input.fetchMinutes !== undefined) {
+            const minutes = checkFetchMinutes(input.fetchMinutes);
+            if (minutes !== (row.fetch_minutes ?? DEFAULT_FETCH_MINUTES)) {
+                changes.fetch_minutes = minutes;
+            }
+        }
         if (typeof input.token === "string") {
             changes.token = input.token.trim() || null;
         }
@@ -312,8 +342,16 @@ export class GitSync {
             }
             changes.branch = branch;
         }
+        if (Object.keys(changes).length === 0) {
+            return;
+        }
         const next = { ...row,
             ...changes };
+        // Only the interval changed: nothing to try or fetch
+        if (Object.keys(changes).length === 1 && changes.fetch_minutes !== undefined) {
+            await R.knex("git_repo").where("id", row.id).update(changes);
+            return;
+        }
         await this.checkRemote(next);
         await R.knex("git_repo").where("id", row.id).update(changes);
         if (changes.branch) {
@@ -357,6 +395,20 @@ export class GitSync {
         }
     }
 
+    /** Fetch the repositories whose interval has passed since their last fetch (failed ones too) */
+    async fetchDue() {
+        const rows: RepoRow[] = await R.knex("git_repo");
+        const now = Date.now();
+        for (const row of rows) {
+            const minutes = row.fetch_minutes ?? DEFAULT_FETCH_MINUTES;
+            const last = this.lastFetch.get(row.id) ?? 0;
+            // A little slack: a tick that runs a moment early doesn't wait a whole extra minute
+            if (now - last >= minutes * 60 * 1000 - 5000) {
+                await this.fetchRepo(row.id);
+            }
+        }
+    }
+
     /** Fetch every repository */
     async fetchAll() {
         const rows: RepoRow[] = await R.knex("git_repo");
@@ -384,6 +436,7 @@ export class GitSync {
         if (!row) {
             return;
         }
+        this.lastFetch.set(id, Date.now());
         const dir = this.repoDir(id);
         const options = {
             fs,

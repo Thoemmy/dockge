@@ -109,9 +109,16 @@ export default {
                     ...(params.endpoint ? [{ label: host(params.endpoint) }] : []),
                 ];
             }
-            if (path.startsWith("/images") || path.startsWith("/volumes") || path.startsWith("/git")) {
+            const titles = {
+                "/images": "images",
+                "/volumes": "volumes",
+                "/networks": "networks",
+                "/git": "gitRepositories",
+            };
+            const page = Object.keys(titles).find(prefix => path.startsWith(prefix));
+            if (page) {
                 return [
-                    { label: this.$t(path.startsWith("/images") ? "images" : path.startsWith("/git") ? "gitRepositories" : "volumes") },
+                    { label: this.$t(titles[page]) },
                     ...(this.$root.agentCount > 1 ? [{ label: host(typeof route.query.host === "string" ? route.query.host : "") }] : []),
                 ];
             }

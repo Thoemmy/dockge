@@ -3,6 +3,7 @@
         <header class="volumes-page__head">
             <h1 class="volumes-page__title">{{ $t("volumes") }}</h1>
             <HostPicker />
+            <StorageSwitch v-if="$root.isMobile" />
         </header>
 
         <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterVolumes')" />
@@ -170,6 +171,7 @@ import VolumeName from "../components/volumes/VolumeName.vue";
 import MountStatus from "../components/volumes/MountStatus.vue";
 import MountUsers from "../components/volumes/MountUsers.vue";
 import VolumeBackups from "../components/volumes/VolumeBackups.vue";
+import StorageSwitch from "../components/volumes/StorageSwitch.vue";
 import { ago } from "../components/volumes/volumes";
 import type { BindMount, VolumeInfo } from "../components/volumes/volumes";
 import { formatBytes } from "../components/stack/stackDetails";
@@ -226,7 +228,8 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 // Filters
 const filter = ref<Filter>("all");
-const search = ref("");
+// ?search= from a link (the Files tab of a stack)
+const search = ref(typeof route.query.search === "string" ? route.query.search : "");
 const sum = (list: VolumeInfo[]) => list.reduce((total, volume) => total + Math.max(0, volume.sizeBytes), 0);
 const byStatus = (status: string) => volumes.value.filter(volume => volume.status === status);
 

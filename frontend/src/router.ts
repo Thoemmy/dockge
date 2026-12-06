@@ -12,6 +12,7 @@ import Stacks from "./pages/Stacks.vue";
 const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
 const Volumes = () => import("./pages/Volumes.vue");
+const Networks = () => import("./pages/Networks.vue");
 const Git = () => import("./pages/Git.vue");
 
 // Settings - Sub Pages
@@ -71,6 +72,10 @@ const routes = [
                     {
                         path: "/volumes",
                         component: Volumes,
+                    },
+                    {
+                        path: "/networks",
+                        component: Networks,
                     },
                     {
                         path: "/git",

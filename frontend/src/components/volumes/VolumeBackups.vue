@@ -2,7 +2,19 @@
     <DkModal :model-value="true" :title="$t('backupsOf', [ volume.name ])" size="lg" hide-footer :busy="!!working" @update:model-value="!$event && emit('close')">
         <div class="volume-backups__head">
             <p class="volume-backups__where">{{ $t("backupsStoredIn") }} <code>data/backups/volumes/{{ volume.name }}/</code></p>
-            <DkButton size="sm" variant="primary" icon="box-archive" :loading="working === 'backup'" :disabled="!!working" @click="backup">{{ $t("backUpNow") }}</DkButton>
+            <div class="volume-backups__buttons">
+                <input ref="fileInput" type="file" accept=".gz,.tgz,application/gzip" class="visually-hidden" tabindex="-1" aria-hidden="true" @change="upload">
+                <DkButton size="sm" variant="outline-neutral" icon="upload" :disabled="!!working" @click="fileInput?.click()">{{ $t("uploadBackup") }}</DkButton>
+                <DkButton size="sm" variant="primary" icon="box-archive" :loading="working === 'backup'" :disabled="!!working" @click="backup">{{ $t("backUpNow") }}</DkButton>
+            </div>
+        </div>
+
+        <div v-if="uploading" class="volume-backups__upload" role="status">
+            <div class="volume-backups__upload-text">
+                <span>{{ $t("uploadingFile", [ uploading.name ]) }}</span>
+                <span>{{ uploading.percent }}%</span>
+            </div>
+            <div class="volume-backups__bar"><span :style="{ width: uploading.percent + '%' }" /></div>
         </div>
 
         <p v-if="inUse" class="volume-backups__warn">
@@ -20,6 +32,7 @@
                         {{ $t("timeAgo", [ ago(item.createdAt) ]) }} · {{ formatBytes(item.sizeBytes) }}
                         <span class="volume-backup__reason" :class="`volume-backup__reason--${item.reason}`">{{ $t(`backupReason_${item.reason}`) }}</span>
                     </span>
+                    <span v-if="item.fileName" class="volume-backup__file">{{ item.fileName }}</span>
                 </div>
                 <div class="volume-backup__actions">
                     <template v-if="confirming === item.id">
@@ -28,6 +41,7 @@
                         <DkButton size="sm" variant="secondary" :disabled="!!working" @click="confirming = ''">{{ $t("cancel") }}</DkButton>
                     </template>
                     <template v-else>
+                        <DkButton size="sm" variant="outline-neutral" icon="download" :loading="working === `download-${item.id}`" :disabled="!!working" :title="$t('downloadBackup')" :aria-label="$t('downloadBackup')" @click="download(item)" />
                         <DkButton size="sm" variant="outline-neutral" icon="rotate-left" :disabled="!!working || inUse" :title="inUse ? $t('restoreNeedsStop', [ runningUsers ]) : undefined" @click="confirming = item.id">{{ $t("restore") }}</DkButton>
                         <DkButton size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteBackup')" :aria-label="$t('deleteBackup')" @click="remove(item)" />
                     </template>
@@ -46,7 +60,7 @@ import { computed, getCurrentInstance, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import DkButton from "../ui/DkButton.vue";
 import DkModal from "../ui/DkModal.vue";
-import { ago } from "./volumes";
+import { ago, backupTransferURL } from "./volumes";
 import type { VolumeBackup, VolumeInfo } from "./volumes";
 import { formatBytes, localDateTime } from "../stack/stackDetails";
 
@@ -69,6 +83,85 @@ const backups = ref<VolumeBackup[]>([]);
 const loading = ref(true);
 const working = ref("");
 const confirming = ref("");
+const fileInput = ref<HTMLInputElement | null>(null);
+const uploading = ref<{ name: string; percent: number } | null>(null);
+
+/**
+ * Download a backup: the agent gives a ticket, the browser fetches the file with it
+ * @param item Backup
+ */
+function download(item: VolumeBackup) {
+    working.value = `download-${item.id}`;
+    root.emitAgent(props.endpoint, "volumeBackupDownload", props.volume.name, item.id, (res: { ok: boolean; msg?: string; ticket?: string }) => {
+        working.value = "";
+        if (!res.ok || !res.ticket) {
+            root.toastRes(res);
+            return;
+        }
+        const link = document.createElement("a");
+        link.href = backupTransferURL("download", res.ticket, props.endpoint);
+        link.download = `${props.volume.name}-${item.id}.tar.gz`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    });
+}
+
+/** Upload the chosen .tar.gz as a backup of this volume */
+function upload() {
+    const file = fileInput.value?.files?.[0];
+    if (fileInput.value) {
+        fileInput.value.value = "";
+    }
+    if (!file) {
+        return;
+    }
+    working.value = "upload";
+    root.emitAgent(props.endpoint, "volumeBackupUpload", props.volume.name, (res: { ok: boolean; msg?: string; ticket?: string }) => {
+        if (!res.ok || !res.ticket) {
+            working.value = "";
+            root.toastRes(res);
+            return;
+        }
+        // XHR, not fetch: it reports upload progress
+        const xhr = new XMLHttpRequest();
+        uploading.value = { name: file.name,
+            percent: 0 };
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable && uploading.value) {
+                uploading.value.percent = Math.floor(event.loaded / event.total * 100);
+            }
+        };
+        const done = (ok: boolean, msg: string) => {
+            working.value = "";
+            uploading.value = null;
+            if (ok) {
+                root.toastSuccess(msg);
+                load();
+                emit("changed");
+            } else {
+                root.toastError(msg);
+            }
+        };
+        xhr.onload = () => {
+            let body: { ok?: boolean; msg?: string } = {};
+            try {
+                body = JSON.parse(xhr.responseText);
+            } catch (e) {
+                // Not JSON: an error page
+            }
+            if (xhr.status === 200 && body.ok) {
+                done(true, t("uploadedBackup", [ file.name, props.volume.name ]));
+            } else {
+                done(false, body.msg ?? t("uploadFailed"));
+            }
+        };
+        xhr.onerror = () => done(false, t("uploadFailed"));
+        xhr.open("PUT", backupTransferURL("upload", res.ticket, props.endpoint, file.name));
+        xhr.setRequestHeader("Content-Type", "application/octet-stream");
+        xhr.send(file);
+    });
+}
 
 const running = computed(() => props.volume.users.filter(user => user.running));
 const inUse = computed(() => running.value.length > 0);
@@ -111,7 +204,11 @@ function restore(item: VolumeBackup) {
     root.emitAgent(props.endpoint, "restoreVolume", props.volume.name, item.id, (res: { ok: boolean; msg?: string }) => {
         working.value = "";
         confirming.value = "";
-        root.toastRes(res);
+        if (res.ok) {
+            root.toastSuccess(t("restoredVolume", [ props.volume.name, localDateTime(item.createdAt) ]));
+        } else {
+            root.toastRes(res);
+        }
         if (res.ok) {
             load();
             emit("changed");
@@ -145,6 +242,45 @@ function remove(item: VolumeBackup) {
     justify-content: space-between;
     gap: var(--dk-space-2) var(--dk-space-3);
     margin-bottom: var(--dk-space-3);
+}
+
+.volume-backups__buttons {
+    display: flex;
+    gap: var(--dk-space-2);
+}
+
+.volume-backups__upload {
+    margin-bottom: var(--dk-space-3);
+    font-size: var(--dk-font-size-sm);
+}
+
+.volume-backups__upload-text {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--dk-space-2);
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+}
+
+.volume-backups__bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--dk-color-hover);
+
+    span {
+        display: block;
+        height: 100%;
+        background: var(--dk-color-accent);
+        transition: width 0.2s;
+    }
+}
+
+.volume-backup__file {
+    color: var(--dk-color-text-muted);
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-xs);
+    overflow-wrap: anywhere;
 }
 
 .volume-backups__where {
@@ -208,6 +344,10 @@ function remove(item: VolumeBackup) {
     border-radius: var(--dk-radius-pill);
     background: var(--dk-color-hover);
     font-weight: 500;
+}
+
+.volume-backup__reason--uploaded {
+    background: color-mix(in srgb, var(--dk-color-status-running) 16%, transparent);
 }
 
 .volume-backup__reason--before-update,
