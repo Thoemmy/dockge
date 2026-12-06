@@ -3,9 +3,9 @@
         <header class="templates-page__head">
             <div>
                 <h1 class="templates-page__title">{{ $t("appTemplates") }}</h1>
-                <p v-if="catalog" class="templates-page__source">
-                    {{ $t("templatesFrom", [ catalogHost ]) }} · {{ $t("timeAgo", [ ago(catalog.fetchedAt) ]) }}
-                    <button type="button" class="templates-page__link" @click="openCatalog">{{ $t("changeCatalog") }}</button>
+                <p v-if="catalog || error" class="templates-page__source">
+                    <template v-if="catalog">{{ $t("templatesFrom", [ catalogHost ]) }} · {{ $t("timeAgo", [ ago(catalog.fetchedAt) ]) }}</template>
+                    <button type="button" class="templates-page__link" :class="{ 'ms-0': !catalog }" @click="openCatalog">{{ $t("changeCatalog") }}</button>
                 </p>
             </div>
             <HostPicker />
@@ -29,7 +29,11 @@
             </header>
 
             <p v-if="loading && !catalog" class="dk-panel__empty">{{ $t("loadingTemplates") }}</p>
-            <p v-else-if="error && !catalog" class="dk-panel__empty">{{ error }}</p>
+            <div v-else-if="error && !catalog" class="dk-panel__empty templates-error">
+                <p class="mb-2">{{ error }}</p>
+                <DkButton size="sm" variant="outline-neutral" @click="openCatalog">{{ $t("changeCatalog") }}</DkButton>
+                <DkButton size="sm" variant="outline-neutral" :disabled="savingCatalog" @click="catalogInput = ''; saveCatalog()">{{ $t("useDefaultCatalog") }}</DkButton>
+            </div>
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ $t("noMatchingTemplates") }}</p>
             <template v-else>
                 <ul class="template-grid">
@@ -97,6 +101,8 @@ const catalog = ref<{ url: string; isDefault: boolean; fetchedAt: string; templa
 const loading = ref(false);
 const error = ref("");
 const selected = ref<TemplateSummary | null>(null);
+/** The catalog URL that failed to load, to edit in the dialog */
+const failedURL = ref("");
 
 const catalogHost = computed(() => {
     try {
@@ -114,16 +120,17 @@ const catalogHost = computed(() => {
  */
 function load(fresh = false) {
     loading.value = true;
-    root.getSocket().emit("templateList", fresh, (res: { ok: boolean; msg?: string; url: string; isDefault: boolean; fetchedAt: string; templates: TemplateSummary[] }) => {
+    root.getSocket().emit("templateList", fresh, (res: { ok: boolean; msg?: string; url?: string; isDefault: boolean; fetchedAt: string; templates: TemplateSummary[] }) => {
         loading.value = false;
         if (res.ok) {
-            catalog.value = { url: res.url,
+            catalog.value = { url: res.url ?? "",
                 isDefault: res.isDefault,
                 fetchedAt: res.fetchedAt,
                 templates: res.templates };
             error.value = "";
         } else {
             error.value = res.msg ?? t("loadFailed");
+            failedURL.value = res.url ?? "";
             if (catalog.value) {
                 root.toastError(error.value);
             }
@@ -191,7 +198,7 @@ const savingCatalog = ref(false);
 
 /** Open the catalog dialog */
 function openCatalog() {
-    catalogInput.value = catalog.value && !catalog.value.isDefault ? catalog.value.url : "";
+    catalogInput.value = catalog.value ? (catalog.value.isDefault ? "" : catalog.value.url) : failedURL.value;
     showCatalog.value = true;
 }
 
@@ -212,9 +219,6 @@ function saveCatalog() {
 </script>
 
 <style scoped lang="scss">
-.templates-page {
-    max-width: 1400px;
-}
 
 .templates-page__head {
     display: flex;
@@ -353,6 +357,16 @@ function saveCatalog() {
     padding: 0 5px;
     border: 1px solid var(--dk-color-border);
     border-radius: var(--dk-radius-xs);
+}
+
+.templates-error {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dk-space-2);
+
+    p {
+        flex: 1 1 100%;
+    }
 }
 
 .templates-more {

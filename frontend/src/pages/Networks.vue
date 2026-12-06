@@ -332,9 +332,6 @@ function prune() {
 </script>
 
 <style scoped lang="scss">
-.networks-page {
-    max-width: 1400px;
-}
 
 .networks-page__head {
     display: flex;

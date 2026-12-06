@@ -672,7 +672,7 @@
     "templateGroup_other": "Sonstige",
     "templateCatalog": "Vorlagen-Katalog",
     "catalogURL": "Katalog-URL",
-    "catalogURLHint": "Eine templates.json im Portainer-Vorlagenformat. Leer lassen für den Standardkatalog (Lissy93/portainer-templates).",
+    "catalogURLHint": "Eine templates.json im Portainer-Vorlagenformat oder eine Arcane-registry.json. Leer lassen für den Standardkatalog (Lissy93/portainer-templates).",
     "openInEditor": "Im Editor öffnen",
     "templateSource": "Compose-Datei",
     "stackNameHint": "Auch der Ordnername auf dem Host.",
@@ -687,5 +687,6 @@
     "templateNotes": "Hinweise der Vorlage",
     "templateReviewHint": "Danach zeigt der Editor die Compose-Datei und die .env: prüfe sie, dann speichern oder deployen.",
     "templateWarning_build": "Diese Vorlage baut ihr Image aus Dateien in ihrem Repository. Dockge kopiert nur die Compose-Datei, so lässt sie sich nicht deployen.",
-    "templateWarning_repoFiles": "Diese Vorlage nutzt Dateien aus ihrem Repository (Konfigurations- oder env-Dateien). Dockge kopiert nur die Compose-Datei: lege sie selbst im Stack-Ordner ab."
+    "templateWarning_repoFiles": "Diese Vorlage nutzt Dateien aus ihrem Repository (Konfigurations- oder env-Dateien). Dockge kopiert nur die Compose-Datei: lege sie selbst im Stack-Ordner ab.",
+    "useDefaultCatalog": "Standardkatalog verwenden"
 }

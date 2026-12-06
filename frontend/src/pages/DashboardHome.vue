@@ -435,7 +435,6 @@ onBeforeUnmount(() => {
     display: flex;
     flex-direction: column;
     gap: var(--dk-space-6);
-    max-width: 1200px;
 }
 
 .home__greeting {

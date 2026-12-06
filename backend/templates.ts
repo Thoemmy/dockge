@@ -85,6 +85,10 @@ interface RawTemplate {
     hostname?: unknown;
     interactive?: unknown;
     repository?: { url?: unknown; stackfile?: unknown };
+    /** Arcane registries: the compose file and .env.example by URL */
+    composeURL?: string;
+    envURL?: string;
+    docsURL?: string;
 }
 
 interface Catalog {
@@ -165,7 +169,7 @@ function usable(t: RawTemplate): boolean {
         return typeof t.image === "string" && t.image !== "";
     }
     if (t.type === 3) {
-        return typeof t.repository?.url === "string" && typeof t.repository?.stackfile === "string";
+        return !!t.composeURL || (typeof t.repository?.url === "string" && typeof t.repository?.stackfile === "string");
     }
     return false;
 }
@@ -193,11 +197,22 @@ function summary(t: RawTemplate, id: number): TemplateSummary {
 }
 
 /**
- * The fields a template asks for
+ * The fields a template asks for: its env list, or for an Arcane template its .env.example
  * @param t Template
  * @returns Fields
  */
-function fieldsOf(t: RawTemplate): TemplateField[] {
+async function fieldsOf(t: RawTemplate): Promise<TemplateField[]> {
+    if (t.composeURL) {
+        const fields = t.envURL ? envExampleFields(await cachedText(t.envURL)) : [];
+        // Arcane keeps app data under /data/compose/<app>; in Dockge it goes in the stack's folder
+        for (const field of fields) {
+            if (field.name === "BASE_PATH" && /^\/data\/compose\//.test(field.default)) {
+                field.default = ".";
+                field.description ||= "Folder for the app's data; . is the stack's folder";
+            }
+        }
+        return fields;
+    }
     const fields: TemplateField[] = [];
     for (const raw of Array.isArray(t.env) ? t.env : []) {
         if (!raw || typeof raw !== "object" || typeof raw.name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(raw.name)) {
@@ -233,7 +248,8 @@ function fieldsOf(t: RawTemplate): TemplateField[] {
  */
 async function fetchText(url: string, maxBytes: number): Promise<string> {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT),
-        headers: { accept: "application/json, text/plain, */*" } });
+        headers: { accept: "application/json, text/plain, */*",
+            "user-agent": "Dockge" } });
     if (!res.ok) {
         throw new ValidationError(`${new URL(url).host} answered ${res.status}`);
     }
@@ -299,13 +315,70 @@ function parseCatalog(text: string): RawTemplate[] {
     try {
         data = JSON.parse(text);
     } catch (e) {
-        throw new ValidationError("The catalog isn't valid JSON");
+        throw new ValidationError(/^\s*</.test(text)
+            ? "The catalog URL returned a web page, not JSON"
+            : "The catalog isn't valid JSON");
     }
     const list = Array.isArray(data) ? data : (data as { templates?: unknown })?.templates;
     if (!Array.isArray(list)) {
-        throw new ValidationError("The catalog has no templates (expected the Portainer template format)");
+        throw new ValidationError("The catalog has no templates (expected the Portainer or Arcane template format)");
     }
-    return list.filter((t): t is RawTemplate => !!t && typeof t === "object");
+    return list.filter((t): t is Record<string, unknown> => !!t && typeof t === "object")
+        .map(t => (typeof t.compose_url === "string" ? arcaneTemplate(t) : t as RawTemplate));
+}
+
+/**
+ * A template of an Arcane registry, in the shape of a Portainer compose template
+ * @param t Template from registry.json (id, name, compose_url, env_url, icon_url, tags)
+ * @returns Template
+ */
+function arcaneTemplate(t: Record<string, unknown>): RawTemplate {
+    const https = (value: unknown) => (typeof value === "string" && /^https?:\/\//.test(value) ? value : undefined);
+    return {
+        type: 3,
+        title: typeof t.name === "string" ? t.name : t.id,
+        name: typeof t.id === "string" ? t.id : undefined,
+        description: t.description,
+        categories: Array.isArray(t.tags) ? t.tags : [],
+        logo: t.icon_url,
+        composeURL: https(t.compose_url),
+        envURL: https(t.env_url),
+        docsURL: https(t.documentation_url),
+    };
+}
+
+/**
+ * The variables of a .env.example: each with the comment lines just above it
+ * @param text .env.example
+ * @returns Fields
+ */
+export function envExampleFields(text: string): TemplateField[] {
+    const fields: TemplateField[] = [];
+    let comment: string[] = [];
+    for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (line === "") {
+            comment = [];
+            continue;
+        }
+        if (line.startsWith("#")) {
+            comment.push(line.replace(/^#+\s?/, ""));
+            continue;
+        }
+        const match = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+        if (match && !fields.some(field => field.name === match[1])) {
+            let value = match[2];
+            const quoted = value.match(/^(["'])(.*)\1$/);
+            value = quoted ? quoted[2] : value.replace(/\s+#.*$/, "");
+            fields.push({ name: match[1],
+                label: match[1],
+                description: comment.join(" ").slice(0, 300),
+                default: value,
+                preset: false });
+        }
+        comment = [];
+    }
+    return fields;
 }
 
 /**
@@ -396,10 +469,10 @@ export async function templateDetail(server: DockgeServer, id: unknown): Promise
         ...summary(t, index),
         description: plainText(t.description),
         note: plainText(t.note),
-        fields: fieldsOf(t),
+        fields: await fieldsOf(t),
         ports: t.type === 1 && Array.isArray(t.ports) ? t.ports.filter((p): p is string => typeof p === "string") : [],
         image: typeof t.image === "string" ? t.image : "",
-        source: t.type === 3 ? `${t.repository?.url}/blob/HEAD/${t.repository?.stackfile}` : "",
+        source: t.composeURL ? (t.docsURL ?? t.composeURL) : t.type === 3 ? `${t.repository?.url}/blob/HEAD/${t.repository?.stackfile}` : "",
         warnings,
     };
 }
@@ -412,17 +485,27 @@ const stackFiles = new Map<string, { at: number; text: string }>();
  * @returns compose.yaml, as the repository has it
  */
 async function stackFile(t: RawTemplate): Promise<string> {
-    const url = githubRawURL(t.repository?.url, t.repository?.stackfile);
-    const kept = stackFiles.get(url);
-    if (kept && Date.now() - kept.at < CATALOG_TTL) {
-        return kept.text;
-    }
-    const text = await fetchText(url, MAX_STACKFILE_BYTES);
+    const url = t.composeURL ?? githubRawURL(t.repository?.url, t.repository?.stackfile);
+    const text = await cachedText(url);
     try {
         yaml.parse(text);
     } catch (e) {
         throw new ValidationError("The template's compose file isn't valid YAML");
     }
+    return text;
+}
+
+/**
+ * A template's file by URL (kept for a while)
+ * @param url URL
+ * @returns Text
+ */
+async function cachedText(url: string): Promise<string> {
+    const kept = stackFiles.get(url);
+    if (kept && Date.now() - kept.at < CATALOG_TTL) {
+        return kept.text;
+    }
+    const text = await fetchText(url, MAX_STACKFILE_BYTES);
     stackFiles.set(url, { at: Date.now(),
         text });
     return text;
@@ -443,7 +526,10 @@ function composeWarnings(text: string): TemplateWarning[] {
         if (def.build) {
             warnings.add("build");
         }
-        if (def.env_file) {
+        // .env is the file Dockge writes; any other env file comes from the repository
+        const envFiles = (Array.isArray(def.env_file) ? def.env_file : def.env_file ? [ def.env_file ] : [])
+            .map(entry => (typeof entry === "string" ? entry : String((entry as { path?: unknown })?.path ?? "")));
+        if (envFiles.some(file => !/^(\.\/)?\.env$/.test(file))) {
             warnings.add("repoFiles");
         }
         for (const entry of Array.isArray(def.volumes) ? def.volumes : []) {
@@ -613,7 +699,7 @@ export async function buildTemplate(server: DockgeServer, input: BuildInput) {
         }
     }
 
-    const fields = fieldsOf(t);
+    const fields = await fieldsOf(t);
     const env = fields.map((field) => {
         const value = !field.preset && typeof values[field.name] === "string" ? values[field.name] as string : field.default;
         return envLine(field.name, value);

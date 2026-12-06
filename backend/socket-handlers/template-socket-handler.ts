@@ -1,7 +1,7 @@
 import { SocketHandler } from "../socket-handler.js";
 import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
-import { buildTemplate, BuildInput, listTemplates, setCatalogURL, templateDetail } from "../templates";
+import { buildTemplate, BuildInput, catalogURL, listTemplates, setCatalogURL, templateDetail } from "../templates";
 
 /** App templates: the main Dockge loads the catalog, the stack is created on any host from the editor */
 export class TemplateSocketHandler extends SocketHandler {
@@ -18,7 +18,10 @@ export class TemplateSocketHandler extends SocketHandler {
                     ...await listTemplates(server, fresh === true),
                 }, callback);
             } catch (e) {
-                callbackError(e, callback);
+                // The URL that failed, so the page can offer to change it
+                const url = await catalogURL().catch(() => "");
+                callbackError(e, typeof callback === "function" ? (res: object) => (callback as (res: object) => void)({ ...res,
+                    url }) : callback);
             }
         });
 

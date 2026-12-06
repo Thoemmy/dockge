@@ -672,7 +672,7 @@
     "templateGroup_other": "Other",
     "templateCatalog": "Template catalog",
     "catalogURL": "Catalog URL",
-    "catalogURLHint": "A templates.json in the Portainer template format. Leave empty for the default catalog (Lissy93/portainer-templates).",
+    "catalogURLHint": "A templates.json in the Portainer template format, or an Arcane registry.json. Leave empty for the default catalog (Lissy93/portainer-templates).",
     "openInEditor": "Open in editor",
     "templateSource": "Compose file",
     "stackNameHint": "Also the folder name on the host.",
@@ -687,5 +687,6 @@
     "templateNotes": "Notes from the template",
     "templateReviewHint": "Next, the editor shows the compose file and .env: check them, then save or deploy.",
     "templateWarning_build": "This template builds its image from files in its repository. Dockge only copies the compose file, so it won't deploy as it is.",
-    "templateWarning_repoFiles": "This template uses files from its repository (config files or env files). Dockge only copies the compose file: add them to the stack folder yourself."
+    "templateWarning_repoFiles": "This template uses files from its repository (config files or env files). Dockge only copies the compose file: add them to the stack folder yourself.",
+    "useDefaultCatalog": "Use default catalog"
 }

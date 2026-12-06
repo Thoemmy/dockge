@@ -378,9 +378,6 @@ function backup(volume: VolumeInfo) {
 </script>
 
 <style scoped lang="scss">
-.volumes-page {
-    max-width: 1400px;
-}
 
 .volumes-page__head {
     display: flex;

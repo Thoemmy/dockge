@@ -406,9 +406,6 @@ function prune() {
 </script>
 
 <style scoped lang="scss">
-.images-page {
-    max-width: 1400px;
-}
 
 .images-page__head {
     display: flex;
