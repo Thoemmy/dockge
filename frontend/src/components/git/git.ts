@@ -10,8 +10,13 @@ export interface GitRepo {
     headCommit: string | null;
     fetchedAt: string | null;
     error: string | null;
+    /** Checked for new commits every so many minutes */
+    fetchMinutes: number;
     stacks: string[];
 }
+
+/** The check intervals a repository can have, in minutes */
+export const FETCH_CHOICES = [ 1, 5, 15, 60 ];
 
 export interface GitCommit {
     oid: string;

@@ -645,5 +645,9 @@
     "externalVolumeMissing": "doesn't exist: create it first",
     "externalVolumeHint": "Made outside this stack: compose uses it, but doesn't create or remove it",
     "volumeDeclaredUnused": "no service uses it",
-    "actionFailed": "Something went wrong."
+    "actionFailed": "Something went wrong.",
+    "repoCheckInterval": "Check for new commits",
+    "everyMinutes": "Every minute | Every {0} minutes",
+    "repoCheckIntervalHint": "How often Dockge fetches the branch. Auto-deploy acts on new commits at the next check.",
+    "checksEveryMinutes": "checks every minute | checks every {0} min"
 }

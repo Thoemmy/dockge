@@ -645,5 +645,9 @@
     "externalVolumeMissing": "existiert nicht: erstelle es zuerst",
     "externalVolumeHint": "Außerhalb dieses Stacks erstellt: Compose nutzt es, erstellt oder entfernt es aber nicht",
     "volumeDeclaredUnused": "kein Service nutzt es",
-    "actionFailed": "Etwas ist schiefgelaufen."
+    "actionFailed": "Etwas ist schiefgelaufen.",
+    "repoCheckInterval": "Auf neue Commits prüfen",
+    "everyMinutes": "Jede Minute | Alle {0} Minuten",
+    "repoCheckIntervalHint": "Wie oft Dockge den Branch abruft. Auto-Deploy reagiert beim nächsten Prüfen auf neue Commits.",
+    "checksEveryMinutes": "prüft jede Minute | prüft alle {0} Min."
 }

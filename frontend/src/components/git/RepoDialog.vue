@@ -18,6 +18,13 @@
                     <span class="form-check-label">{{ $t("removeToken") }}</span>
                 </label>
             </div>
+            <div>
+                <label for="repo-interval" class="form-label">{{ $t("repoCheckInterval") }}</label>
+                <select id="repo-interval" v-model.number="fetchMinutes" class="form-select" aria-describedby="repo-interval-hint">
+                    <option v-for="minutes in FETCH_CHOICES" :key="minutes" :value="minutes">{{ $tc("everyMinutes", minutes, [ minutes ]) }}</option>
+                </select>
+                <p id="repo-interval-hint" class="repo-form__hint">{{ $t("repoCheckIntervalHint") }}</p>
+            </div>
             <p v-if="error" class="repo-form__error" role="alert">{{ error }}</p>
             <button type="submit" hidden />
         </form>
@@ -32,6 +39,7 @@
 import { getCurrentInstance, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import DkModal from "../ui/DkModal.vue";
+import { FETCH_CHOICES } from "./git";
 import type { GitRepo } from "./git";
 
 const props = defineProps<{
@@ -53,6 +61,7 @@ const url = ref(props.repo?.url ?? "");
 const branch = ref(props.repo?.branch ?? "main");
 const token = ref("");
 const removeToken = ref(false);
+const fetchMinutes = ref(props.repo?.fetchMinutes ?? 5);
 const busy = ref(false);
 const error = ref("");
 
@@ -78,7 +87,8 @@ function submit() {
         }
     };
     if (props.repo) {
-        const input: Record<string, string> = { branch: branch.value };
+        const input: Record<string, string | number> = { branch: branch.value,
+            fetchMinutes: fetchMinutes.value };
         if (removeToken.value) {
             input.token = "";
         } else if (token.value.trim()) {
@@ -88,7 +98,8 @@ function submit() {
     } else {
         root.emitAgent(props.endpoint, "gitAddRepo", { url: url.value,
             branch: branch.value,
-            token: token.value }, done);
+            token: token.value,
+            fetchMinutes: fetchMinutes.value }, done);
     }
 }
 </script>
