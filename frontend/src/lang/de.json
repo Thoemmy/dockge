@@ -696,5 +696,11 @@
     "addCatalog": "Katalog hinzufügen",
     "importFolderColumn": "Ordner im Repository",
     "importNameColumn": "Name des neuen Stacks",
-    "repoRoot": "(Wurzel des Repositorys)"
+    "repoRoot": "(Wurzel des Repositorys)",
+    "stackActionsFor": "Aktionen für {0}",
+    "restartStackNamed": "{0} neu starten",
+    "stopStackNamed": "{0} stoppen",
+    "startStackNamed": "{0} starten",
+    "moreActionsFor": "Weitere Aktionen für {0}",
+    "deleteStackNamed": "{0} löschen?"
 }

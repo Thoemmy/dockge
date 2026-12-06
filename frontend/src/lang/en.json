@@ -696,5 +696,11 @@
     "addCatalog": "Add a catalog",
     "importFolderColumn": "Folder in the repository",
     "importNameColumn": "New stack name",
-    "repoRoot": "(repository root)"
+    "repoRoot": "(repository root)",
+    "stackActionsFor": "Actions for {0}",
+    "restartStackNamed": "Restart {0}",
+    "stopStackNamed": "Stop {0}",
+    "startStackNamed": "Start {0}",
+    "moreActionsFor": "More actions for {0}",
+    "deleteStackNamed": "Delete {0}?"
 }

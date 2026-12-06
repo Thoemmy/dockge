@@ -661,6 +661,13 @@ export default {
                         this.bindTerminal();
                     }
                     this.loadGitStatus();
+                    // Opened with ?edit=1 (Edit in the Stacks table): straight to the editor
+                    if (this.$route.query.edit !== undefined && this.stack.isManagedByDockge) {
+                        const query = { ...this.$route.query };
+                        delete query.edit;
+                        this.$router.replace({ query });
+                        this.isEditMode = true;
+                    }
                 } else if (!quiet) {
                     this.$root.toastRes(res);
                 }
