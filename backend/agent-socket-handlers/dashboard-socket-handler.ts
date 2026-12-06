@@ -5,7 +5,8 @@ import { AgentSocket } from "../../common/agent-socket";
 import { getHostOverview } from "../host-overview";
 import { getActivity } from "../activity";
 import { ImageUpdateChecker } from "../image-updates";
-import { getStackDetails } from "../stack-details";
+import { getStackDetails, STATS_RANGES } from "../stack-details";
+import type { StatsRange } from "../stack-details";
 
 /** Data for the home dashboard, per host (each agent answers for its own) */
 export class DashboardSocketHandler extends AgentSocketHandler {
@@ -64,16 +65,24 @@ export class DashboardSocketHandler extends AgentSocketHandler {
             }
         });
 
-        // Uptime, restarts and the last hour of CPU and memory of a stack's containers
-        agentSocket.on("stackDetails", async (stackName : unknown, callback) => {
+        // Uptime, restarts and CPU and memory of a stack's containers over
+        // the last hour (default), 24 hours or 7 days
+        agentSocket.on("stackDetails", async (stackName : unknown, range : unknown, callback) => {
+            if (typeof range === "function") {
+                callback = range;
+                range = "1h";
+            }
             try {
                 checkLogin(socket);
                 if (typeof stackName !== "string" || stackName === "") {
                     throw new ValidationError("Stack name must be a string");
                 }
+                if (!STATS_RANGES.includes(range as StatsRange)) {
+                    throw new ValidationError("Unknown range");
+                }
                 callbackResult({
                     ok: true,
-                    details: await getStackDetails(stackName),
+                    details: await getStackDetails(stackName, range as StatsRange),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

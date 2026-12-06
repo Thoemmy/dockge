@@ -2,7 +2,12 @@
     <section class="dk-panel mb-4" aria-labelledby="stack-resources-title">
         <header class="dk-panel__head">
             <h2 id="stack-resources-title" class="dk-panel__title">{{ $t("resources") }}</h2>
-            <span class="dk-panel__hint resources__hint">{{ $t("lastHourEvery", [ details.interval ]) }}</span>
+            <span class="dk-panel__hint resources__hint">{{ hint }}</span>
+            <div class="resources__view resources__range" role="group" :aria-label="$t('timeRange')">
+                <button v-for="item in ranges" :key="item.value" type="button" :class="{ active: range === item.value }" :aria-pressed="range === item.value" :title="item.title" @click="range = item.value">
+                    {{ item.label }}
+                </button>
+            </div>
             <div v-if="hasData" class="resources__view" role="group" :aria-label="$t('view')">
                 <button type="button" :class="{ active: view === 'chart' }" :aria-pressed="view === 'chart'" @click="view = 'chart'">
                     <font-awesome-icon icon="chart-line" aria-hidden="true" /> {{ $t("chart") }}
@@ -15,7 +20,8 @@
 
         <p v-if="!details.loaded" class="dk-panel__empty">{{ $t("loading") }}</p>
         <p v-else-if="!hasData" class="dk-panel__empty">
-            {{ ctx.active ? $t("noSamplesYet", [ details.interval ]) : $t("noSamplesStopped") }}
+            <template v-if="range !== '1h'">{{ $t("noStatsForRange") }}</template>
+            <template v-else>{{ ctx.active ? $t("noSamplesYet", [ details.interval ]) : $t("noSamplesStopped") }}</template>
         </p>
 
         <div v-else-if="view === 'chart'" class="resources dk-panel__body">
@@ -73,26 +79,60 @@
 
 <script setup lang="ts">
 /**
- * CPU and memory of each service over the last hour, as two line charts
- * or as a table of now, average and peak.
+ * CPU and memory of each service over the last hour, 24 hours or 7 days,
+ * as two line charts or as a table of now, average and peak. The long
+ * ranges show 5-minute or hourly averages; their peaks come from every
+ * sample.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ResourceChart from "./ResourceChart.vue";
 import type { ChartSeries } from "./ResourceChart.vue";
 import { useStackContext } from "./context";
 import { formatBytes, useStackDetails } from "./stackDetails";
-import type { StatSample } from "./stackDetails";
+import type { StatSample, StatsRange } from "./stackDetails";
 
 const ctx = useStackContext();
 const { t } = useI18n();
-const { details } = useStackDetails(ctx);
+
+// The chosen range is remembered in this browser
+const RANGE_KEY = "dockgeStatsRange";
+const stored = localStorage.getItem(RANGE_KEY);
+const range = ref<StatsRange>(stored === "24h" || stored === "7d" ? stored : "1h");
+watch(range, value => localStorage.setItem(RANGE_KEY, value));
+
+const { details } = useStackDetails(ctx, range);
+
+const ranges = computed(() => [
+    { value: "1h" as const,
+        label: t("range1h"),
+        title: t("rangeLastHour") },
+    { value: "24h" as const,
+        label: t("range24h"),
+        title: t("rangeLast24Hours") },
+    { value: "7d" as const,
+        label: t("range7d"),
+        title: t("rangeLast7Days") },
+]);
+
+const hint = computed(() => {
+    if (range.value === "24h") {
+        return t("statsHint24h");
+    }
+    if (range.value === "7d") {
+        return t("statsHint7d");
+    }
+    return t("lastHourEvery", [ details.value.interval ]);
+});
 
 const view = ref<"chart" | "table">("chart");
 
 /** Series slots 1–8; with more services, the first seven and "Other" (slot 0, grey) */
 const SLOTS = 8;
 const HOUR = 60 * 60 * 1000;
+const SPAN = { "1h": HOUR,
+    "24h": 24 * HOUR,
+    "7d": 7 * 24 * HOUR };
 
 /**
  * CPU as text
@@ -186,7 +226,9 @@ const chart = computed(() => {
     const byTime = (list: StatSample[]) => new Map(list.map(sample => [ sample[0], sample ]));
     const maps = Object.fromEntries(Object.entries(history).map(([ name, list ]) => [ name, byTime(list) ]));
 
-    const series = (field: 1 | 2): ChartSeries[] => groups.value.map(group => ({
+    // Fields 3 and 4: the peaks of a block; a plain sample is its own peak
+    const value = (sample: StatSample, field: 1 | 2 | 3 | 4) => (field > 2 ? sample[field] ?? sample[field - 2] : sample[field]) as number;
+    const series = (field: 1 | 2 | 3 | 4): ChartSeries[] => groups.value.map(group => ({
         key: group.key,
         label: group.label,
         color: group.color,
@@ -195,7 +237,7 @@ const chart = computed(() => {
             for (const name of group.containers) {
                 const sample = maps[name]?.get(time);
                 if (sample) {
-                    sum = (sum ?? 0) + sample[field];
+                    sum = (sum ?? 0) + value(sample, field);
                 }
             }
             return sum;
@@ -204,23 +246,27 @@ const chart = computed(() => {
 
     const cpu = series(1);
     const memory = series(2);
+    const cpuPeak = series(3);
+    const memoryPeak = series(4);
     const last = times.length - 1;
     const sumLast = (list: ChartSeries[]) => list.reduce((total, item) => total + (item.values[last] ?? 0), 0);
     const to = Math.max(Date.now(), times[last] ?? 0);
 
     return {
         times,
-        from: to - HOUR,
+        from: to - SPAN[details.value.range ?? "1h"],
         to,
         cpu,
         memory,
+        cpuPeak,
+        memoryPeak,
         cpuNow: last >= 0 ? sumLast(cpu) : undefined,
         memoryNow: last >= 0 ? sumLast(memory) : undefined,
     };
 });
 
 const table = computed(() => {
-    const { cpu, memory } = chart.value;
+    const { cpu, memory, cpuPeak, memoryPeak } = chart.value;
     const last = chart.value.times.length - 1;
     const stats = (values: (number | null)[]) => {
         const real = values.filter((value): value is number => value !== null);
@@ -233,15 +279,17 @@ const table = computed(() => {
     return cpu.map((item, index) => {
         const c = stats(item.values);
         const m = stats(memory[index].values);
+        const cp = stats(cpuPeak[index].values);
+        const mp = stats(memoryPeak[index].values);
         return {
             key: item.key,
             label: item.label,
             color: item.color,
             cpuNow: c.now,
             cpuAverage: c.average,
-            cpuPeak: c.peak,
+            cpuPeak: cp.peak,
             memoryNow: m.now,
-            memoryPeak: m.peak,
+            memoryPeak: mp.peak,
         };
     });
 });
@@ -295,9 +343,16 @@ const table = computed(() => {
     }
 }
 
-// Without the hint (phones), the switch keeps to the right
+.resources__range button {
+    min-width: 34px;
+    white-space: nowrap;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+
+// Without the hint (phones), the switches keep to the right
 @media (max-width: 575.98px) {
-    .resources__view {
+    .resources__range {
         margin-left: auto;
     }
 }
