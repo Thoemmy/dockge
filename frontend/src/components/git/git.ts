@@ -34,6 +34,23 @@ export interface StackGitStatus {
     drift: boolean;
     newCommits: GitCommit[];
     changedFiles: string[];
+    autoDeploy: boolean;
+    backupFirst: boolean;
+    lastAuto: AutoResult | null;
+    /** Git's folder has a .env.example */
+    envExample: boolean;
+    /** Variables .env.example lists that neither .env nor global.env sets */
+    envMissing: string[];
+}
+
+/** What the last auto-deploy did, or why it waits */
+export interface AutoResult {
+    at: string;
+    commit: string;
+    result: "deployed" | "synced" | "waiting" | "failed";
+    /** waiting: "drift" or "env"; failed: the error */
+    reason?: string;
+    missing?: string[];
 }
 
 /** What the stack list carries per stack */
@@ -41,6 +58,8 @@ export interface GitSummary {
     behind: boolean;
     drift: boolean;
     error: boolean;
+    /** Auto-deploy is on */
+    auto?: boolean;
 }
 
 export interface GitFolder {

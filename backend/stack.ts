@@ -231,6 +231,40 @@ export class Stack {
         return exitCode;
     }
 
+    /**
+     * Deploy without a user, e.g. a Git auto-deploy: the output goes to the
+     * stack's compose terminal for anyone watching it
+     * @param socket A socket to show the output to, if any
+     * @param backup Stop the stack and back up its volumes first; if the
+     * backup fails, the stack is started again as it was and nothing is deployed
+     * @returns Exit code
+     */
+    async deployUnattended(socket : DockgeSocket | undefined, backup = false) : Promise<number> {
+        const terminalName = getComposeTerminalName(socket?.endpoint ?? "", this.name);
+        if (backup) {
+            const volumes = await volumesOfStack(this.server, this.name);
+            if (volumes.length > 0) {
+                const exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("stop"), this.path);
+                if (exitCode !== 0) {
+                    throw new Error("Failed to stop for the backup");
+                }
+                try {
+                    for (const volume of volumes) {
+                        await backupVolume(this.server, socket, terminalName, volume.name, "before-deploy", this.name);
+                    }
+                } catch (e) {
+                    await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("start"), this.path);
+                    throw e;
+                }
+            }
+        }
+        const exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("up", "-d", "--remove-orphans"), this.path);
+        if (exitCode !== 0) {
+            throw new Error("Failed to deploy");
+        }
+        return exitCode;
+    }
+
     async delete(socket: DockgeSocket) : Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("down", "--remove-orphans"), this.path);

@@ -210,7 +210,8 @@ function remove(item: VolumeBackup) {
     font-weight: 500;
 }
 
-.volume-backup__reason--before-update {
+.volume-backup__reason--before-update,
+.volume-backup__reason--before-deploy {
     background: color-mix(in srgb, var(--dk-color-accent) 18%, transparent);
     color: var(--dk-color-accent-text);
 }

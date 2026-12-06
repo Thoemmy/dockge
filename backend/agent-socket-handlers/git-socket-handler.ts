@@ -171,6 +171,22 @@ export class GitSocketHandler extends AgentSocketHandler {
             }
         });
 
+        // Auto-deploy on or off, with or without a backup first
+        agentSocket.on("gitSetAutoDeploy", async (name : unknown, options : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                const stack = stackName(name);
+                const { autoDeploy, backupFirst } = (typeof options === "object" && options !== null ? options : {}) as { autoDeploy?: unknown; backupFirst?: unknown };
+                await sync().setAutoDeploy(stack, autoDeploy === true, backupFirst === true);
+                await recordUserActivity(socket, stack, autoDeploy === true ? "git_auto_on" : "git_auto_off");
+                server.sendStackList();
+                callbackResult({ ok: true,
+                    status: await sync().stackStatus(stack) }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
         agentSocket.on("gitStackDiff", async (name : unknown, callback) => {
             try {
                 checkLogin(socket);

@@ -50,7 +50,10 @@
             <ul v-else class="git-stacks">
                 <li v-for="name in repo.stacks" :key="name" class="git-stack">
                     <router-link :to="stackLink(name, endpoint)" class="git-stack__name">{{ name }}</router-link>
-                    <GitStatePill v-if="summaryOf(name)" :summary="summaryOf(name)!" />
+                    <span class="git-stack__state">
+                        <span v-if="summaryOf(name)?.auto" class="git-repo__chip git-stack__auto"><font-awesome-icon icon="rotate" aria-hidden="true" /> {{ $t("autoDeployChip") }}</span>
+                        <GitStatePill v-if="summaryOf(name)" :summary="summaryOf(name)!" />
+                    </span>
                 </li>
             </ul>
         </section>
@@ -296,6 +299,16 @@ function summaryOf(name: string): GitSummary | undefined {
     & + & {
         border-top: 1px solid var(--dk-color-border);
     }
+}
+
+.git-stack__state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+}
+
+.git-stack__auto {
+    font-family: inherit;
 }
 
 .git-stack__name {
