@@ -761,5 +761,15 @@
     "deleteVolumeFolderMsg": "Delete {0} and everything in it? It can't be undone.",
     "deleteVolumeFileMsg": "Delete {0}? It can't be undone.",
     "volumeCreated": "Volume created",
-    "envFileEmpty": "The .env file is empty."
+    "envFileEmpty": "The .env file is empty.",
+    "timeRange": "Time range",
+    "range1h": "1 h",
+    "range24h": "24 h",
+    "range7d": "7 d",
+    "rangeLastHour": "Last hour",
+    "rangeLast24Hours": "Last 24 hours",
+    "rangeLast7Days": "Last 7 days",
+    "statsHint24h": "Last 24 hours · 5-minute averages",
+    "statsHint7d": "Last 7 days · hourly averages",
+    "noStatsForRange": "No data for this range yet. Dockge keeps 5-minute averages for 7 days, from the time it runs."
 }

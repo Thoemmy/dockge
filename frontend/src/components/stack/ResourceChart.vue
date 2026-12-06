@@ -56,7 +56,7 @@
                 :style="{ left: x(times[hover]) + 'px' }"
                 aria-hidden="true"
             >
-                <div class="chart__tip-time">{{ timeLabel(times[hover]) }}</div>
+                <div class="chart__tip-time">{{ tipLabel(times[hover]) }}</div>
                 <div v-for="row in hoverRows" :key="row.key" class="chart__tip-row">
                     <span class="chart__key" :style="{ background: `var(--dk-chart-${row.color})` }" />
                     <b>{{ row.v === null ? "—" : format(row.v) }}</b>
@@ -184,6 +184,37 @@ function timeLabel(time: number) {
     });
 }
 
+/** Charts longer than a few hours name the day too */
+const long = computed(() => props.to - props.from > 3 * 60 * 60 * 1000);
+
+/**
+ * A time on the axis: "14:05"; over several days the day, "Mon 14:00"
+ * @param time ms
+ * @returns Text
+ */
+function axisLabel(time: number) {
+    if (props.to - props.from > 2 * 24 * 60 * 60 * 1000) {
+        return new Date(time).toLocaleDateString(locale.value, { weekday: "short",
+            day: "numeric" });
+    }
+    return timeLabel(time);
+}
+
+/**
+ * A time in the tooltip: with the day on long charts
+ * @param time ms
+ * @returns Text
+ */
+function tipLabel(time: number) {
+    if (!long.value) {
+        return timeLabel(time);
+    }
+    return new Date(time).toLocaleString(locale.value, { weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false });
+}
+
 const xTicks = computed(() => {
     const span = props.to - props.from;
     const count = width.value < 360 ? 2 : 4;
@@ -191,7 +222,7 @@ const xTicks = computed(() => {
         const time = props.from + span * index / count;
         return {
             t: time,
-            label: index === count ? t("now") : timeLabel(time),
+            label: index === count ? t("now") : axisLabel(time),
             anchor: index === 0 ? "start" : index === count ? "end" : "middle",
         };
     });

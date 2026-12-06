@@ -761,5 +761,15 @@
     "deleteVolumeFolderMsg": "{0} mit allem Inhalt löschen? Das lässt sich nicht rückgängig machen.",
     "deleteVolumeFileMsg": "{0} löschen? Das lässt sich nicht rückgängig machen.",
     "volumeCreated": "Volume erstellt",
-    "envFileEmpty": "Die .env-Datei ist leer."
+    "envFileEmpty": "Die .env-Datei ist leer.",
+    "timeRange": "Zeitraum",
+    "range1h": "1 h",
+    "range24h": "24 h",
+    "range7d": "7 T",
+    "rangeLastHour": "Letzte Stunde",
+    "rangeLast24Hours": "Letzte 24 Stunden",
+    "rangeLast7Days": "Letzte 7 Tage",
+    "statsHint24h": "Letzte 24 Stunden · 5-Minuten-Mittelwerte",
+    "statsHint7d": "Letzte 7 Tage · Stundenmittelwerte",
+    "noStatsForRange": "Für diesen Zeitraum gibt es noch keine Daten. Dockge speichert 5-Minuten-Mittelwerte 7 Tage lang, ab dem Zeitpunkt, an dem es läuft."
 }

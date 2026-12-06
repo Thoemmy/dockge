@@ -1,17 +1,26 @@
 /**
- * Uptime, restarts and the last hour of CPU and memory of a stack's
- * containers (the agent event stackDetails, backend/stack-details.ts).
+ * Uptime, restarts and CPU and memory of a stack's containers over the
+ * last hour, 24 hours or 7 days (the agent event stackDetails,
+ * backend/stack-details.ts).
  *
  * The services table and the Resources panel both read it: one request
- * every 30 seconds per open stack, shared by everyone who uses it, and one
- * more right after a container changes state, so a restart shows at once.
+ * every 30 seconds per open stack and range (every minute for the long
+ * ranges), shared by everyone who uses it, and one more right after a
+ * container changes state, so a restart shows at once.
  */
 import { computed, getCurrentInstance, onBeforeUnmount, reactive, watch } from "vue";
+import type { Ref } from "vue";
 import type { StackContext } from "./context";
 import { i18n } from "../../i18n";
 
-/** One sample: time (ms), CPU percent, memory bytes */
-export type StatSample = [ number, number, number ];
+/**
+ * One sample: time (ms), CPU percent, memory bytes; for the 24 h and 7 d
+ * ranges the averages of a block, then its CPU and memory peaks
+ */
+export type StatSample = [ number, number, number ] | [ number, number, number, number, number ];
+
+/** How far back the charts go */
+export type StatsRange = "1h" | "24h" | "7d";
 
 export interface ContainerDetails {
     name: string;
@@ -28,12 +37,15 @@ export interface ContainerDetails {
 export interface StackDetailsData {
     containers: ContainerDetails[];
     history: Record<string, StatSample[]>;
-    /** Seconds between samples */
+    /** Seconds between two points: a sample, or a block */
     interval: number;
+    range: StatsRange;
     loaded: boolean;
 }
 
 const POLL_MS = 30 * 1000;
+/** The 24 h and 7 d points change every 5 minutes at most */
+const POLL_LONG_MS = 60 * 1000;
 
 interface Entry {
     data: StackDetailsData;
@@ -50,10 +62,10 @@ const entries = reactive(new Map<string, Entry>());
  * @param ctx Stack page context
  * @returns Details and a refresh function
  */
-export function useStackDetails(ctx: StackContext) {
+export function useStackDetails(ctx: StackContext, range?: Ref<StatsRange>) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const root = getCurrentInstance()?.proxy?.$root as any;
-    const key = computed(() => `${ctx.endpoint}\n${ctx.stack.name ?? ""}`);
+    const key = computed(() => `${ctx.endpoint}\n${ctx.stack.name ?? ""}\n${range?.value ?? "1h"}`);
 
     /**
      * Ask the agent now, then again after POLL_MS
@@ -64,19 +76,19 @@ export function useStackDetails(ctx: StackContext) {
         if (!entry || entry.busy) {
             return;
         }
-        const [ endpoint, name ] = k.split("\n");
+        const [ endpoint, name, which ] = k.split("\n");
         if (!name) {
             return;
         }
         clearTimeout(entry.timer);
         entry.busy = true;
-        root.emitAgent(endpoint, "stackDetails", name, (res: { ok: boolean; details?: Omit<StackDetailsData, "loaded"> }) => {
+        root.emitAgent(endpoint, "stackDetails", name, which, (res: { ok: boolean; details?: Omit<StackDetailsData, "loaded"> }) => {
             entry.busy = false;
             if (res.ok && res.details) {
                 Object.assign(entry.data, res.details, { loaded: true });
             }
             if (entries.get(k) === entry && entry.users > 0) {
-                entry.timer = setTimeout(() => load(k), POLL_MS);
+                entry.timer = setTimeout(() => load(k), which === "1h" ? POLL_MS : POLL_LONG_MS);
             }
         });
     }
@@ -93,6 +105,7 @@ export function useStackDetails(ctx: StackContext) {
                     containers: [],
                     history: {},
                     interval: 30,
+                    range: "1h",
                     loaded: false,
                 },
                 users: 0,
@@ -143,6 +156,7 @@ export function useStackDetails(ctx: StackContext) {
         containers: [],
         history: {},
         interval: 30,
+        range: "1h",
         loaded: false,
     };
 
