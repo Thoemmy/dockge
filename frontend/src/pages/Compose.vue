@@ -93,7 +93,8 @@ import {
     getCombinedTerminalName,
     getComposeTerminalName,
     PROGRESS_TERMINAL_ROWS,
-    RUNNING
+    RUNNING,
+    withManagedFlag
 } from "../../../common/util-common";
 import { parseDocument, Document } from "yaml";
 import StackHeader from "../components/stack/StackHeader.vue";
@@ -641,7 +642,7 @@ export default {
             }
             this.$root.emitAgent(this.endpoint, "getStack", this.stack.name, (res) => {
                 if (res.ok) {
-                    this.stack = res.stack;
+                    this.stack = withManagedFlag(res.stack);
                     this.hostFiles = {
                         yaml: res.stack.composeYAML ?? "",
                         env: res.stack.composeENV ?? "",

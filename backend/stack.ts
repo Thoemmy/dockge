@@ -87,6 +87,8 @@ export class Stack {
             status: this._status,
             tags: [],
             isManagedByHoutama: this.isManagedByHoutama,
+            // The name before the rename, for Dockge (and older Houtama) instances this one is an agent of
+            isManagedByDockge: this.isManagedByHoutama,
             composeFileName: this._composeFileName,
             endpoint,
             git: GitSync.instance?.summaryOf(this.name),

@@ -106,7 +106,7 @@
     "connecting": "正在連線",
     "agentOffline": "離線",
     "Lost connection to the socket server. Reconnecting...": "與伺服器斷線。正在重新連線...",
-    "houtamaAgent": "Dockge代理 | Dockge代理",
+    "houtamaAgent": "Houtama代理 | Houtama代理",
     "Saved": "已儲存",
     "Switch to sh": "切換到 sh",
     "NoNetworksAvailable": "沒有可以使用的網路。您需要先在右側新增內部網路或啟用外部網路。",

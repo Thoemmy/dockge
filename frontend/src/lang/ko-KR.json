@@ -24,7 +24,7 @@
     "saveStackDraft": "저장",
     "notAvailableShort": "N/A",
     "deleteStackMsg": "정말로 이 스택을 삭제하시겠습니까?",
-    "stackNotManagedByMsg": "이 스택은 Dockge에 의해 관리되지 않아요.",
+    "stackNotManagedByMsg": "이 스택은 Houtama에 의해 관리되지 않아요.",
     "primaryHostname": "주 호스트명",
     "general": "일반",
     "container": "컨테이너",
