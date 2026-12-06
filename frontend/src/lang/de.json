@@ -576,7 +576,6 @@
     "stoppedWithError": "Gestoppt oder abgestürzt",
     "notStarted": "Nicht gestartet",
     "needsAttentionSub": "Eingeschränkt, gestoppt, Git oder Updates",
-    "envMissingVars": "In {file} fehlen Variablen, die {example} nennt:",
     "editEnv": ".env bearbeiten",
     "envAllSet": "Alle Variablen aus {example} sind gesetzt.",
     "autoDeploy": "Auto-Deploy",
@@ -595,5 +594,8 @@
     "activity_git_auto_failed": "Auto-Deploy fehlgeschlagen",
     "activity_git_auto_on": "Auto-Deploy eingeschaltet",
     "activity_git_auto_off": "Auto-Deploy ausgeschaltet",
-    "backupReason_before-deploy": "vor Deploy"
+    "backupReason_before-deploy": "vor Deploy",
+    "envMissingCount": "{count} Variable aus {example} fehlt in {file}: | {count} Variablen aus {example} fehlen in {file}:",
+    "andMoreVars": "+{0} weitere",
+    "autoWaitingEnvMany": "Deploy von {0} wartet: in .env fehlen {1} Variablen (oben aufgelistet)"
 }

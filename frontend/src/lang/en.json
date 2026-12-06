@@ -576,7 +576,6 @@
     "stoppedWithError": "Stopped or crashed",
     "notStarted": "Not started",
     "needsAttentionSub": "Degraded, stopped, Git or updates",
-    "envMissingVars": "{file} misses variables that {example} lists:",
     "editEnv": "Edit .env",
     "envAllSet": "All variables from {example} are set.",
     "autoDeploy": "Auto-deploy",
@@ -595,5 +594,8 @@
     "activity_git_auto_failed": "auto-deploy failed",
     "activity_git_auto_on": "auto-deploy turned on",
     "activity_git_auto_off": "auto-deploy turned off",
-    "backupReason_before-deploy": "before deploy"
+    "backupReason_before-deploy": "before deploy",
+    "envMissingCount": "{count} variable that {example} lists is missing from {file}: | {count} variables that {example} lists are missing from {file}:",
+    "andMoreVars": "+{0} more",
+    "autoWaitingEnvMany": "Waiting to deploy {0}: {1} variables are missing from .env (listed above)"
 }

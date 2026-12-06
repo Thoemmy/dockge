@@ -47,16 +47,18 @@
 
             <div v-if="status.envExample" class="stack-git__env" :class="{ 'stack-git__env--missing': status.envMissing.length > 0 }">
                 <template v-if="status.envMissing.length > 0">
-                    <font-awesome-icon icon="triangle-exclamation" aria-hidden="true" />
-                    <span>
-                        <i18n-t keypath="envMissingVars" tag="span">
+                    <font-awesome-icon icon="triangle-exclamation" class="stack-git__env-icon" aria-hidden="true" />
+                    <div class="stack-git__env-text">
+                        <i18n-t keypath="envMissingCount" :plural="status.envMissing.length" tag="p" class="stack-git__env-title">
+                            <template #count>{{ status.envMissing.length }}</template>
                             <template #file><code>.env</code></template>
                             <template #example><code>.env.example</code></template>
                         </i18n-t>
-                        <span class="stack-git__vars">
-                            <code v-for="key in status.envMissing" :key="key" class="stack-git__var">{{ key }}</code>
-                        </span>
-                    </span>
+                        <div class="stack-git__vars">
+                            <code v-for="key in shownMissing" :key="key" class="stack-git__var">{{ key }}</code>
+                            <button v-if="hiddenMissing > 0" type="button" class="stack-git__more" @click="showAllMissing = true">{{ $t("andMoreVars", [ hiddenMissing ]) }}</button>
+                        </div>
+                    </div>
                     <router-link :to="{ query: { tab: 'env' } }" class="stack-git__env-link">{{ $t("editEnv") }}</router-link>
                 </template>
                 <template v-else>
@@ -146,6 +148,16 @@ const confirmDeploy = ref(false);
 const showUnlink = ref(false);
 const savingAuto = ref(false);
 
+// Long lists of missing variables show the first few until expanded
+const MISSING_SHOWN = 8;
+const showAllMissing = ref(false);
+const shownMissing = computed(() => {
+    const missing = status.value?.envMissing ?? [];
+    // Hiding only one or two saves nothing
+    return showAllMissing.value || missing.length <= MISSING_SHOWN + 2 ? missing : missing.slice(0, MISSING_SHOWN);
+});
+const hiddenMissing = computed(() => (status.value?.envMissing.length ?? 0) - shownMissing.value.length);
+
 /** The last auto-deploy, or why it waits, in words */
 const autoText = computed(() => {
     const last = status.value?.lastAuto;
@@ -158,7 +170,14 @@ const autoText = computed(() => {
         case "deployed": return t("autoDeployed", [ commit, when ]);
         case "synced": return t("autoSyncedOnly", [ commit, when ]);
         case "failed": return t("autoFailed", [ commit, last.reason ?? "" ]);
-        default: return last.reason === "env" ? t("autoWaitingEnv", [ commit, (last.missing ?? []).join(", ") ]) : t("autoWaitingDrift", [ commit ]);
+        default: {
+            if (last.reason !== "env") {
+                return t("autoWaitingDrift", [ commit ]);
+            }
+            // A few names fit the sentence; more are listed above
+            const missing = last.missing ?? [];
+            return missing.length <= 3 ? t("autoWaitingEnv", [ commit, missing.join(", ") ]) : t("autoWaitingEnvMany", [ commit, missing.length ]);
+        }
     }
 });
 const autoIcon = computed(() => ({ deployed: "check",
@@ -312,6 +331,8 @@ function unlink() {
 }
 
 .stack-git__env--missing {
+    flex-wrap: nowrap;
+    align-items: flex-start;
     padding: var(--dk-space-2) var(--dk-space-3);
     border-radius: var(--dk-radius-sm);
     background: color-mix(in srgb, var(--dk-color-status-warning) 14%, transparent);
@@ -321,11 +342,38 @@ function unlink() {
     }
 }
 
+.stack-git__env-icon {
+    flex: none;
+    margin-top: 3px;
+}
+
+.stack-git__env-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.stack-git__env-title {
+    margin: 0 0 var(--dk-space-1);
+}
+
 .stack-git__vars {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    margin-left: var(--dk-space-1);
+}
+
+.stack-git__more {
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--dk-radius-sm);
+    background: none;
+    color: var(--dk-color-accent-text);
+    font-size: var(--dk-font-size-xs);
+    font-weight: 500;
+
+    &:hover {
+        text-decoration: underline;
+    }
 }
 
 .stack-git__var {
