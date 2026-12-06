@@ -5,12 +5,12 @@
                 <router-link to="/stacks" class="mobile-back">
                     <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("stacks") }}
                 </router-link>
-                <StackToolbar v-if="stack.isManagedByDockge && !isEditMode && !processing" layout="menu" />
+                <StackToolbar v-if="stack.isManagedByHoutama && !isEditMode && !processing" layout="menu" />
             </div>
 
             <StackHeader />
 
-            <template v-if="stack.isManagedByDockge">
+            <template v-if="stack.isManagedByHoutama">
                 <!-- Viewing: tabs -->
                 <template v-if="!isEditMode">
                     <StackTabs />
@@ -54,12 +54,12 @@
                 <StackEditor v-if="isEditMode" />
             </template>
 
-            <div v-if="!stack.isManagedByDockge && !processing" class="dk-panel dk-panel__body">
-                {{ $t("stackNotManagedByDockgeMsg") }}
+            <div v-if="!stack.isManagedByHoutama && !processing" class="dk-panel dk-panel__body">
+                {{ $t("stackNotManagedByMsg") }}
             </div>
 
             <!-- Phones: the main actions, pinned at the bottom in place of the tab bar -->
-            <StackToolbar v-if="$root.isMobile && stack.isManagedByDockge" layout="bar" class="action-bar" />
+            <StackToolbar v-if="$root.isMobile && stack.isManagedByHoutama" layout="bar" class="action-bar" />
 
             <UpdateDialog v-model="showUpdateDialog" :stack-name="stack.name ?? ''" :volumes="updateVolumes" @confirm="runUpdate" />
 
@@ -415,7 +415,7 @@ export default {
                 name: this.$root.stackNameTemplate || "",
                 composeYAML,
                 composeENV,
-                isManagedByDockge: true,
+                isManagedByHoutama: true,
                 endpoint: this.$root.endpointTemplate || "",
             };
             this.$root.stackNameTemplate = "";
@@ -511,7 +511,7 @@ export default {
          * @returns {object[]} Commands, see components/palette/commands.ts
          */
         paletteCommands() {
-            if (!this.stack.isManagedByDockge || this.processing) {
+            if (!this.stack.isManagedByHoutama || this.processing) {
                 return [];
             }
 
@@ -655,7 +655,7 @@ export default {
                     }
                     this.loadGitStatus();
                     // Opened with ?edit=1 (Edit in the Stacks table): straight to the editor
-                    if (this.$route.query.edit !== undefined && this.stack.isManagedByDockge) {
+                    if (this.$route.query.edit !== undefined && this.stack.isManagedByHoutama) {
                         const query = { ...this.$route.query };
                         delete query.edit;
                         this.$router.replace({ query });

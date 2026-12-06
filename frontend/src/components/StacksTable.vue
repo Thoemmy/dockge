@@ -30,7 +30,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="row in rows" :key="row.key" :class="{ 'stacks-table__row--dim': !row.stack.isManagedByDockge }" @click="open(row, $event)">
+                    <tr v-for="row in rows" :key="row.key" :class="{ 'stacks-table__row--dim': !row.stack.isManagedByHoutama }" @click="open(row, $event)">
                         <th scope="row" class="stacks-table__name">
                             <router-link :to="row.url">{{ row.stack.name }}</router-link>
                         </th>
@@ -51,7 +51,7 @@
                         </td>
                         <td v-if="$root.agentCount > 1">{{ row.host }}</td>
                         <td class="stacks-table__actions">
-                            <StackRowActions v-if="row.stack.isManagedByDockge" :stack="row.stack" :url="row.url" />
+                            <StackRowActions v-if="row.stack.isManagedByHoutama" :stack="row.stack" :url="row.url" />
                         </td>
                     </tr>
                 </tbody>
@@ -86,7 +86,7 @@ interface ListStack {
     name: string;
     endpoint?: string;
     status: number;
-    isManagedByDockge: boolean;
+    isManagedByHoutama: boolean;
     git?: GitSummary;
 }
 
@@ -238,8 +238,8 @@ const rows = computed(() => {
     });
     return list.sort((a, b) => {
         // Stacks Houtama doesn't manage last
-        if (a.stack.isManagedByDockge !== b.stack.isManagedByDockge) {
-            return a.stack.isManagedByDockge ? -1 : 1;
+        if (a.stack.isManagedByHoutama !== b.stack.isManagedByHoutama) {
+            return a.stack.isManagedByHoutama ? -1 : 1;
         }
         const x = sortValue(a);
         const y = sortValue(b);

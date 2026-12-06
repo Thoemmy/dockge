@@ -1,12 +1,12 @@
 <template>
-    <router-link :to="url" :class="{ dim: !stack.isManagedByDockge, detailed }" class="item">
+    <router-link :to="url" :class="{ dim: !stack.isManagedByHoutama, detailed }" class="item">
         <DkStatus v-if="degraded" state="degraded" hide-label class="item__status" />
         <DkStatus v-else :status="stack.status" hide-label class="item__status" />
         <span class="item__text">
             <span class="item__name">{{ stack.name }}<GitStatePill v-if="stack.git" :summary="stack.git" compact class="item__git" /></span>
             <span v-if="detailed" class="item__sub">{{ subtitle }}</span>
         </span>
-        <template v-if="!detailed && stack.isManagedByDockge">
+        <template v-if="!detailed && stack.isManagedByHoutama">
             <span class="item__meta" :title="$t('containersUp')">{{ containersText }}</span>
             <span class="item__meta item__cpu" :title="$t('cpu')">{{ cpuText }}</span>
         </template>
@@ -83,7 +83,7 @@ export default {
                     text += ` · ${this.$t("cpuPercent", [ summary.cpu.toFixed(1) ])}`;
                 }
             }
-            return this.stack.isManagedByDockge ? text : `${text} · ${this.$t("notManaged")}`;
+            return this.stack.isManagedByHoutama ? text : `${text} · ${this.$t("notManaged")}`;
         },
     },
 };

@@ -24,7 +24,7 @@
     "saveStackDraft": "Сохранить",
     "notAvailableShort": "Н/Д",
     "deleteStackMsg": "Вы уверены что хотите удалить этот стек?",
-    "stackNotManagedByDockgeMsg": "Данный стек не управляется Houtama.",
+    "stackNotManagedByMsg": "Данный стек не управляется Houtama.",
     "primaryHostname": "Имя хоста",
     "general": "Основные",
     "container": "Контейнер | Контейнеры",
@@ -109,8 +109,8 @@
     "agentAddedSuccessfully": "Агент успешно добавлен.",
     "removeAgent": "Удалить агента",
     "removeAgentMsg": "Вы уверены, что хотите удалить этого агента?",
-    "dockgeAgent": "Агент Houtama | Агенты Houtama",
-    "dockgeURL": "URL-адрес Houtama (например: http://127.0.0.1:5001)",
+    "houtamaAgent": "Агент Houtama | Агенты Houtama",
+    "houtamaURL": "URL-адрес Houtama (например: http://127.0.0.1:5001)",
     "agentRemovedSuccessfully": "Агент успешно удален.",
     "LongSyntaxNotSupported": "Длинный синтаксис здесь не поддерживается. Пожалуйста, используйте редактор YAML."
 }

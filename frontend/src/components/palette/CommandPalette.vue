@@ -86,7 +86,7 @@ interface StackItem {
     name: string;
     endpoint?: string;
     status?: number;
-    isManagedByDockge?: boolean;
+    isManagedByHoutama?: boolean;
 }
 
 const { t } = useI18n();
