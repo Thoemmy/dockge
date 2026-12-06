@@ -93,12 +93,21 @@ interface RawTemplate {
 
 interface Catalog {
     url: string;
+    /** The catalog's own name, when it gives one (Arcane registries do) */
+    name?: string;
     fetchedAt: number;
     templates: RawTemplate[];
 }
 
-let catalog: Catalog | undefined;
-let loading: Promise<Catalog> | undefined;
+/** A catalog in the list the page switches between */
+export interface CatalogEntry {
+    url: string;
+    name: string;
+    isDefault: boolean;
+}
+
+const catalogs = new Map<string, Catalog>();
+const loading = new Map<string, Promise<Catalog>>();
 
 const GROUP_WORDS: [ TemplateGroup, RegExp ][] = [
     [ "dev", /develop|database|programming|dev tools|\bcode\b|\bgit|backend|cache|key value|low code|no code|search vector|\bci\b|sql|redis|mongo|postgres|maria/i ],
@@ -287,7 +296,7 @@ export function checkCatalogURL(value: unknown): string {
 }
 
 /**
- * The catalog URL from the settings
+ * The catalog the page shows
  * @returns URL
  */
 export async function catalogURL(): Promise<string> {
@@ -296,13 +305,111 @@ export async function catalogURL(): Promise<string> {
 }
 
 /**
- * Save the catalog URL; the next list loads it
- * @param value URL, "" for the default
+ * The catalogs added besides the default
+ * @returns Catalogs by URL, with the name they were saved with
  */
-export async function setCatalogURL(value: unknown) {
-    const url = value === "" ? "" : checkCatalogURL(value);
-    await Settings.set("templateCatalogURL", url, "general");
-    catalog = undefined;
+async function addedCatalogs(): Promise<{ url: string; name: string }[]> {
+    const value = await Settings.get("templateCatalogs");
+    const list = Array.isArray(value)
+        ? value.filter((item): item is { url: string; name?: unknown } => !!item && typeof item.url === "string")
+            .map(item => ({ url: item.url,
+                name: typeof item.name === "string" ? item.name : "" }))
+        : [];
+    // A catalog chosen before the list existed
+    const active = await catalogURL();
+    if (active !== DEFAULT_CATALOG && !list.some(item => item.url === active)) {
+        list.push({ url: active,
+            name: "" });
+    }
+    return list;
+}
+
+/**
+ * A short name for a catalog: its own name, else owner/repo on GitHub, else the host
+ * @param url URL
+ * @param name Saved name
+ * @returns Name
+ */
+function catalogName(url: string, name = ""): string {
+    if (name) {
+        return name;
+    }
+    try {
+        const parsed = new URL(url);
+        const parts = parsed.pathname.split("/").filter(part => part !== "");
+        if ((parsed.host === "raw.githubusercontent.com" || parsed.host === "github.com") && parts.length >= 2) {
+            return `${parts[0]}/${parts[1]}`;
+        }
+        return parsed.host;
+    } catch (e) {
+        return url;
+    }
+}
+
+/**
+ * The catalogs to switch between and the one shown
+ * @returns Catalogs, default first, and the active URL
+ */
+export async function catalogState(): Promise<{ catalogs: CatalogEntry[]; active: string }> {
+    const added = await addedCatalogs();
+    return {
+        catalogs: [
+            { url: DEFAULT_CATALOG,
+                name: catalogName(DEFAULT_CATALOG),
+                isDefault: true },
+            ...added.map(item => ({ url: item.url,
+                name: catalogName(item.url, item.name || catalogs.get(item.url)?.name),
+                isDefault: false })),
+        ],
+        active: await catalogURL(),
+    };
+}
+
+/**
+ * Add a catalog after loading it once, and show it
+ * @param server Server
+ * @param value URL
+ */
+export async function addCatalog(server: DockgeServer, value: unknown) {
+    const url = checkCatalogURL(value);
+    const added = await addedCatalogs();
+    if (url !== DEFAULT_CATALOG && !added.some(item => item.url === url)) {
+        const loaded = await getCatalog(server, url, true);
+        added.push({ url,
+            name: loaded.name ?? "" });
+        await Settings.set("templateCatalogs", added, "general");
+    }
+    await selectCatalog(url);
+}
+
+/**
+ * Take a catalog off the list; the default is shown if it was the one shown
+ * @param value URL
+ */
+export async function removeCatalog(value: unknown) {
+    if (value === DEFAULT_CATALOG) {
+        throw new ValidationError("The default catalog can't be removed");
+    }
+    const added = await addedCatalogs();
+    await Settings.set("templateCatalogs", added.filter(item => item.url !== value), "general");
+    if (await catalogURL() === value) {
+        await Settings.set("templateCatalogURL", "", "general");
+    }
+    if (typeof value === "string") {
+        catalogs.delete(value);
+    }
+}
+
+/**
+ * Show another catalog of the list
+ * @param value URL
+ */
+export async function selectCatalog(value: unknown) {
+    const { catalogs: list } = await catalogState();
+    if (!list.some(item => item.url === value)) {
+        throw new ValidationError("That catalog isn't in the list");
+    }
+    await Settings.set("templateCatalogURL", value === DEFAULT_CATALOG ? "" : value as string, "general");
 }
 
 /**
@@ -310,7 +417,7 @@ export async function setCatalogURL(value: unknown) {
  * @param text JSON
  * @returns Templates
  */
-function parseCatalog(text: string): RawTemplate[] {
+function parseCatalog(text: string): { name?: string; templates: RawTemplate[] } {
     let data: unknown;
     try {
         data = JSON.parse(text);
@@ -323,8 +430,12 @@ function parseCatalog(text: string): RawTemplate[] {
     if (!Array.isArray(list)) {
         throw new ValidationError("The catalog has no templates (expected the Portainer or Arcane template format)");
     }
-    return list.filter((t): t is Record<string, unknown> => !!t && typeof t === "object")
-        .map(t => (typeof t.compose_url === "string" ? arcaneTemplate(t) : t as RawTemplate));
+    const name = (data as { name?: unknown })?.name;
+    return {
+        name: typeof name === "string" && name.trim() ? name.trim().slice(0, 80) : undefined,
+        templates: list.filter((t): t is Record<string, unknown> => !!t && typeof t === "object")
+            .map(t => (typeof t.compose_url === "string" ? arcaneTemplate(t) : t as RawTemplate)),
+    };
 }
 
 /**
@@ -382,35 +493,61 @@ export function envExampleFields(text: string): TemplateField[] {
 }
 
 /**
- * The catalog: from memory, else fetched (and kept on disk), else the copy on disk
+ * The copies of catalogs kept on disk, for when one can't be fetched
  * @param server Server
+ * @returns Catalogs by URL
+ */
+async function keptCatalogs(server: DockgeServer): Promise<Record<string, Catalog>> {
+    const data = await fsAsync.readFile(path.join(server.config.dataDir, "templates-cache.json"), "utf-8")
+        .then(text => JSON.parse(text) as unknown).catch(() => undefined);
+    if (!data || typeof data !== "object") {
+        return {};
+    }
+    // Before several catalogs: one catalog
+    if (typeof (data as Catalog).url === "string" && Array.isArray((data as Catalog).templates)) {
+        return { [(data as Catalog).url]: data as Catalog };
+    }
+    return data as Record<string, Catalog>;
+}
+
+/**
+ * A catalog: from memory, else fetched (and kept on disk), else the copy on disk
+ * @param server Server
+ * @param url Catalog URL
  * @param fresh Fetch again now
  * @returns Catalog
  */
-async function getCatalog(server: DockgeServer, fresh = false): Promise<Catalog> {
-    const url = await catalogURL();
-    if (!fresh && catalog && catalog.url === url && Date.now() - catalog.fetchedAt < CATALOG_TTL) {
-        return catalog;
+async function getCatalog(server: DockgeServer, url: string, fresh = false): Promise<Catalog> {
+    const cached = catalogs.get(url);
+    if (!fresh && cached && Date.now() - cached.fetchedAt < CATALOG_TTL) {
+        return cached;
     }
-    if (loading) {
-        return loading;
+    const pending = loading.get(url);
+    if (pending) {
+        return pending;
     }
-    const cacheFile = path.join(server.config.dataDir, "templates-cache.json");
-    loading = (async () => {
+    const job = (async () => {
         try {
             const text = await fetchText(url, MAX_CATALOG_BYTES);
-            const templates = parseCatalog(text);
-            catalog = { url,
+            const { name, templates } = parseCatalog(text);
+            const loaded: Catalog = { url,
+                name,
                 fetchedAt: Date.now(),
                 templates };
-            await fsAsync.writeFile(cacheFile, JSON.stringify(catalog)).catch(() => {});
-            return catalog;
+            catalogs.set(url, loaded);
+            // Keep the catalogs of the list on disk
+            const { catalogs: list } = await catalogState();
+            const kept = await keptCatalogs(server);
+            kept[url] = loaded;
+            const wanted = Object.fromEntries(Object.entries(kept).filter(([ key ]) => key === url || list.some(item => item.url === key)));
+            await fsAsync.writeFile(path.join(server.config.dataDir, "templates-cache.json"), JSON.stringify(wanted)).catch(() => {});
+            return loaded;
         } catch (e) {
             // Offline: the last copy of the same catalog
-            const kept = await fsAsync.readFile(cacheFile, "utf-8").then(text => JSON.parse(text) as Catalog).catch(() => undefined);
-            if (kept && kept.url === url && Array.isArray(kept.templates)) {
+            const kept = (await keptCatalogs(server))[url];
+            if (!fresh && kept && Array.isArray(kept.templates)) {
                 log.warn("templates", `Using the kept catalog: ${e instanceof Error ? e.message : e}`);
-                catalog = kept;
+                catalogs.set(url, kept);
                 return kept;
             }
             if (e instanceof ValidationError) {
@@ -418,10 +555,11 @@ async function getCatalog(server: DockgeServer, fresh = false): Promise<Catalog>
             }
             throw new ValidationError(`The catalog could not be loaded: ${e instanceof Error ? e.message : e}`);
         } finally {
-            loading = undefined;
+            loading.delete(url);
         }
     })();
-    return loading;
+    loading.set(url, job);
+    return job;
 }
 
 /**
@@ -431,8 +569,9 @@ async function getCatalog(server: DockgeServer, fresh = false): Promise<Catalog>
  * @returns Templates, the catalog URL and when it was fetched
  */
 export async function listTemplates(server: DockgeServer, fresh = false) {
-    const { url, fetchedAt, templates } = await getCatalog(server, fresh);
+    const { url, fetchedAt, templates } = await getCatalog(server, await catalogURL(), fresh);
     return {
+        ...await catalogState(),
         url,
         isDefault: url === DEFAULT_CATALOG,
         fetchedAt: new Date(fetchedAt).toISOString(),
@@ -447,7 +586,7 @@ export async function listTemplates(server: DockgeServer, fresh = false) {
  * @returns Template
  */
 async function rawTemplate(server: DockgeServer, id: unknown): Promise<RawTemplate> {
-    const { templates } = await getCatalog(server);
+    const { templates } = await getCatalog(server, await catalogURL());
     const t = typeof id === "number" && Number.isInteger(id) ? templates[id] : undefined;
     if (!t || !usable(t)) {
         throw new ValidationError("Template not found: the catalog may have changed, reload the page");

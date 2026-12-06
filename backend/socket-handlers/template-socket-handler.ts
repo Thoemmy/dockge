@@ -1,7 +1,7 @@
 import { SocketHandler } from "../socket-handler.js";
 import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
-import { buildTemplate, BuildInput, catalogURL, listTemplates, setCatalogURL, templateDetail } from "../templates";
+import { addCatalog, buildTemplate, BuildInput, catalogState, listTemplates, removeCatalog, selectCatalog, templateDetail } from "../templates";
 
 /** App templates: the main Dockge loads the catalog, the stack is created on any host from the editor */
 export class TemplateSocketHandler extends SocketHandler {
@@ -18,10 +18,10 @@ export class TemplateSocketHandler extends SocketHandler {
                     ...await listTemplates(server, fresh === true),
                 }, callback);
             } catch (e) {
-                // The URL that failed, so the page can offer to change it
-                const url = await catalogURL().catch(() => "");
+                // The catalogs, so the page can switch away from the one that failed
+                const state = await catalogState().catch(() => ({}));
                 callbackError(e, typeof callback === "function" ? (res: object) => (callback as (res: object) => void)({ ...res,
-                    url }) : callback);
+                    ...state }) : callback);
             }
         });
 
@@ -49,18 +49,23 @@ export class TemplateSocketHandler extends SocketHandler {
             }
         });
 
-        socket.on("setTemplateCatalog", async (url : unknown, callback : unknown) => {
-            try {
-                checkLogin(socket);
-                await setCatalogURL(url);
-                callbackResult({
-                    ok: true,
-                    msg: "Saved",
-                    msgi18n: true,
-                }, callback);
-            } catch (e) {
-                callbackError(e, callback);
-            }
-        });
+        // Catalogs: add (loads it once first), remove, switch
+        const catalogEvent = (event: string, run: (url: unknown) => Promise<void>) => {
+            socket.on(event, async (url : unknown, callback : unknown) => {
+                try {
+                    checkLogin(socket);
+                    await run(url);
+                    callbackResult({
+                        ok: true,
+                        ...await catalogState(),
+                    }, callback);
+                } catch (e) {
+                    callbackError(e, callback);
+                }
+            });
+        };
+        catalogEvent("addTemplateCatalog", url => addCatalog(server, url));
+        catalogEvent("removeTemplateCatalog", removeCatalog);
+        catalogEvent("selectTemplateCatalog", selectCatalog);
     }
 }
