@@ -45,6 +45,43 @@
                 <font-awesome-icon icon="pen" aria-hidden="true" /> {{ $t("gitDriftNote") }}
             </p>
 
+            <div v-if="status.envExample" class="stack-git__env" :class="{ 'stack-git__env--missing': status.envMissing.length > 0 }">
+                <template v-if="status.envMissing.length > 0">
+                    <font-awesome-icon icon="triangle-exclamation" aria-hidden="true" />
+                    <span>
+                        <i18n-t keypath="envMissingVars" tag="span">
+                            <template #file><code>.env</code></template>
+                            <template #example><code>.env.example</code></template>
+                        </i18n-t>
+                        <span class="stack-git__vars">
+                            <code v-for="key in status.envMissing" :key="key" class="stack-git__var">{{ key }}</code>
+                        </span>
+                    </span>
+                    <router-link :to="{ query: { tab: 'env' } }" class="stack-git__env-link">{{ $t("editEnv") }}</router-link>
+                </template>
+                <template v-else>
+                    <font-awesome-icon icon="check" aria-hidden="true" />
+                    <i18n-t keypath="envAllSet" tag="span">
+                        <template #example><code>.env.example</code></template>
+                    </i18n-t>
+                </template>
+            </div>
+
+            <div class="stack-git__auto">
+                <div class="form-check form-switch stack-git__switch">
+                    <input id="git-auto-deploy" class="form-check-input" type="checkbox" role="switch" :checked="status.autoDeploy" :disabled="savingAuto" @change="setAuto(($event.target as HTMLInputElement).checked, status.backupFirst)">
+                    <label class="form-check-label" for="git-auto-deploy">{{ $t("autoDeploy") }}</label>
+                </div>
+                <p class="stack-git__muted stack-git__auto-help">{{ $t("autoDeployHelp") }}</p>
+                <div v-if="status.autoDeploy" class="form-check stack-git__backup">
+                    <input id="git-backup-first" class="form-check-input" type="checkbox" :checked="status.backupFirst" :disabled="savingAuto" @change="setAuto(true, ($event.target as HTMLInputElement).checked)">
+                    <label class="form-check-label" for="git-backup-first">{{ $t("autoDeployBackup") }}</label>
+                </div>
+                <p v-if="status.autoDeploy && autoText" class="stack-git__auto-last" :class="`stack-git__auto-last--${status.lastAuto?.result}`" role="status">
+                    <font-awesome-icon :icon="autoIcon" aria-hidden="true" /> {{ autoText }}
+                </p>
+            </div>
+
             <div v-if="status.behind && status.newCommits.length > 0" class="stack-git__commits">
                 <h3 class="stack-git__subtitle">{{ $tc("newCommits", status.newCommits.length, [ status.newCommits.length ]) }}</h3>
                 <ul>
@@ -69,6 +106,7 @@
         <DkModal v-model="showConfirm" :title="confirmDeploy ? $t('syncAndDeploy') : $t('syncFiles')" :ok-title="confirmDeploy ? $t('syncAndDeploy') : $t('syncFiles')" :cancel-title="$t('cancel')" @ok="ctx.syncFromGit(confirmDeploy)">
             <p>{{ confirmDeploy ? $t("syncDeployMsg") : $t("syncFilesMsg") }}</p>
             <p v-if="status.drift" class="stack-git__note stack-git__note--warn mb-0">{{ $t("syncOverwritesLocal") }}</p>
+            <p v-if="confirmDeploy && status.envMissing.length > 0" class="stack-git__note stack-git__note--warn mb-0">{{ $t("deployEnvMissing", [ status.envMissing.join(", ") ]) }}</p>
         </DkModal>
 
         <DkModal v-model="showUnlink" :title="$t('unlinkFromGit')" :ok-title="$t('unlinkFromGit')" ok-variant="danger" :cancel-title="$t('cancel')" @ok="unlink">
@@ -84,6 +122,7 @@
  * Shown only for stacks loaded from Git.
  */
 import { computed, getCurrentInstance, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import DkButton from "../ui/DkButton.vue";
 import DkMenu from "../ui/DkMenu.vue";
 import DkMenuItem from "../ui/DkMenuItem.vue";
@@ -95,6 +134,7 @@ import { ago } from "../volumes/volumes";
 import { useStackContext } from "../stack/context";
 
 const ctx = useStackContext();
+const { t } = useI18n();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const root = getCurrentInstance()?.proxy?.$root as any;
 
@@ -104,6 +144,44 @@ const showDiff = ref(false);
 const showConfirm = ref(false);
 const confirmDeploy = ref(false);
 const showUnlink = ref(false);
+const savingAuto = ref(false);
+
+/** The last auto-deploy, or why it waits, in words */
+const autoText = computed(() => {
+    const last = status.value?.lastAuto;
+    if (!last) {
+        return "";
+    }
+    const commit = last.commit.slice(0, 7);
+    const when = t("timeAgo", [ ago(last.at) ]);
+    switch (last.result) {
+        case "deployed": return t("autoDeployed", [ commit, when ]);
+        case "synced": return t("autoSyncedOnly", [ commit, when ]);
+        case "failed": return t("autoFailed", [ commit, last.reason ?? "" ]);
+        default: return last.reason === "env" ? t("autoWaitingEnv", [ commit, (last.missing ?? []).join(", ") ]) : t("autoWaitingDrift", [ commit ]);
+    }
+});
+const autoIcon = computed(() => ({ deployed: "check",
+    synced: "file-import",
+    failed: "triangle-exclamation",
+    waiting: "pause" })[status.value?.lastAuto?.result ?? "deployed"]);
+
+/**
+ * Turn auto-deploy on or off
+ * @param autoDeploy On
+ * @param backupFirst Back up volumes first
+ */
+function setAuto(autoDeploy: boolean, backupFirst: boolean) {
+    savingAuto.value = true;
+    root.emitAgent(ctx.endpoint, "gitSetAutoDeploy", ctx.stack.name, { autoDeploy,
+        backupFirst }, (res: { ok: boolean; msg?: string }) => {
+        savingAuto.value = false;
+        if (!res.ok) {
+            root.toastRes(res);
+        }
+        ctx.loadGitStatus();
+    });
+}
 
 /** Check the repository for new commits now */
 function refresh() {
@@ -218,6 +296,86 @@ function unlink() {
 .stack-git__message {
     min-width: 0;
     color: var(--dk-color-text-strong);
+}
+
+.stack-git__env {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--dk-space-1) var(--dk-space-2);
+    margin-top: var(--dk-space-3);
+    font-size: var(--dk-font-size-sm);
+
+    svg {
+        color: var(--dk-color-status-running);
+    }
+}
+
+.stack-git__env--missing {
+    padding: var(--dk-space-2) var(--dk-space-3);
+    border-radius: var(--dk-radius-sm);
+    background: color-mix(in srgb, var(--dk-color-status-warning) 14%, transparent);
+
+    svg {
+        color: var(--dk-color-status-warning);
+    }
+}
+
+.stack-git__vars {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: var(--dk-space-1);
+}
+
+.stack-git__var {
+    padding: 0 5px;
+    border-radius: var(--dk-radius-sm);
+    background: var(--dk-color-hover);
+    color: var(--dk-color-text-strong);
+}
+
+.stack-git__env-link {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.stack-git__auto {
+    margin-top: var(--dk-space-3);
+    padding-top: var(--dk-space-3);
+    border-top: 1px solid var(--dk-color-border);
+}
+
+.stack-git__switch {
+    margin: 0;
+    font-weight: 500;
+}
+
+.stack-git__auto-help {
+    margin: 2px 0 0;
+}
+
+.stack-git__backup {
+    margin: var(--dk-space-2) 0 0;
+    font-size: var(--dk-font-size-sm);
+}
+
+.stack-git__auto-last {
+    margin: var(--dk-space-2) 0 0;
+    font-size: var(--dk-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.stack-git__auto-last--deployed svg {
+    color: var(--dk-color-status-running);
+}
+
+.stack-git__auto-last--waiting {
+    color: var(--dk-color-status-warning);
+}
+
+.stack-git__auto-last--failed {
+    color: var(--dk-color-status-exited);
 }
 
 .stack-git__actions {

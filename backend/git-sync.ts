@@ -11,7 +11,12 @@
  * A stack is
  *   behind: the folder changed in Git since the last sync
  *   drift:  a synced file was changed (or deleted) on the host
- * and both can be true at once. A sync overwrites local changes to synced
+ * and both can be true at once.
+ *
+ * With auto-deploy on (off by default), a stack that is behind is synced
+ * after each fetch and, if it is running, deployed (optionally with a volume
+ * backup first). It waits instead while the stack has local changes or its
+ * .env lacks variables that the folder's .env.example lists. A sync overwrites local changes to synced
  * files, deletes files Git deleted, and never touches .env or any file
  * Git doesn't have (data folders, for instance).
  */
@@ -24,7 +29,9 @@ import { R } from "redbean-node";
 import { log } from "./log";
 import { DockgeServer } from "./dockge-server";
 import { ValidationError } from "./util-server";
-import { acceptedComposeFileNames } from "../common/util-common";
+import { acceptedComposeFileNames, RUNNING } from "../common/util-common";
+import { Stack } from "./stack";
+import { markUserAction, recordActivity } from "./activity";
 
 const FETCH_INTERVAL = 5 * 60 * 1000;
 const FIRST_FETCH_DELAY = 30 * 1000;
@@ -69,6 +76,25 @@ export interface StackGitStatus {
     newCommits: GitCommit[];
     /** Files that differ between the stack folder and Git */
     changedFiles: string[];
+    autoDeploy: boolean;
+    backupFirst: boolean;
+    lastAuto: AutoResult | null;
+    /** Git's folder has a .env.example */
+    envExample: boolean;
+    /** Variables .env.example lists that neither .env nor global.env sets */
+    envMissing: string[];
+}
+
+/** What the last auto-deploy did, or why it waits */
+export interface AutoResult {
+    at: string;
+    commit: string;
+    /** deployed; synced (stack not running, files only); waiting; failed */
+    result: "deployed" | "synced" | "waiting" | "failed";
+    /** waiting: drift or env; failed: the error */
+    reason?: string;
+    /** env: the missing variables */
+    missing?: string[];
 }
 
 export interface GitFileDiff {
@@ -96,6 +122,9 @@ interface LinkRow {
     path: string;
     synced_commit: string | null;
     synced_at: string | null;
+    auto_deploy?: number | boolean;
+    backup_first?: number | boolean;
+    last_auto?: string | null;
 }
 
 /** path in the folder → blob id and mode */
@@ -163,7 +192,9 @@ export class GitSync {
     /** Repositories being fetched, so two fetches of one don't overlap */
     protected fetching = new Map<number, Promise<void>>();
     /** behind/drift per stack, for the stack list */
-    protected summary = new Map<string, { behind: boolean; drift: boolean; error: boolean }>();
+    protected summary = new Map<string, { behind: boolean; drift: boolean; error: boolean; auto: boolean }>();
+    /** Stacks being auto-deployed */
+    protected deploying = new Set<string>();
 
     constructor(server: DockgeServer) {
         this.server = server;
@@ -400,6 +431,7 @@ export class GitSync {
             });
         }
         await this.refreshSummary();
+        await this.autoDeployRepo(id);
     }
 
     // ---- Reading the repository
@@ -615,6 +647,11 @@ export class GitSync {
             drift: false,
             newCommits: [],
             changedFiles: [],
+            autoDeploy: !!link.auto_deploy,
+            backupFirst: !!link.backup_first,
+            lastAuto: parseAuto(link.last_auto),
+            envExample: false,
+            envMissing: [],
         };
         if (!row.head_commit) {
             return status;
@@ -673,6 +710,18 @@ export class GitSync {
 
         if (status.behind) {
             status.newCommits = await this.commitsSince(row.id, row.head_commit, link.synced_commit, link.path);
+        }
+
+        // Variables the next deploy needs: .env.example as in Git
+        const example = head.get(".env.example");
+        if (example) {
+            status.envExample = true;
+            const wanted = envKeys(new TextDecoder().decode(await this.readBlob(row.id, example.oid)));
+            const have = new Set([
+                ...envKeys(await fsAsync.readFile(path.join(dir, ".env"), "utf8").catch(() => "")),
+                ...envKeys(await fsAsync.readFile(path.join(this.server.stacksDir, "global.env"), "utf8").catch(() => "")),
+            ]);
+            status.envMissing = wanted.filter(key => !have.has(key));
         }
         return status;
     }
@@ -837,24 +886,148 @@ export class GitSync {
         }
     }
 
+    // ---- Auto-deploy
+
+    /**
+     * Turn auto-deploy of a stack on or off
+     * @param stackName Stack
+     * @param autoDeploy Deploy new commits without a click
+     * @param backupFirst Back up the stack's volumes before each auto-deploy
+     */
+    async setAutoDeploy(stackName: string, autoDeploy: boolean, backupFirst: boolean) {
+        const link = await this.getLink(stackName);
+        if (!link) {
+            throw new ValidationError("Stack is not linked to a repository");
+        }
+        await R.knex("stack_git").where("stack_name", stackName).update({
+            auto_deploy: autoDeploy,
+            backup_first: backupFirst,
+            // Start afresh: a commit that failed before is tried again
+            last_auto: null,
+        });
+        await this.refreshSummary();
+        if (autoDeploy) {
+            // Catch up now rather than after the next fetch
+            this.autoDeploy(stackName).catch(() => {});
+        }
+    }
+
+    /**
+     * Auto-deploy the stacks of a repository that are behind
+     * @param repoId Repository
+     */
+    protected async autoDeployRepo(repoId: number) {
+        const links: LinkRow[] = await R.knex("stack_git").where({ repo_id: repoId,
+            auto_deploy: true });
+        for (const link of links) {
+            await this.autoDeploy(link.stack_name);
+        }
+    }
+
+    /**
+     * Sync a stack that is behind and deploy it if it runs; or note why it waits.
+     * Never throws.
+     * @param stackName Stack
+     */
+    async autoDeploy(stackName: string) {
+        if (this.deploying.has(stackName)) {
+            return;
+        }
+        this.deploying.add(stackName);
+        try {
+            const link = await this.getLink(stackName);
+            const status = await this.stackStatus(stackName);
+            if (!link || !link.auto_deploy || !status || !status.behind || status.error || !status.headCommit) {
+                return;
+            }
+            const commit = status.headCommit;
+            const last = status.lastAuto;
+            // A commit that failed is not tried again by itself
+            if (last?.result === "failed" && last.commit === commit) {
+                return;
+            }
+            if (status.drift) {
+                await this.noteAuto(stackName, last, { result: "waiting",
+                    commit,
+                    reason: "drift" });
+                return;
+            }
+            if (status.envMissing.length > 0) {
+                await this.noteAuto(stackName, last, { result: "waiting",
+                    commit,
+                    reason: "env",
+                    missing: status.envMissing });
+                return;
+            }
+
+            const stack = await Stack.getStack(this.server, stackName);
+            await stack.updateStatus();
+            const running = stack.status === RUNNING;
+            await this.syncStack(stackName);
+            try {
+                if (running) {
+                    log.info("git", `Auto-deploying ${stackName} at ${commit.slice(0, 7)}`);
+                    // The stack stops for a backup: not an "exited" for the activity log
+                    markUserAction(stackName);
+                    await stack.deployUnattended(undefined, !!link.backup_first);
+                }
+                await this.noteAuto(stackName, last, { result: running ? "deployed" : "synced",
+                    commit });
+            } catch (e) {
+                const reason = e instanceof Error ? e.message : String(e);
+                log.warn("git", `Auto-deploy of ${stackName} failed: ${reason}`);
+                await this.noteAuto(stackName, last, { result: "failed",
+                    commit,
+                    reason });
+            }
+        } catch (e) {
+            log.warn("git", `Auto-deploy of ${stackName}: ${e instanceof Error ? e.message : e}`);
+        } finally {
+            this.deploying.delete(stackName);
+            this.server.sendStackList();
+        }
+    }
+
+    /**
+     * Keep what an auto-deploy did; log it once (a stack waiting for the same reason isn't logged every 5 minutes)
+     */
+    protected async noteAuto(stackName: string, last: AutoResult | null, next: Omit<AutoResult, "at">) {
+        const same = last && last.result === next.result && last.commit === next.commit && last.reason === next.reason &&
+            (last.missing ?? []).join() === (next.missing ?? []).join();
+        if (same && next.result === "waiting") {
+            return;
+        }
+        const entry: AutoResult = { at: new Date().toISOString(),
+            ...next };
+        await R.knex("stack_git").where("stack_name", stackName).update({ last_auto: JSON.stringify(entry) });
+        const short = next.commit.slice(0, 7);
+        const detail = next.result === "waiting" ? `${short} · ${next.reason === "env" ? (next.missing ?? []).join(", ") : "drift"}` :
+            next.result === "failed" ? `${short} · ${next.reason}` : short;
+        await recordActivity({ stack: stackName,
+            action: `git_auto_${next.result}`,
+            detail });
+    }
+
     // ---- Summary for the stack list
 
     /** Work out behind/drift of every linked stack again */
     async refreshSummary() {
         const links: LinkRow[] = await R.knex("stack_git");
-        const next = new Map<string, { behind: boolean; drift: boolean; error: boolean }>();
+        const next = new Map<string, { behind: boolean; drift: boolean; error: boolean; auto: boolean }>();
         for (const link of links) {
             try {
                 const status = await this.stackStatus(link.stack_name);
                 if (status) {
                     next.set(link.stack_name, { behind: status.behind,
                         drift: status.drift,
-                        error: !!status.error });
+                        error: !!status.error,
+                        auto: status.autoDeploy });
                 }
             } catch (e) {
                 next.set(link.stack_name, { behind: false,
                     drift: false,
-                    error: true });
+                    error: true,
+                    auto: !!link.auto_deploy });
             }
         }
         this.summary = next;
@@ -872,7 +1045,12 @@ export class GitSync {
         if (status) {
             this.summary.set(stackName, { behind: status.behind,
                 drift: status.drift,
-                error: !!status.error });
+                error: !!status.error,
+                auto: status.autoDeploy });
+            // E.g. the missing variable is now in .env
+            if (status.autoDeploy && status.behind) {
+                this.autoDeploy(stackName).catch(() => {});
+            }
         }
     }
 
@@ -884,6 +1062,38 @@ export class GitSync {
     summaryOf(stackName: string) {
         return this.summary.get(stackName);
     }
+}
+
+/**
+ * The last auto-deploy, as stored
+ * @param text JSON or null
+ * @returns Result, or null
+ */
+function parseAuto(text: string | null | undefined): AutoResult | null {
+    if (!text) {
+        return null;
+    }
+    try {
+        return JSON.parse(text) as AutoResult;
+    } catch (e) {
+        return null;
+    }
+}
+
+/**
+ * Variable names an env file sets: KEY=..., export KEY=...; comments and blank lines skipped
+ * @param text File content
+ * @returns Names, in order, once each
+ */
+export function envKeys(text: string): string[] {
+    const keys: string[] = [];
+    for (const line of text.split(/\r?\n/)) {
+        const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
+        if (match && !keys.includes(match[1])) {
+            keys.push(match[1]);
+        }
+    }
+    return keys;
 }
 
 /** .env stays on the host, whatever the repository holds */
