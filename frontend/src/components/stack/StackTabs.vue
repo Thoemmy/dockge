@@ -101,7 +101,7 @@ function onKeydown(event: KeyboardEvent) {
     }
 }
 
-// Phones: tighter tabs and short labels, so all six usually fit; 44px tall to tap
+// Phones: tighter tabs and short labels, so all five usually fit; 44px tall to tap
 @media (max-width: 767.98px) {
     .stack-tabs {
         gap: 0;

@@ -53,6 +53,7 @@ declare module 'vue' {
     NetworkInput: typeof import('./src/components/NetworkInput.vue')['default']
     NetworkName: typeof import('./src/components/networks/NetworkName.vue')['default']
     NetworkUsers: typeof import('./src/components/networks/NetworkUsers.vue')['default']
+    PageTabs: typeof import('./src/components/PageTabs.vue')['default']
     RepoDialog: typeof import('./src/components/git/RepoDialog.vue')['default']
     ResourceChart: typeof import('./src/components/stack/ResourceChart.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
@@ -86,6 +87,7 @@ declare module 'vue' {
     UpdateDialog: typeof import('./src/components/stack/UpdateDialog.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']
     VolumeBackups: typeof import('./src/components/volumes/VolumeBackups.vue')['default']
+    VolumeFiles: typeof import('./src/components/volumes/VolumeFiles.vue')['default']
     VolumeName: typeof import('./src/components/volumes/VolumeName.vue')['default']
     VolumePicker: typeof import('./src/components/stack/VolumePicker.vue')['default']
   }

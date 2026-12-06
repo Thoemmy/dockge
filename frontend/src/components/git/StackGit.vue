@@ -59,7 +59,7 @@
                             <button v-if="hiddenMissing > 0" type="button" class="stack-git__more" @click="showAllMissing = true">{{ $t("andMoreVars", [ hiddenMissing ]) }}</button>
                         </div>
                     </div>
-                    <router-link :to="{ query: { tab: 'env' } }" class="stack-git__env-link">{{ $t("editEnv") }}</router-link>
+                    <router-link :to="{ query: { tab: 'compose' } }" class="stack-git__env-link">{{ $t("editEnv") }}</router-link>
                 </template>
                 <template v-else>
                     <font-awesome-icon icon="check" aria-hidden="true" />
@@ -326,7 +326,7 @@ function unlink() {
     font-size: var(--dk-font-size-sm);
 
     svg {
-        color: var(--dk-color-status-running);
+        color: var(--dk-color-status-active);
     }
 }
 
@@ -415,7 +415,7 @@ function unlink() {
 }
 
 .stack-git__auto-last--deployed svg {
-    color: var(--dk-color-status-running);
+    color: var(--dk-color-status-active);
 }
 
 .stack-git__auto-last--waiting {

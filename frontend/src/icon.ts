@@ -71,11 +71,12 @@ import {
     faChevronCircleRight,
     faChevronCircleDown,
     faSliders, faNetworkWired, faFileLines, faCodeCompare, faCircleExclamation,
-    faExclamation, faArrowUp, faTriangleExclamation, faClipboard, faPlug,
+    faExclamation, faArrowUp, faArrowLeft, faTriangleExclamation, faClipboard, faPlug,
     faArrowTurnDown, faDownload, faEraser, faArrowDown, faAlignLeft,
     faChartLine, faTable,
     faSort, faSortUp, faSortDown, faBroom, faCubes,
     faCodeBranch, faFileImport, faKey, faLinkSlash, faShapes,
+    faFolderPlus, faFileCirclePlus, faFloppyDisk, faICursor,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
@@ -160,6 +161,7 @@ library.add(
     faExclamation,
     faArrowUp,
     faTriangleExclamation,
+    faArrowLeft,
     faClipboard,
     faPlug,
     faArrowTurnDown,
@@ -174,6 +176,10 @@ library.add(
     faSortDown,
     faBroom,
     faCubes,
+    faFolderPlus,
+    faFileCirclePlus,
+    faFloppyDisk,
+    faICursor,
 );
 
 export { FontAwesomeIcon };

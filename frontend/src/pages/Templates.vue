@@ -2,7 +2,7 @@
     <div class="templates-page">
         <header class="templates-page__head">
             <div>
-                <h1 class="templates-page__title">{{ $t("appTemplates") }}</h1>
+                <h1 class="dk-page-title templates-page__title">{{ $t("appTemplates") }}</h1>
                 <div v-if="catalogs.length > 0" class="templates-page__source">
                     <label for="templates-catalog">{{ $t("templateCatalogLabel") }}</label>
                     <select id="templates-catalog" v-model="active" class="form-select form-select-sm templates-catalog" :disabled="switching" @change="switchCatalog">

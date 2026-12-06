@@ -1,7 +1,7 @@
 <template>
     <div class="images-page">
         <header class="images-page__head">
-            <h1 class="images-page__title">{{ $t("images") }}</h1>
+            <h1 class="dk-page-title images-page__title">{{ $t("images") }}</h1>
             <HostPicker />
         </header>
 

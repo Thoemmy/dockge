@@ -2,7 +2,8 @@ import { AgentSocketHandler } from "../agent-socket-handler";
 import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
-import { createVolume, listVolumes, removeVolume, volumesOfStack } from "../volumes";
+import { createVolume, listVolumes, removeVolume, removeVolumes, volumeDetail, volumesOfStack } from "../volumes";
+import { deleteVolumePath, listVolumeFiles, makeVolumeFolder, readVolumeFile, renameVolumePath, volumePath, writeVolumeFile } from "../volume-files";
 import { backupFileFor, backupVolume, checkVolumeName, deleteBackup, listBackups, restoreVolume } from "../volume-backups";
 import { createTicket } from "../backup-transfer";
 
@@ -175,6 +176,64 @@ export class VolumeSocketHandler extends AgentSocketHandler {
             } catch (e) {
                 callbackError(e, callback);
             }
+        });
+
+        // One volume, for its page
+        agentSocket.on("volumeDetail", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    volume: await volumeDetail(server, name),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Several volumes, or "unused" for every volume no container uses
+        agentSocket.on("removeVolumes", async (names : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    ...await removeVolumes(server, names),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Files inside a volume (volume-files.ts)
+        const fileEvent = (event : string, run : (...args : unknown[]) => Promise<object | void>) => {
+            agentSocket.on(event, async (...args : unknown[]) => {
+                const callback = args.pop();
+                try {
+                    checkLogin(socket);
+                    callbackResult({
+                        ok: true,
+                        ...(await run(...args) ?? {}),
+                    }, callback);
+                } catch (e) {
+                    callbackError(e, callback);
+                }
+            });
+        };
+        fileEvent("volumeFiles", async (name, path) => listVolumeFiles(name, path));
+        fileEvent("volumeFileRead", async (name, path) => ({ file: await readVolumeFile(name, path) }));
+        fileEvent("volumeFileWrite", async (name, path, content, create) => writeVolumeFile(name, path, content, create === true));
+        fileEvent("volumeMakeFolder", async (name, path) => makeVolumeFolder(name, path));
+        fileEvent("volumeRenamePath", async (name, from, to) => renameVolumePath(name, from, to));
+        fileEvent("volumeDeletePath", async (name, path) => deleteVolumePath(name, path));
+        // Tickets for downloading a file or folder and uploading files over HTTP
+        fileEvent("volumeFileDownload", async (name, path) => {
+            checkVolumeName(name);
+            return { ticket: createTicket("fileDownload", name, undefined, { path: volumePath(path, true) }) };
+        });
+        fileEvent("volumeFileUpload", async (name, dir, overwrite) => {
+            checkVolumeName(name);
+            return { ticket: createTicket("fileUpload", name, undefined, { path: volumePath(dir, true),
+                overwrite: overwrite === true }) };
         });
     }
 }

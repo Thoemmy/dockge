@@ -80,7 +80,7 @@
                 <div><font-awesome-icon icon="cubes" /></div>
                 {{ $t("images") }}
             </router-link>
-            <router-link to="/volumes" :class="{ active: $route.path.startsWith('/networks') }">
+            <router-link to="/volumes" :class="{ active: $route.path.startsWith('/networks') || $route.path.startsWith('/volumes/') }">
                 <div><font-awesome-icon icon="hard-drive" /></div>
                 {{ $t("volumes") }}
             </router-link>

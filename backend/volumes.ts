@@ -28,6 +28,11 @@ export type MountStatus = "mounted" | "idle" | "unused";
 export interface VolumeInfo {
     name: string;
     driver: string;
+    /** Folder of the volume on the host, as docker says */
+    mountpoint: string;
+    scope: string;
+    labels: Record<string, string>;
+    options: Record<string, string>;
     /** ISO time, "" when docker doesn't say */
     createdAt: string;
     /** Bytes; -1 when docker doesn't report it */
@@ -188,6 +193,10 @@ export async function listVolumes(server: DockgeServer, fresh = false): Promise<
         return {
             name,
             driver: String(obj.Driver ?? "local"),
+            mountpoint: String(obj.Mountpoint ?? ""),
+            scope: String(obj.Scope ?? "local"),
+            labels,
+            options: (obj.Options && typeof obj.Options === "object" ? obj.Options : {}) as Record<string, string>,
             createdAt: typeof obj.CreatedAt === "string" ? new Date(obj.CreatedAt).toISOString() : "",
             sizeBytes: sizes.get(name) ?? -1,
             project,
@@ -276,4 +285,62 @@ export async function removeVolume(name: unknown): Promise<void> {
 export async function volumesOfStack(server: DockgeServer, project: string): Promise<VolumeInfo[]> {
     const { volumes } = await listVolumes(server);
     return volumes.filter(volume => volume.project === project || volume.users.some(user => user.project === project));
+}
+
+/**
+ * One volume, for its page
+ * @param server Server
+ * @param name Volume
+ * @returns Volume
+ */
+export async function volumeDetail(server: DockgeServer, name: unknown): Promise<VolumeInfo> {
+    checkVolumeName(name);
+    const { volumes } = await listVolumes(server);
+    const volume = volumes.find(item => item.name === name);
+    if (!volume) {
+        throw new ValidationError(`There is no volume named ${name}`);
+    }
+    return volume;
+}
+
+/**
+ * Remove several volumes; with none named, every volume no container uses
+ * (stopped ones included). Volumes Docker refuses are reported, the others
+ * still go.
+ * @param server Server
+ * @param names Volumes, or "unused"
+ * @returns Removed names, bytes freed (as last measured) and failures
+ */
+export async function removeVolumes(server: DockgeServer, names: unknown): Promise<{ removed: string[]; freedBytes: number; failed: { name: string; msg: string }[] }> {
+    const { volumes } = await listVolumes(server);
+    let targets: VolumeInfo[];
+    if (names === "unused") {
+        targets = volumes.filter(volume => volume.status === "unused");
+    } else if (Array.isArray(names) && names.length > 0 && names.length <= 500) {
+        for (const name of names) {
+            checkVolumeName(name);
+        }
+        targets = volumes.filter(volume => names.includes(volume.name));
+    } else {
+        throw new ValidationError("Choose the volumes to remove");
+    }
+    const removed: string[] = [];
+    const failed: { name: string; msg: string }[] = [];
+    let freedBytes = 0;
+    for (const volume of targets) {
+        try {
+            await childProcessAsync.spawn("docker", [ "volume", "rm", volume.name ], {
+                encoding: "utf-8",
+            });
+            removed.push(volume.name);
+            freedBytes += Math.max(0, volume.sizeBytes);
+        } catch (e) {
+            failed.push({ name: volume.name,
+                msg: dockerError(e) });
+        }
+    }
+    sizeCache = undefined;
+    return { removed,
+        freedBytes,
+        failed };
 }

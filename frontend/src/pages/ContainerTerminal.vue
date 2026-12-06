@@ -1,7 +1,9 @@
 <template>
     <transition name="slide-fade" appear>
         <div>
-            <h1 class="mb-3">{{ $t("terminal") }} - {{ serviceName }} ({{ stackName }})</h1>
+            <header class="dk-page-head">
+                <h1 class="dk-page-title">{{ $t("terminal") }} - {{ serviceName }} ({{ stackName }})</h1>
+            </header>
 
             <div class="mb-3">
                 <router-link :to="sh" class="btn btn-normal me-2">{{ $t("Switch to sh") }}</router-link>

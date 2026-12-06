@@ -109,6 +109,16 @@ export default {
                     ...(params.endpoint ? [{ label: host(params.endpoint) }] : []),
                 ];
             }
+            // A volume's page: under Volumes, on its host
+            if (path.startsWith("/volumes/") && params.name) {
+                const hostQuery = typeof route.query.host === "string" ? route.query.host : "";
+                return [
+                    { label: this.$t("volumes"),
+                        to: hostQuery ? `/volumes?host=${encodeURIComponent(hostQuery)}` : "/volumes" },
+                    ...(this.$root.agentCount > 1 ? [{ label: host(hostQuery) }] : []),
+                    { label: params.name },
+                ];
+            }
             const titles = {
                 "/images": "images",
                 "/volumes": "volumes",

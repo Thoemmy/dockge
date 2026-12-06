@@ -21,6 +21,24 @@ h2 {
     font-size: var(--dk-font-size-h2);
 }
 
+// The title at the top of a page: the same on every page
+.dk-page-title {
+    margin: 0;
+    color: var(--dk-color-text-strong);
+    font-size: var(--dk-font-size-xl);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+}
+
+// Row with the page title and its controls (host picker, buttons)
+.dk-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dk-space-3) var(--dk-space-4);
+    margin-bottom: var(--dk-space-4);
+}
+
 textarea.form-control {
     border-radius: var(--dk-radius-sm);
 }
