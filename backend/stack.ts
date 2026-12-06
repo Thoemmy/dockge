@@ -86,7 +86,7 @@ export class Stack {
             name: this.name,
             status: this._status,
             tags: [],
-            isManagedByDockge: this.isManagedByDockge,
+            isManagedByHoutama: this.isManagedByHoutama,
             composeFileName: this._composeFileName,
             endpoint,
             git: GitSync.instance?.summaryOf(this.name),
@@ -124,7 +124,7 @@ export class Stack {
         return JSON.parse(res.stdout.toString());
     }
 
-    get isManagedByDockge() : boolean {
+    get isManagedByHoutama() : boolean {
         return fs.existsSync(this.path) && fs.statSync(this.path).isDirectory();
     }
 

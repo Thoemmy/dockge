@@ -85,7 +85,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 const stack = await Stack.getStack(server, stackName);
 
-                if (stack.isManagedByDockge) {
+                if (stack.isManagedByHoutama) {
                     stack.joinCombinedTerminal(socket);
                 }
 

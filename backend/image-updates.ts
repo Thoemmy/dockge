@@ -296,7 +296,7 @@ export class ImageUpdateChecker {
         const stackList = await Stack.getStackList(this.server, true);
         const stacks: Record<string, { service: string; image: string }[]> = {};
         for (const [ name, stack ] of stackList) {
-            if (stack.isManagedByDockge) {
+            if (stack.isManagedByHoutama) {
                 stacks[name] = stackImages(stack.composeYAML, stack.composeENV);
             }
         }
