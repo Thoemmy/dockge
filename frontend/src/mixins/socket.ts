@@ -30,6 +30,10 @@ export default defineComponent({
             allowLoginDialog: false,
             username: null,
             composeTemplate: "",
+            // From an app template: .env, stack name and host for the new stack
+            envTemplate: "",
+            stackNameTemplate: "",
+            endpointTemplate: "",
 
             stackList: {},
 

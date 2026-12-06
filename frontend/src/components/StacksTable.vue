@@ -26,6 +26,7 @@
                             </button>
                             <template v-else>{{ col.label }}</template>
                         </th>
+                        <th scope="col" class="stacks-table__actions"><span class="visually-hidden">{{ $t("actions") }}</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,6 +50,9 @@
                             <span v-else class="stacks-table__none">—</span>
                         </td>
                         <td v-if="$root.agentCount > 1">{{ row.host }}</td>
+                        <td class="stacks-table__actions">
+                            <StackRowActions v-if="row.stack.isManagedByDockge" :stack="row.stack" :url="row.url" />
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -60,7 +64,8 @@
 /**
  * All stacks of all hosts as a table (desktop Stacks page): status,
  * containers up, CPU, memory, Git state and image updates, with filters,
- * search and sorting. A row opens the stack.
+ * search and sorting. A row opens the stack; its last cell has the stack's
+ * actions (start, stop, restart, update, …).
  */
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -68,6 +73,7 @@ import { useRouter } from "vue-router";
 import DkStatus from "./ui/DkStatus.vue";
 import FilterTiles from "./FilterTiles.vue";
 import GitStatePill from "./git/GitStatePill.vue";
+import StackRowActions from "./StackRowActions.vue";
 import { gitState } from "./git/git";
 import type { GitSummary } from "./git/git";
 import { onlineEndpoints, releaseHosts, requestAgent, stackSummary, useHosts } from "./hostData";
@@ -269,7 +275,7 @@ const columns = computed(() => {
  * @param event Click
  */
 function open(row: Row, event: MouseEvent) {
-    if ((event.target as HTMLElement).closest("a, button")) {
+    if ((event.target as HTMLElement).closest("a, button, .stacks-table__actions")) {
         return;
     }
     router.push(row.url);
@@ -294,7 +300,7 @@ function open(row: Row, event: MouseEvent) {
     position: absolute;
     top: 50%;
     left: 11px;
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-placeholder);
     font-size: 0.8rem;
     transform: translateY(-50%);
 }
@@ -329,6 +335,12 @@ function open(row: Row, event: MouseEvent) {
     .num {
         text-align: right;
     }
+}
+
+.stacks-table .stacks-table__actions {
+    width: 1%;
+    padding-right: var(--dk-space-3);
+    cursor: default;
 }
 
 .stacks-table__sort {

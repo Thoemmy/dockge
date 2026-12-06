@@ -48,6 +48,8 @@
     --dk-color-text: var(--bs-body-color);
     --dk-color-text-strong: var(--bs-body-color);         // titles in the header
     --dk-color-text-muted: #575c62;                       // hints, form help, placeholders
+    --dk-color-placeholder: var(--dk-color-text-muted);   // input placeholders and search icons
+    --dk-color-input-border: var(--bs-border-color);      // text fields and selects
     --dk-color-text-subtle: #6c757d;                      // secondary metadata
     --dk-color-text-faint: #c1c1c1;                       // inactive nav items, icons
     --dk-color-icon-action: #8c959f;                      // small icon buttons (remove agent)
@@ -213,6 +215,8 @@
 
     --dk-color-border: #1d2634;
     --dk-color-border-strong: #1d2634;
+    --dk-color-input-border: #30363d;
+    --dk-color-placeholder: #7d8590;
     --dk-color-header-border: transparent;
     --dk-border-width-header: 0;
     --dk-color-modal-border: #0d1117;

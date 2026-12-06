@@ -35,7 +35,8 @@ textarea.form-control {
 }
 
 ::placeholder {
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-placeholder);
+    opacity: 1;
 }
 
 .bg-maintenance {
@@ -138,7 +139,7 @@ optgroup {
 
 .form-control,
 .form-select {
-    border-color: var(--dk-color-border);
+    border-color: var(--dk-color-input-border);
 }
 
 .form-control:disabled {

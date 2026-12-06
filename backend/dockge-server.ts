@@ -37,6 +37,7 @@ import { AgentProxySocketHandler } from "./socket-handlers/agent-proxy-socket-ha
 import { AgentSocketHandler } from "./agent-socket-handler";
 import { AgentSocket } from "../common/agent-socket";
 import { ManageAgentSocketHandler } from "./socket-handlers/manage-agent-socket-handler";
+import { TemplateSocketHandler } from "./socket-handlers/template-socket-handler";
 import { Terminal } from "./terminal";
 import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket-handler";
 import { ImageSocketHandler } from "./agent-socket-handlers/image-socket-handler";
@@ -71,6 +72,7 @@ export class DockgeServer {
     socketHandlerList : SocketHandler[] = [
         new MainSocketHandler(),
         new ManageAgentSocketHandler(),
+        new TemplateSocketHandler(),
     ];
 
     agentProxySocketHandler = new AgentProxySocketHandler();

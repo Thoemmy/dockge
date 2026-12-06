@@ -6,15 +6,20 @@
         <p v-else-if="loadError" class="import__error" role="alert">{{ loadError }}</p>
         <p v-else-if="rows.length === 0" class="import__empty">{{ $t("noComposeFolders") }}</p>
         <ul v-else class="import__list">
+            <li class="import__row import__head" aria-hidden="true">
+                <span>{{ $t("importFolderColumn") }}</span>
+                <span>{{ $t("importNameColumn") }}</span>
+            </li>
             <li v-for="row in rows" :key="row.path" class="import__row" :class="{ 'import__row--off': !row.available }">
                 <label class="form-check import__check">
                     <input v-model="row.selected" type="checkbox" class="form-check-input" :disabled="!row.available" :aria-label="$t('importFolder', [ row.path || '/' ])">
                     <span class="import__path">{{ row.path || "/" }}</span>
+                    <span v-if="!row.path" class="import__note">{{ $t("repoRoot") }}</span>
                 </label>
                 <div class="import__name">
                     <span v-if="row.linkedAs" class="import__note">{{ $t("alreadyLinkedAs", [ row.linkedAs ]) }}</span>
                     <template v-else>
-                        <label :for="`import-name-${row.path}`" class="visually-hidden">{{ $t("stackName") }}</label>
+                        <label :for="`import-name-${row.path}`" class="import__name-label">{{ $t("importNameColumn") }}</label>
                         <input :id="`import-name-${row.path}`" v-model="row.name" type="text" class="form-control form-control-sm" :disabled="!row.selected" spellcheck="false" @input="row.name = row.name.toLowerCase()">
                         <span v-if="nameProblem(row)" class="import__note import__note--warn">{{ nameProblem(row) }}</span>
                     </template>
@@ -168,6 +173,40 @@ function submit() {
 
     @media (max-width: 575px) {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+// Column titles; on phones each field has its own label instead
+.import__head {
+    padding-bottom: var(--dk-space-1);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+    font-weight: 600;
+
+    span:first-child {
+        padding-left: calc(1em + var(--dk-space-2) + 0.25rem);
+    }
+
+    @media (max-width: 575px) {
+        display: none;
+    }
+}
+
+.import__head + .import__row {
+    border-top: 0;
+}
+
+.import__name-label {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+
+    @media (min-width: 576px) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
     }
 }
 

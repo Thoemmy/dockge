@@ -4,10 +4,12 @@
             <h1 class="stacks-head__title">{{ $t("stacks") }}</h1>
             <template v-if="$root.isMobile">
                 <DkButton to="/git" variant="outline-neutral" icon="code-branch" class="stacks-head__git" :aria-label="$t('gitRepositories')" :title="$t('gitRepositories')" />
+                <DkButton to="/templates" variant="outline-neutral" icon="shapes" class="stacks-head__git stacks-head__templates" :aria-label="$t('appTemplates')" :title="$t('appTemplates')" />
                 <DkButton to="/compose" variant="primary" icon="plus" class="stacks-head__new" :aria-label="$t('newStack')" :title="$t('newStack')" />
             </template>
             <div v-else class="stacks-head__actions">
                 <DkButton to="/git" size="sm" variant="outline-neutral" icon="code-branch">{{ $t("gitRepositories") }}</DkButton>
+                <DkButton to="/templates" size="sm" variant="outline-neutral" icon="shapes">{{ $t("fromTemplate") }}</DkButton>
                 <DkButton to="/compose" size="sm" variant="primary" icon="plus">{{ $t("newStack") }}</DkButton>
             </div>
         </div>
@@ -59,6 +61,10 @@ import StacksTable from "../components/StacksTable.vue";
 .stacks-head__git {
     margin-right: var(--dk-space-2);
     margin-left: auto;
+}
+
+.stacks-head__templates {
+    margin-left: 0;
 }
 
 .stacks-head__new,
