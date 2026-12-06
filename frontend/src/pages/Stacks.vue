@@ -33,12 +33,7 @@ import StacksTable from "../components/StacksTable.vue";
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: var(--dk-space-3);
-}
-
-
-.stacks-page .stacks-head {
-    margin: var(--dk-space-4) 0;
+    margin-bottom: var(--dk-space-4);
 }
 
 .stacks-head__actions {

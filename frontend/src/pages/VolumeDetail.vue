@@ -1,6 +1,6 @@
 <template>
     <div class="volume-page">
-        <router-link :to="listLink" class="volume-page__back">
+        <router-link v-if="$root.isMobile" :to="listLink" class="volume-page__back">
             <font-awesome-icon icon="arrow-left" aria-hidden="true" /> {{ $t("volumes") }}
         </router-link>
 

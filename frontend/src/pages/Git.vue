@@ -176,7 +176,7 @@ function summaryOf(name: string): GitSummary | undefined {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--dk-space-2) var(--dk-space-3);
-    margin: var(--dk-space-4) 0 var(--dk-space-2);
+    margin-bottom: var(--dk-space-4);
 }
 
 .git-page__title {
