@@ -693,5 +693,8 @@
     "catalogDefault": "Default",
     "removeCatalog": "Remove catalog",
     "removeCatalogNamed": "Remove catalog {0}",
-    "addCatalog": "Add a catalog"
+    "addCatalog": "Add a catalog",
+    "importFolderColumn": "Folder in the repository",
+    "importNameColumn": "New stack name",
+    "repoRoot": "(repository root)"
 }

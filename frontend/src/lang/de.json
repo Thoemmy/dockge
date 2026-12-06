@@ -693,5 +693,8 @@
     "catalogDefault": "Standard",
     "removeCatalog": "Katalog entfernen",
     "removeCatalogNamed": "Katalog {0} entfernen",
-    "addCatalog": "Katalog hinzufügen"
+    "addCatalog": "Katalog hinzufügen",
+    "importFolderColumn": "Ordner im Repository",
+    "importNameColumn": "Name des neuen Stacks",
+    "repoRoot": "(Wurzel des Repositorys)"
 }
