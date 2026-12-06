@@ -41,9 +41,34 @@ export interface VolumeBackup {
     volume: string;
     createdAt: string;
     sizeBytes: number;
-    /** manual, before-update, before-restore */
+    /** manual, before-update, before-deploy, before-restore, uploaded */
     reason: string;
     stack?: string;
+    /** Uploaded: the file's name on the uploader's computer */
+    fileName?: string;
+}
+
+/**
+ * Address of a backup download or upload (backend/backup-transfer.ts)
+ * @param kind download or upload
+ * @param ticket Ticket from the agent
+ * @param endpoint Agent; "" for this host
+ * @param fileName For an upload: the file's name
+ * @returns URL
+ */
+export function backupTransferURL(kind: "download" | "upload", ticket: string, endpoint: string, fileName?: string): string {
+    // Same server as the socket (in development the backend runs on :5001)
+    const dev = process.env.NODE_ENV === "development" || localStorage.dev === "dev";
+    const base = dev ? `${location.protocol}//${location.hostname}:5001` : "";
+    const query = new URLSearchParams();
+    if (endpoint) {
+        query.set("endpoint", endpoint);
+    }
+    if (fileName) {
+        query.set("name", fileName);
+    }
+    const text = query.toString();
+    return `${base}/api/volume-backups/${kind}/${encodeURIComponent(ticket)}${text ? "?" + text : ""}`;
 }
 
 /**

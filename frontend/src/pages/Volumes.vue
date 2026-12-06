@@ -3,6 +3,7 @@
         <header class="volumes-page__head">
             <h1 class="volumes-page__title">{{ $t("volumes") }}</h1>
             <HostPicker />
+            <StorageSwitch v-if="$root.isMobile" />
         </header>
 
         <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterVolumes')" />
@@ -170,6 +171,7 @@ import VolumeName from "../components/volumes/VolumeName.vue";
 import MountStatus from "../components/volumes/MountStatus.vue";
 import MountUsers from "../components/volumes/MountUsers.vue";
 import VolumeBackups from "../components/volumes/VolumeBackups.vue";
+import StorageSwitch from "../components/volumes/StorageSwitch.vue";
 import { ago } from "../components/volumes/volumes";
 import type { BindMount, VolumeInfo } from "../components/volumes/volumes";
 import { formatBytes } from "../components/stack/stackDetails";
