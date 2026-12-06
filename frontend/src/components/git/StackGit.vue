@@ -326,7 +326,7 @@ function unlink() {
     font-size: var(--dk-font-size-sm);
 
     svg {
-        color: var(--dk-color-status-running);
+        color: var(--dk-color-status-active);
     }
 }
 
@@ -415,7 +415,7 @@ function unlink() {
 }
 
 .stack-git__auto-last--deployed svg {
-    color: var(--dk-color-status-running);
+    color: var(--dk-color-status-active);
 }
 
 .stack-git__auto-last--waiting {

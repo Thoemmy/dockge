@@ -18,6 +18,11 @@ export type MountStatus = "mounted" | "idle" | "unused";
 export interface VolumeInfo {
     name: string;
     driver: string;
+    /** Folder of the volume on the host */
+    mountpoint: string;
+    scope: string;
+    labels: Record<string, string>;
+    options: Record<string, string>;
     createdAt: string;
     /** Bytes; -1 when docker doesn't report it */
     sizeBytes: number;
@@ -56,7 +61,7 @@ export interface VolumeBackup {
  * @param fileName For an upload: the file's name
  * @returns URL
  */
-export function backupTransferURL(kind: "download" | "upload", ticket: string, endpoint: string, fileName?: string): string {
+export function backupTransferURL(kind: "download" | "upload", ticket: string, endpoint: string, fileName?: string, area = "volume-backups"): string {
     // Same server as the socket (in development the backend runs on :5001)
     const dev = process.env.NODE_ENV === "development" || localStorage.dev === "dev";
     const base = dev ? `${location.protocol}//${location.hostname}:5001` : "";
@@ -68,7 +73,51 @@ export function backupTransferURL(kind: "download" | "upload", ticket: string, e
         query.set("name", fileName);
     }
     const text = query.toString();
-    return `${base}/api/volume-backups/${kind}/${encodeURIComponent(ticket)}${text ? "?" + text : ""}`;
+    return `${base}/api/${area}/${kind}/${encodeURIComponent(ticket)}${text ? "?" + text : ""}`;
+}
+
+/**
+ * Address of a download or upload of files inside a volume (backend/volume-files.ts)
+ * @param kind download or upload
+ * @param ticket Ticket from the agent
+ * @param endpoint Agent; "" for this host
+ * @param fileName For an upload: the file's name
+ * @returns URL
+ */
+export function volumeFileURL(kind: "download" | "upload", ticket: string, endpoint: string, fileName?: string): string {
+    return backupTransferURL(kind, ticket, endpoint, fileName, "volume-files");
+}
+
+/**
+ * Link to a volume's page
+ * @param name Volume
+ * @param endpoint Host
+ * @param tab Tab to open
+ * @returns Route
+ */
+export function volumeLink(name: string, endpoint: string, tab?: "files" | "backups") {
+    return {
+        path: `/volumes/${encodeURIComponent(name)}`,
+        query: { ...(endpoint ? { host: endpoint } : {}),
+            ...(tab ? { tab } : {}) },
+    };
+}
+
+/** A file or folder inside a volume (backend/volume-files.ts) */
+export interface VolumeFileEntry {
+    name: string;
+    path: string;
+    type: "dir" | "file" | "link";
+    sizeBytes: number;
+    modifiedAt: string;
+}
+
+export interface VolumeFileContent {
+    path: string;
+    sizeBytes: number;
+    binary: boolean;
+    tooLarge: boolean;
+    content: string;
 }
 
 /**

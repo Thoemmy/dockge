@@ -12,6 +12,7 @@ import Stacks from "./pages/Stacks.vue";
 const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
 const Volumes = () => import("./pages/Volumes.vue");
+const VolumeDetail = () => import("./pages/VolumeDetail.vue");
 const Networks = () => import("./pages/Networks.vue");
 const Git = () => import("./pages/Git.vue");
 const Templates = () => import("./pages/Templates.vue");
@@ -73,6 +74,10 @@ const routes = [
                     {
                         path: "/volumes",
                         component: Volumes,
+                    },
+                    {
+                        path: "/volumes/:name",
+                        component: VolumeDetail,
                     },
                     {
                         path: "/networks",

@@ -1,5 +1,5 @@
 <template>
-    <DkModal :model-value="true" :title="$t('backupsOf', [ volume.name ])" size="lg" hide-footer :busy="!!working" @update:model-value="!$event && emit('close')">
+    <section class="dk-panel volume-backups__panel" :aria-label="$t('backupsOf', [ volume.name ])">
         <div class="volume-backups__head">
             <p class="volume-backups__where">{{ $t("backupsStoredIn") }} <code>data/backups/volumes/{{ volume.name }}/</code></p>
             <div class="volume-backups__buttons">
@@ -48,7 +48,7 @@
                 </div>
             </li>
         </ul>
-    </DkModal>
+    </section>
 </template>
 
 <script setup lang="ts">
@@ -59,7 +59,6 @@
 import { computed, getCurrentInstance, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import DkButton from "../ui/DkButton.vue";
-import DkModal from "../ui/DkModal.vue";
 import { ago, backupTransferURL } from "./volumes";
 import type { VolumeBackup, VolumeInfo } from "./volumes";
 import { formatBytes, localDateTime } from "../stack/stackDetails";
@@ -70,7 +69,6 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    (e: "close"): void;
     /** Backups or the volume's content changed */
     (e: "changed"): void;
 }>();
@@ -235,6 +233,10 @@ function remove(item: VolumeBackup) {
 </script>
 
 <style scoped lang="scss">
+.volume-backups__panel {
+    padding: var(--dk-space-4);
+}
+
 .volume-backups__head {
     display: flex;
     flex-wrap: wrap;
@@ -347,7 +349,7 @@ function remove(item: VolumeBackup) {
 }
 
 .volume-backup__reason--uploaded {
-    background: color-mix(in srgb, var(--dk-color-status-running) 16%, transparent);
+    background: color-mix(in srgb, var(--dk-color-status-active) 16%, transparent);
 }
 
 .volume-backup__reason--before-update,

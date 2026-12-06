@@ -83,7 +83,7 @@
                     <span v-else-if="volume.mounts.length === 0" class="file-badge file-badge--leftover">{{ $t("volumeDeclaredUnused") }}</span>
                     <span class="stack-volume__meta">
                         <span v-if="volume.exists && volume.sizeBytes >= 0">{{ formatBytes(volume.sizeBytes) }}</span>
-                        <router-link v-if="volume.exists" :to="volumeLink(volume.name)" class="stack-volume__backups">
+                        <router-link v-if="volume.exists" :to="volumeLink(volume.name, 'backups')" class="stack-volume__backups">
                             <template v-if="volume.backups > 0">{{ $tc("backupCount", volume.backups, [ volume.backups ]) }}</template>
                             <template v-else>{{ $t("noBackups") }}</template>
                         </router-link>
@@ -125,6 +125,7 @@ import FileRow from "./FileRow.vue";
 import type { ExternalMount, FileEntry, FolderState, StackVolume, TreeRow } from "./files";
 import { useStackContext } from "./context";
 import { formatBytes } from "./stackDetails";
+import { volumeLink as volumePage } from "../volumes/volumes";
 
 const ctx = useStackContext();
 const { t } = useI18n();
@@ -138,14 +139,13 @@ const external = ref<ExternalMount[]>([]);
 const volumes = ref<StackVolume[]>([]);
 
 /**
- * The Volumes page, filtered to one volume
+ * A volume's page
  * @param name Volume
+ * @param tab Tab to open
  * @returns Route
  */
-function volumeLink(name: string) {
-    return { path: "/volumes",
-        query: { ...(ctx.endpoint ? { host: ctx.endpoint } : {}),
-            search: name } };
+function volumeLink(name: string, tab?: "backups") {
+    return volumePage(name, ctx.endpoint, tab);
 }
 
 const rootPath = computed(() => folders[""]?.root ?? "");

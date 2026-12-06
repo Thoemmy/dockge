@@ -1,6 +1,7 @@
 <template>
     <div class="volume-name">
-        <span class="volume-name__name">{{ volume.anonymous ? volume.name.slice(0, 12) : volume.name }}</span>
+        <router-link v-if="to" :to="to" class="volume-name__name volume-name__name--link">{{ volume.anonymous ? volume.name.slice(0, 12) : volume.name }}</router-link>
+        <span v-else class="volume-name__name">{{ volume.anonymous ? volume.name.slice(0, 12) : volume.name }}</span>
         <router-link v-if="volume.project && stackKnown" :to="stackLink(volume.project, endpoint)" class="volume-badge volume-badge--stack">
             <font-awesome-icon icon="layer-group" aria-hidden="true" /> {{ volume.project }}
         </router-link>
@@ -10,14 +11,16 @@
 </template>
 
 <script setup lang="ts">
-/** A volume's name, with its stack (a link when Dockge knows it) or that it is anonymous */
+/** A volume's name (a link to its page with `to`), with its stack (a link when Dockge knows it) or that it is anonymous */
 import { computed, getCurrentInstance } from "vue";
+import type { RouteLocationRaw } from "vue-router";
 import { stackLink } from "./volumes";
 import type { VolumeInfo } from "./volumes";
 
 const props = defineProps<{
     volume: VolumeInfo;
     endpoint: string;
+    to?: RouteLocationRaw;
 }>();
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,6 +44,15 @@ const stackKnown = computed(() => Object.prototype.hasOwnProperty.call(root.comp
     font-size: var(--dk-font-size-sm);
     font-weight: 600;
     word-break: break-all;
+}
+
+a.volume-name__name--link {
+    text-decoration: none;
+
+    &:hover {
+        color: var(--dk-color-accent-text);
+        text-decoration: underline;
+    }
 }
 
 .volume-badge {

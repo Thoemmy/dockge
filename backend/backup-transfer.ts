@@ -7,8 +7,13 @@
  *   GET /api/volume-backups/download/<ticket>?endpoint=<agent>
  *   PUT /api/volume-backups/upload/<ticket>?endpoint=<agent>   (the file as the body)
  *
- * A ticket names one volume (and backup, for a download), lasts a few
- * minutes, and an upload ticket works once. With an endpoint, the Dockge the
+ * Files inside a volume (volume-files.ts) work the same way:
+ *
+ *   GET /api/volume-files/download/<ticket>?endpoint=<agent>   (a file, or a folder as .tar.gz)
+ *   PUT /api/volume-files/upload/<ticket>?endpoint=<agent>&name=<file>
+ *
+ * A ticket names one volume (and backup or path), lasts a few minutes, and
+ * an upload ticket works once. With an endpoint, the Dockge the
  * browser talks to relays the request to that agent, so the browser never
  * needs to reach an agent itself.
  */
@@ -24,14 +29,19 @@ import { DockgeServer } from "./dockge-server";
 import { log } from "./log";
 import { Agent } from "./models/agent";
 import { backupFileFor, checkVolumeName, keepUploadedBackup, uploadTarget } from "./volume-backups";
+import { fileName, streamVolumePath, uploadIntoVolume, volumePathType } from "./volume-files";
 
 const TICKET_MS = 5 * 60 * 1000;
 
 interface Ticket {
-    kind: "download" | "upload";
+    kind: "download" | "upload" | "fileDownload" | "fileUpload";
     volume: string;
     /** Backup, for a download */
     id?: string;
+    /** Files: the path to download, or the folder to upload into */
+    path?: string;
+    /** File upload: replace a file of the same name */
+    overwrite?: boolean;
     expires: number;
 }
 
@@ -42,9 +52,10 @@ const tickets = new Map<string, Ticket>();
  * @param kind download or upload
  * @param volume Volume
  * @param id Backup, for a download
+ * @param files Path and overwrite, for files
  * @returns Ticket
  */
-export function createTicket(kind: Ticket["kind"], volume: string, id?: string): string {
+export function createTicket(kind: Ticket["kind"], volume: string, id?: string, files: { path?: string; overwrite?: boolean } = {}): string {
     checkVolumeName(volume);
     const now = Date.now();
     for (const [ key, ticket ] of tickets) {
@@ -56,6 +67,7 @@ export function createTicket(kind: Ticket["kind"], volume: string, id?: string):
     tickets.set(key, { kind,
         volume,
         id,
+        ...files,
         expires: now + TICKET_MS });
     return key;
 }
@@ -71,7 +83,7 @@ function useTicket(key: string, kind: Ticket["kind"]): Ticket | undefined {
     if (!ticket || ticket.kind !== kind || ticket.expires < Date.now()) {
         return undefined;
     }
-    if (kind === "upload") {
+    if (kind === "upload" || kind === "fileUpload") {
         tickets.delete(key);
     }
     return ticket;
@@ -156,6 +168,52 @@ export class BackupTransferRouter extends Router {
             }
         });
 
+        router.get("/api/volume-files/download/:ticket", async (req: Request, res: Response) => {
+            const endpoint = typeof req.query.endpoint === "string" ? req.query.endpoint : "";
+            try {
+                if (endpoint) {
+                    await relayDownload(endpoint, req.params.ticket, res, "/api/volume-files/download/");
+                    return;
+                }
+                const ticket = useTicket(req.params.ticket, "fileDownload");
+                if (!ticket || ticket.path === undefined) {
+                    fail(res, 403, "The download link has expired, please try again");
+                    return;
+                }
+                const type = await volumePathType(ticket.volume, ticket.path);
+                const base = ticket.path ? path.posix.basename(ticket.path) : ticket.volume;
+                const name = type === "dir" ? `${base}.tar.gz` : base;
+                res.setHeader("Content-Type", type === "dir" ? "application/gzip" : "application/octet-stream");
+                res.setHeader("Content-Disposition", `attachment; filename="${name.replace(/["\\\r\n]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+                await streamVolumePath(ticket.volume, ticket.path, type, res);
+                res.end();
+            } catch (e) {
+                log.warn("backupTransfer", "File download failed: " + (e instanceof Error ? e.message : e));
+                fail(res, 500, e instanceof Error ? e.message : String(e));
+            }
+        });
+
+        router.put("/api/volume-files/upload/:ticket", async (req: Request, res: Response) => {
+            const endpoint = typeof req.query.endpoint === "string" ? req.query.endpoint : "";
+            try {
+                const name = fileName(typeof req.query.name === "string" ? req.query.name : "");
+                if (endpoint) {
+                    await relayUpload(endpoint, req.params.ticket, name, req, res, "/api/volume-files/upload/");
+                    return;
+                }
+                const ticket = useTicket(req.params.ticket, "fileUpload");
+                if (!ticket || ticket.path === undefined) {
+                    fail(res, 403, "The upload link has expired, please try again");
+                    return;
+                }
+                await uploadIntoVolume(ticket.volume, ticket.path, name, ticket.overwrite === true, req);
+                res.json({ ok: true });
+            } catch (e) {
+                log.warn("backupTransfer", "File upload failed: " + (e instanceof Error ? e.message : e));
+                fail(res, 400, e instanceof Error ? e.message : String(e));
+            }
+        });
+
         return router;
     }
 }
@@ -165,14 +223,15 @@ export class BackupTransferRouter extends Router {
  * @param endpoint Agent
  * @param ticket Ticket the agent made
  * @param res Response to the browser
+ * @param route Route on the agent
  */
-async function relayDownload(endpoint: string, ticket: string, res: Response) {
+async function relayDownload(endpoint: string, ticket: string, res: Response, route = "/api/volume-backups/download/") {
     const base = await agentURL(endpoint);
     if (!base) {
         fail(res, 404, "Unknown agent");
         return;
     }
-    const upstream = await fetch(new URL(`/api/volume-backups/download/${encodeURIComponent(ticket)}`, base));
+    const upstream = await fetch(new URL(`${route}${encodeURIComponent(ticket)}`, base));
     res.status(upstream.status);
     for (const header of [ "content-type", "content-length", "content-disposition" ]) {
         const value = upstream.headers.get(header);
@@ -194,14 +253,15 @@ async function relayDownload(endpoint: string, ticket: string, res: Response) {
  * @param fileName Name of the uploaded file
  * @param req Request from the browser, with the file as the body
  * @param res Response to the browser
+ * @param route Route on the agent
  */
-async function relayUpload(endpoint: string, ticket: string, fileName: string, req: Request, res: Response) {
+async function relayUpload(endpoint: string, ticket: string, fileName: string, req: Request, res: Response, route = "/api/volume-backups/upload/") {
     const base = await agentURL(endpoint);
     if (!base) {
         fail(res, 404, "Unknown agent");
         return;
     }
-    const url = new URL(`/api/volume-backups/upload/${encodeURIComponent(ticket)}`, base);
+    const url = new URL(`${route}${encodeURIComponent(ticket)}`, base);
     url.searchParams.set("name", fileName);
     const headers: Record<string, string> = { "content-type": "application/octet-stream" };
     if (req.headers["content-length"]) {
