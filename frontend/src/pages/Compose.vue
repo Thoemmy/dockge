@@ -878,7 +878,7 @@ export default {
             this.$root.emitAgent(this.endpoint, "deleteStack", this.stack.name, (res) => {
                 this.$root.toastRes(res);
                 if (res.ok) {
-                    this.$router.push("/");
+                    this.$router.push("/stacks");
                 }
             });
         },

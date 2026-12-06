@@ -294,7 +294,7 @@ function open(row: Row, event: MouseEvent) {
     position: absolute;
     top: 50%;
     left: 11px;
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-placeholder);
     font-size: 0.8rem;
     transform: translateY(-50%);
 }

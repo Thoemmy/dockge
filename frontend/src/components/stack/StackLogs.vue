@@ -366,7 +366,7 @@ defineExpose({
     position: absolute;
     top: 50%;
     left: 8px;
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-placeholder);
     font-size: 11px;
     transform: translateY(-50%);
     pointer-events: none;
@@ -376,7 +376,7 @@ defineExpose({
     width: 180px;
     height: 28px;
     padding: 0 8px 0 26px;
-    border: 1px solid var(--dk-color-border-strong);
+    border: 1px solid var(--dk-color-input-border);
     border-radius: var(--dk-radius-xs);
     background-color: var(--dk-color-surface-sunken);
     color: var(--dk-color-text);

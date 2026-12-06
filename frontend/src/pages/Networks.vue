@@ -371,7 +371,7 @@ function prune() {
     top: 50%;
     left: 10px;
     transform: translateY(-50%);
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-placeholder);
     font-size: var(--dk-font-size-xs);
 }
 

@@ -367,7 +367,7 @@ defineExpose({
 }
 
 .dk-palette__search-icon {
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-placeholder);
 }
 
 .dk-palette__input {
