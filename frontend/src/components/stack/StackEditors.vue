@@ -1,29 +1,28 @@
 <template>
-    <h4 v-if="!section" class="mb-3">{{ ctx.stack.composeFileName }}</h4>
+    <!-- compose.yaml -->
+    <section class="stack-file" aria-labelledby="stack-file-compose">
+        <h2 id="stack-file-compose" class="stack-file__name">{{ ctx.stack.composeFileName || "compose.yaml" }}</h2>
+        <div class="shadow-box editor-box" :class="{'edit-mode' : ctx.isEditMode}">
+            <code-mirror
+                v-model="ctx.stack.composeYAML"
+                :extensions="extensions"
+                minimal
+                wrap="true"
+                :dark="$root.isDark"
+                tab="true"
+                :disabled="!ctx.isEditMode"
+                :readonly="!ctx.isEditMode"
+                :hasFocus="ctx.editorFocus"
+                @change="ctx.yamlCodeChange"
+            />
+        </div>
+    </section>
 
-    <!-- YAML editor -->
-    <div v-if="section !== 'env'" class="shadow-box mb-3 editor-box" :class="{'edit-mode' : ctx.isEditMode}">
-        <code-mirror
-            v-model="ctx.stack.composeYAML"
-            :extensions="extensions"
-            minimal
-            wrap="true"
-            :dark="$root.isDark"
-            tab="true"
-            :disabled="!ctx.isEditMode"
-            :readonly="!ctx.isEditMode"
-            :hasFocus="ctx.editorFocus"
-            @change="ctx.yamlCodeChange"
-        />
-    </div>
-    <div v-if="ctx.isEditMode && section !== 'env'" class="mb-3">
-        {{ ctx.yamlError }}
-    </div>
-
-    <!-- ENV editor: with the YAML while editing, or on its own tab -->
-    <div v-if="section === 'env' || (!section && ctx.isEditMode)">
-        <h4 v-if="!section" class="mb-3">.env</h4>
-        <div class="shadow-box mb-3 editor-box" :class="{'edit-mode' : ctx.isEditMode}">
+    <!-- .env -->
+    <section class="stack-file" aria-labelledby="stack-file-env">
+        <h2 id="stack-file-env" class="stack-file__name">.env</h2>
+        <p v-if="!ctx.isEditMode && !ctx.stack.composeENV?.trim()" class="stack-file__empty">{{ $t("envFileEmpty") }}</p>
+        <div v-else class="shadow-box editor-box" :class="{'edit-mode' : ctx.isEditMode}">
             <code-mirror
                 v-model="ctx.stack.composeENV"
                 :extensions="extensionsEnv"
@@ -37,7 +36,7 @@
                 @change="ctx.yamlCodeChange"
             />
         </div>
-    </div>
+    </section>
 </template>
 
 <script setup lang="ts">
@@ -46,8 +45,7 @@
  * context: while an editor has focus the YAML is the source of truth,
  * otherwise the form is.
  *
- * Without `section`, both with headings (edit mode); with it, only that
- * file, for its tab.
+ * Both files, one below the other, for the Compose tab.
  */
 import CodeMirror from "vue-codemirror6";
 import { yaml } from "@codemirror/lang-yaml";
@@ -56,10 +54,6 @@ import { editorTheme } from "../../editorTheme";
 import { lineNumbers, EditorView } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 import { useStackContext } from "./context";
-
-defineProps<{
-    section?: "compose" | "env";
-}>();
 
 const ctx = useStackContext();
 
@@ -82,3 +76,26 @@ const extensionsEnv = [
     EditorView.focusChangeEffect.of(focusEffectHandler),
 ];
 </script>
+
+<style scoped lang="scss">
+.stack-file + .stack-file {
+    margin-top: var(--dk-space-5);
+}
+
+.stack-file__name {
+    margin: 0 0 var(--dk-space-2);
+    color: var(--dk-color-text-strong);
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-sm);
+    font-weight: 600;
+}
+
+.stack-file__empty {
+    margin: 0;
+    padding: var(--dk-space-3) var(--dk-space-4);
+    border: 1px dashed var(--dk-color-border);
+    border-radius: var(--dk-radius-sm);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+</style>

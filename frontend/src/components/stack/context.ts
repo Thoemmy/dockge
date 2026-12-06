@@ -40,7 +40,7 @@ export interface StackTab {
     short?: string;
 }
 
-export type StackTabName = "overview" | "logs" | "files" | "compose" | "env" | "terminal";
+export type StackTabName = "overview" | "logs" | "storage" | "compose" | "terminal";
 
 export interface StackContext {
     // State

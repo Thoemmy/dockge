@@ -22,16 +22,12 @@
                         <StackDetails />
                     </div>
 
-                    <div v-if="currentTab === 'files'" id="stack-panel-files" role="tabpanel" aria-labelledby="stack-tab-files">
+                    <div v-if="currentTab === 'storage'" id="stack-panel-storage" role="tabpanel" aria-labelledby="stack-tab-storage">
                         <StackFiles />
                     </div>
 
                     <div v-if="currentTab === 'compose'" id="stack-panel-compose" role="tabpanel" aria-labelledby="stack-tab-compose">
-                        <StackEditors section="compose" />
-                    </div>
-
-                    <div v-if="currentTab === 'env'" id="stack-panel-env" role="tabpanel" aria-labelledby="stack-tab-env">
-                        <StackEditors section="env" />
+                        <StackEditors />
                     </div>
 
                     <div v-if="currentTab === 'terminal'" id="stack-panel-terminal" role="tabpanel" aria-labelledby="stack-tab-terminal">
@@ -225,17 +221,12 @@ export default {
                     label: this.$t("logs"),
                 },
                 {
-                    value: "files",
-                    label: this.$t("files"),
+                    value: "storage",
+                    label: this.$t("storage"),
                 },
                 {
                     value: "compose",
-                    label: this.stack.composeFileName || "compose.yaml",
-                    short: this.$t("compose"),
-                },
-                {
-                    value: "env",
-                    label: ".env",
+                    label: this.$t("compose"),
                 },
                 {
                     value: "terminal",
@@ -246,7 +237,9 @@ export default {
 
         /** The open tab, from ?tab= */
         currentTab() {
-            const tab = this.$route.query.tab;
+            // Older links: ?tab=files is Storage now, ?tab=env is part of Compose
+            const tab = { files: "storage",
+                env: "compose" }[this.$route.query.tab] ?? this.$route.query.tab;
             return this.tabs.some(item => item.value === tab) ? tab : "overview";
         },
 
@@ -1014,11 +1007,6 @@ export default {
     display: flex;
     gap: var(--dk-space-2);
     margin-left: auto;
-}
-
-// Wide screens: lines of YAML and tables stay readable
-.stack-page {
-    max-width: 1600px;
 }
 
 .mobile-top {

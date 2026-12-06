@@ -760,5 +760,6 @@
     "fileName": "Dateiname",
     "deleteVolumeFolderMsg": "{0} mit allem Inhalt löschen? Das lässt sich nicht rückgängig machen.",
     "deleteVolumeFileMsg": "{0} löschen? Das lässt sich nicht rückgängig machen.",
-    "volumeCreated": "Volume erstellt"
+    "volumeCreated": "Volume erstellt",
+    "envFileEmpty": "Die .env-Datei ist leer."
 }

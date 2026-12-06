@@ -760,5 +760,6 @@
     "fileName": "File name",
     "deleteVolumeFolderMsg": "Delete {0} and everything in it? It can't be undone.",
     "deleteVolumeFileMsg": "Delete {0}? It can't be undone.",
-    "volumeCreated": "Volume created"
+    "volumeCreated": "Volume created",
+    "envFileEmpty": "The .env file is empty."
 }
