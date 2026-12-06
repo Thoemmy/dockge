@@ -28,7 +28,7 @@ export interface NetworkInfo {
 }
 
 /**
- * Whether Dockge lists a stack of that name on the host
+ * Whether Houtama lists a stack of that name on the host
  * @param completeStackList The root's stack list
  * @param name Stack name
  * @param endpoint Host

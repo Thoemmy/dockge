@@ -2,9 +2,9 @@
 // Bootstrap needs real values (not CSS variables) to build its colour maps,
 // so these stay as SCSS variables. Everything else lives in tokens.scss as
 // `--dk-*` custom properties: use those in components.
-$primary: #74c2ff;
+$primary: #f59e3b;
 $danger: #dc3545;
-$warning: #f8a306;
+$warning: #eab308;
 $link-color: #111;
 // Buttons, inputs and the like: softly rounded, not pills (the concept's 8px)
 $border-radius: 8px;

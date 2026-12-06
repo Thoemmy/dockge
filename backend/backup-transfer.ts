@@ -13,7 +13,7 @@
  *   PUT /api/volume-files/upload/<ticket>?endpoint=<agent>&name=<file>
  *
  * A ticket names one volume (and backup or path), lasts a few minutes, and
- * an upload ticket works once. With an endpoint, the Dockge the
+ * an upload ticket works once. With an endpoint, the Houtama the
  * browser talks to relays the request to that agent, so the browser never
  * needs to reach an agent itself.
  */
@@ -25,7 +25,7 @@ import { Readable } from "stream";
 import { pipeline } from "stream/promises";
 import express, { Express, Request, Response, Router as ExpressRouter } from "express";
 import { Router } from "./router";
-import { DockgeServer } from "./dockge-server";
+import { HoutamaServer } from "./houtama-server";
 import { log } from "./log";
 import { Agent } from "./models/agent";
 import { backupFileFor, checkVolumeName, keepUploadedBackup, uploadTarget } from "./volume-backups";
@@ -90,7 +90,7 @@ function useTicket(key: string, kind: Ticket["kind"]): Ticket | undefined {
 }
 
 /**
- * The agent an endpoint names, from this Dockge's agent list
+ * The agent an endpoint names, from this Houtama's agent list
  * @param endpoint Endpoint (host:port)
  * @returns Agent URL, or undefined
  */
@@ -113,7 +113,7 @@ function fail(res: Response, status: number, msg: string) {
 }
 
 export class BackupTransferRouter extends Router {
-    create(_app: Express, server: DockgeServer): ExpressRouter {
+    create(_app: Express, server: HoutamaServer): ExpressRouter {
         const router = express.Router();
 
         router.get("/api/volume-backups/download/:ticket", async (req: Request, res: Response) => {

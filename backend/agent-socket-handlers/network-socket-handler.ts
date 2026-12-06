@@ -1,12 +1,12 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { DockgeServer } from "../dockge-server";
-import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
+import { HoutamaServer } from "../houtama-server";
+import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { createNetwork, listNetworks, NetworkOptions, pruneNetworks, removeNetwork } from "../networks";
 
 /** The Networks page, per host (each agent answers for its own) */
 export class NetworkSocketHandler extends AgentSocketHandler {
-    create(socket : DockgeSocket, _server : DockgeServer, agentSocket : AgentSocket) {
+    create(socket : HoutamaSocket, _server : HoutamaServer, agentSocket : AgentSocket) {
         agentSocket.on("networkList", async (callback) => {
             try {
                 checkLogin(socket);

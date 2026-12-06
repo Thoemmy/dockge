@@ -12,7 +12,7 @@ import { parse as parseYAML } from "yaml";
 import dotenv from "dotenv";
 import { log } from "./log";
 import { Stack } from "./stack";
-import { DockgeServer } from "./dockge-server";
+import { HoutamaServer } from "./houtama-server";
 import { envsubstYAML } from "../common/util-common";
 
 /** update: a newer image is out; current: up to date; unknown: can't tell (local build, pinned digest, no registry digest); error: the registry didn't answer */
@@ -267,7 +267,7 @@ export class ImageUpdateChecker {
     protected checkedAt: string | null = null;
     protected running: Promise<void> | null = null;
 
-    constructor(protected server: DockgeServer) {
+    constructor(protected server: HoutamaServer) {
         ImageUpdateChecker.instance = this;
     }
 
@@ -296,7 +296,7 @@ export class ImageUpdateChecker {
         const stackList = await Stack.getStackList(this.server, true);
         const stacks: Record<string, { service: string; image: string }[]> = {};
         for (const [ name, stack ] of stackList) {
-            if (stack.isManagedByDockge) {
+            if (stack.isManagedByHoutama) {
                 stacks[name] = stackImages(stack.composeYAML, stack.composeENV);
             }
         }

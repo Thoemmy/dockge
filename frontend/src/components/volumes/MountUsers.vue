@@ -20,7 +20,7 @@
 <script setup lang="ts">
 /**
  * Who mounts a volume or folder, and where: one entry per stack service
- * (stack is a link when Dockge knows it), other containers by name
+ * (stack is a link when Houtama knows it), other containers by name
  */
 import { computed, getCurrentInstance } from "vue";
 import { stackLink } from "./volumes";
@@ -35,7 +35,7 @@ const props = defineProps<{
 const root = getCurrentInstance()?.proxy?.$root as any;
 
 /**
- * Whether Dockge lists a stack of that name on the host
+ * Whether Houtama lists a stack of that name on the host
  * @param name Stack name
  * @returns Known stack
  */

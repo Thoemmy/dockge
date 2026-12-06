@@ -5,7 +5,7 @@
  */
 import { R } from "redbean-node";
 import { log } from "./log";
-import { DockgeSocket } from "./util-server";
+import { HoutamaSocket } from "./util-server";
 import { Stack } from "./stack";
 import { EXITED, RUNNING } from "../common/util-common";
 import { listContainers } from "./host-overview";
@@ -43,7 +43,7 @@ const usernames = new Map<number, string>();
  * @param socket Socket
  * @returns Username, or undefined
  */
-async function usernameOf(socket: DockgeSocket): Promise<string | undefined> {
+async function usernameOf(socket: HoutamaSocket): Promise<string | undefined> {
     if (!socket.userID) {
         return undefined;
     }
@@ -95,7 +95,7 @@ export function markUserAction(stack: string): void {
  * @param service Service, for service actions
  * @param detail Extra words, e.g. the commit a Git sync went to
  */
-export async function recordUserActivity(socket: DockgeSocket, stack: string, action: string, service?: string, detail?: string): Promise<void> {
+export async function recordUserActivity(socket: HoutamaSocket, stack: string, action: string, service?: string, detail?: string): Promise<void> {
     lastUserAction.set(stack, Date.now());
     await recordActivity({
         stack,

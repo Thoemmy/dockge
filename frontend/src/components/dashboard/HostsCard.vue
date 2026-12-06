@@ -30,7 +30,7 @@
     <DkModal v-model="showAddDialog" :title="$t('addAgent')" :ok-title="$t('connect')" keep-open-on-ok :busy="connecting" @ok="addAgent">
         <form id="add-agent-form" @submit.prevent="addAgent">
             <div class="mb-3">
-                <label for="agent-url" class="form-label">{{ $t("dockgeURL") }}</label>
+                <label for="agent-url" class="form-label">{{ $t("houtamaURL") }}</label>
                 <input id="agent-url" v-model="form.url" type="url" class="form-control" required placeholder="http://">
             </div>
             <div class="mb-3">

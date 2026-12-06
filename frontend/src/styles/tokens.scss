@@ -53,20 +53,20 @@
     --dk-color-text-subtle: #6c757d;                      // secondary metadata
     --dk-color-text-faint: #c1c1c1;                       // inactive nav items, icons
     --dk-color-icon-action: #8c959f;                      // small icon buttons (remove agent)
-    --dk-color-text-on-accent: #020b05;                   // text on accent backgrounds (the accent is light in both themes)
+    --dk-color-text-on-accent: #1a1205;                   // text on accent backgrounds (the accent is light in both themes)
     --dk-color-text-code: #000;                           // inline <code>
 
     // ---------------------------------------------------------------
     // Colour: brand, feedback & status
     // ---------------------------------------------------------------
-    --dk-color-accent: #74c2ff;
-    --dk-color-accent-highlight: #9dd1ff;
-    --dk-color-accent-text: #0969da;                    // accent as text or icon on light surfaces (links, info icons)
-    --dk-gradient-accent: linear-gradient(135deg, #74c2ff 0%, #74c2ff 75%, #86e6a9);
-    --dk-gradient-accent-active: linear-gradient(135deg, #74c2ff 0%, #74c2ff 50%, #86e6a9);
+    --dk-color-accent: #f59e3b;                         // container orange
+    --dk-color-accent-highlight: #fbb563;
+    --dk-color-accent-text: #b45309;                    // accent as text or icon on light surfaces (links, info icons)
+    --dk-gradient-accent: linear-gradient(135deg, #f59e3b 0%, #f59e3b 75%, #fbbf5c);
+    --dk-gradient-accent-active: linear-gradient(135deg, #f59e3b 0%, #f59e3b 50%, #fbbf5c);
 
     --dk-color-success: #4caf50;
-    --dk-color-warning: #f8a306;
+    --dk-color-warning: #eab308;                        // yellow, apart from the orange accent
     --dk-color-danger: #dc3545;
     --dk-color-maintenance: #1747f5;
     --dk-color-connection-lost: crimson;
@@ -74,7 +74,7 @@
     // Stack / container status
     // Shapes tell them apart as well (components/ui/DkStatus.vue), so they're never colour alone
     --dk-color-status-active: #1a7f37;
-    --dk-color-status-warning: #9a6700;
+    --dk-color-status-warning: #8a6a00;
     --dk-color-status-exited: #cf222e;
     --dk-color-status-inactive: #6e7781;
 
@@ -230,7 +230,7 @@
     --dk-color-accent-text: var(--dk-color-accent);
 
     --dk-color-status-active: #3fb950;
-    --dk-color-status-warning: #d29922;
+    --dk-color-status-warning: #e3b341;
     --dk-color-status-exited: #f85149;
     --dk-color-status-inactive: #8b949e;
 
@@ -243,7 +243,7 @@
     --dk-color-code-bg: #0d1117;
     --dk-color-code-bg-raised: #2c2f38;
     --dk-color-code-text: #b1b8c0;
-    --dk-color-code-selection: rgba(116, 194, 255, 0.24);
+    --dk-color-code-selection: rgba(245, 158, 59, 0.24);
 
     // Dracula
     --dk-code-fg: #f8f8f2;

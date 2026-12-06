@@ -428,3 +428,16 @@ function traverseYAML(pair : Pair, env : DotenvParseOutput) : void {
     }
 }
 
+/**
+ * A stack as an agent sends it. Dockge agents (and Houtama before the
+ * rename) send isManagedByDockge instead of isManagedByHoutama.
+ * @param stack Stack from stackList or getStack, changed in place
+ * @returns The same stack
+ */
+export function withManagedFlag<T>(stack: T): T {
+    const s = stack as { isManagedByHoutama?: boolean, isManagedByDockge?: boolean } | null;
+    if (s && s.isManagedByHoutama === undefined && s.isManagedByDockge !== undefined) {
+        s.isManagedByHoutama = s.isManagedByDockge;
+    }
+    return stack;
+}

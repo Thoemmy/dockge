@@ -206,7 +206,7 @@ const chart = computed(() => {
     const history = details.value.history;
     const interval = details.value.interval * 1000;
 
-    // All sample times; a missing stretch (Dockge wasn't running) gets a
+    // All sample times; a missing stretch (Houtama wasn't running) gets a
     // time without values, so the lines break there
     const seen = new Set<number>();
     for (const list of Object.values(history)) {

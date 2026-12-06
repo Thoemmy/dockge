@@ -12,7 +12,7 @@
 import fsAsync from "fs/promises";
 import path from "path";
 import yaml from "yaml";
-import { DockgeServer } from "./dockge-server";
+import { HoutamaServer } from "./houtama-server";
 import { Settings } from "./settings";
 import { ValidationError } from "./util-server";
 import { log } from "./log";
@@ -58,7 +58,7 @@ export interface TemplateDetail extends TemplateSummary {
     image: string;
     /** Where the compose file comes from (compose templates) */
     source: string;
-    /** Things the template needs that Dockge doesn't copy (build context, files next to the compose file) */
+    /** Things the template needs that Houtama doesn't copy (build context, files next to the compose file) */
     warnings: TemplateWarning[];
 }
 
@@ -166,7 +166,7 @@ function groupsOf(title: string, categories: string[]): TemplateGroup[] {
 }
 
 /**
- * Whether Dockge can use a template: compose or container, for Linux
+ * Whether Houtama can use a template: compose or container, for Linux
  * @param t Template
  * @returns Usable
  */
@@ -213,7 +213,7 @@ function summary(t: RawTemplate, id: number): TemplateSummary {
 async function fieldsOf(t: RawTemplate): Promise<TemplateField[]> {
     if (t.composeURL) {
         const fields = t.envURL ? envExampleFields(await cachedText(t.envURL)) : [];
-        // Arcane keeps app data under /data/compose/<app>; in Dockge it goes in the stack's folder
+        // Arcane keeps app data under /data/compose/<app>; in Houtama it goes in the stack's folder
         for (const field of fields) {
             if (field.name === "BASE_PATH" && /^\/data\/compose\//.test(field.default)) {
                 field.default = ".";
@@ -258,7 +258,7 @@ async function fieldsOf(t: RawTemplate): Promise<TemplateField[]> {
 async function fetchText(url: string, maxBytes: number): Promise<string> {
     const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT),
         headers: { accept: "application/json, text/plain, */*",
-            "user-agent": "Dockge" } });
+            "user-agent": "Houtama" } });
     if (!res.ok) {
         throw new ValidationError(`${new URL(url).host} answered ${res.status}`);
     }
@@ -370,7 +370,7 @@ export async function catalogState(): Promise<{ catalogs: CatalogEntry[]; active
  * @param server Server
  * @param value URL
  */
-export async function addCatalog(server: DockgeServer, value: unknown) {
+export async function addCatalog(server: HoutamaServer, value: unknown) {
     const url = checkCatalogURL(value);
     const added = await addedCatalogs();
     if (url !== DEFAULT_CATALOG && !added.some(item => item.url === url)) {
@@ -497,7 +497,7 @@ export function envExampleFields(text: string): TemplateField[] {
  * @param server Server
  * @returns Catalogs by URL
  */
-async function keptCatalogs(server: DockgeServer): Promise<Record<string, Catalog>> {
+async function keptCatalogs(server: HoutamaServer): Promise<Record<string, Catalog>> {
     const data = await fsAsync.readFile(path.join(server.config.dataDir, "templates-cache.json"), "utf-8")
         .then(text => JSON.parse(text) as unknown).catch(() => undefined);
     if (!data || typeof data !== "object") {
@@ -517,7 +517,7 @@ async function keptCatalogs(server: DockgeServer): Promise<Record<string, Catalo
  * @param fresh Fetch again now
  * @returns Catalog
  */
-async function getCatalog(server: DockgeServer, url: string, fresh = false): Promise<Catalog> {
+async function getCatalog(server: HoutamaServer, url: string, fresh = false): Promise<Catalog> {
     const cached = catalogs.get(url);
     if (!fresh && cached && Date.now() - cached.fetchedAt < CATALOG_TTL) {
         return cached;
@@ -568,7 +568,7 @@ async function getCatalog(server: DockgeServer, url: string, fresh = false): Pro
  * @param fresh Fetch the catalog again
  * @returns Templates, the catalog URL and when it was fetched
  */
-export async function listTemplates(server: DockgeServer, fresh = false) {
+export async function listTemplates(server: HoutamaServer, fresh = false) {
     const { url, fetchedAt, templates } = await getCatalog(server, await catalogURL(), fresh);
     return {
         ...await catalogState(),
@@ -585,7 +585,7 @@ export async function listTemplates(server: DockgeServer, fresh = false) {
  * @param id Position
  * @returns Template
  */
-async function rawTemplate(server: DockgeServer, id: unknown): Promise<RawTemplate> {
+async function rawTemplate(server: HoutamaServer, id: unknown): Promise<RawTemplate> {
     const { templates } = await getCatalog(server, await catalogURL());
     const t = typeof id === "number" && Number.isInteger(id) ? templates[id] : undefined;
     if (!t || !usable(t)) {
@@ -600,7 +600,7 @@ async function rawTemplate(server: DockgeServer, id: unknown): Promise<RawTempla
  * @param id Position
  * @returns Details
  */
-export async function templateDetail(server: DockgeServer, id: unknown): Promise<TemplateDetail> {
+export async function templateDetail(server: HoutamaServer, id: unknown): Promise<TemplateDetail> {
     const t = await rawTemplate(server, id);
     const index = id as number;
     const warnings = t.type === 3 ? composeWarnings(await stackFile(t)) : [];
@@ -665,7 +665,7 @@ function composeWarnings(text: string): TemplateWarning[] {
         if (def.build) {
             warnings.add("build");
         }
-        // .env is the file Dockge writes; any other env file comes from the repository
+        // .env is the file Houtama writes; any other env file comes from the repository
         const envFiles = (Array.isArray(def.env_file) ? def.env_file : def.env_file ? [ def.env_file ] : [])
             .map(entry => (typeof entry === "string" ? entry : String((entry as { path?: unknown })?.path ?? "")));
         if (envFiles.some(file => !/^(\.\/)?\.env$/.test(file))) {
@@ -686,7 +686,7 @@ function composeWarnings(text: string): TemplateWarning[] {
 }
 
 /**
- * The compose file without a top-level name: the stack's folder names the project in Dockge
+ * The compose file without a top-level name: the stack's folder names the project in Houtama
  * @param text compose.yaml
  * @returns compose.yaml
  */
@@ -828,7 +828,7 @@ export interface BuildInput {
  * @param input Template, variables by name, host ports by the template's port
  * @returns compose.yaml and .env
  */
-export async function buildTemplate(server: DockgeServer, input: BuildInput) {
+export async function buildTemplate(server: HoutamaServer, input: BuildInput) {
     const t = await rawTemplate(server, input.id);
     const values = (input.env && typeof input.env === "object" ? input.env : {}) as Record<string, unknown>;
     const ports = (input.ports && typeof input.ports === "object" ? input.ports : {}) as Record<string, string>;

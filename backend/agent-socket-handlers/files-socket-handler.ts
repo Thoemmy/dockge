@@ -1,12 +1,12 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { DockgeServer } from "../dockge-server";
-import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
+import { HoutamaServer } from "../houtama-server";
+import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { deleteStackPath, externalMounts, listStackFiles, stackNamedVolumes } from "../stack-files";
 
 /** The Files tab of a stack */
 export class FilesSocketHandler extends AgentSocketHandler {
-    create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
+    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
         // One folder; options: path (relative), root ("" for the stack folder, or a host folder the stack mounts)
         agentSocket.on("stackFiles", async (stackName : unknown, options : unknown, callback) => {
             if (typeof options === "function") {

@@ -4,6 +4,7 @@ import { defineComponent } from "vue";
 import jwtDecode from "jwt-decode";
 import { Terminal } from "@xterm/xterm";
 import { AgentSocket } from "../../../common/agent-socket";
+import { withManagedFlag } from "../../../common/util-common";
 
 let socket : Socket;
 
@@ -255,6 +256,7 @@ export default defineComponent({
 
             agentSocket.on("stackList", (res) => {
                 if (res.ok) {
+                    Object.values(res.stackList ?? {}).forEach(withManagedFlag);
                     if (!res.endpoint) {
                         this.stackList = res.stackList;
                     } else {

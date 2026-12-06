@@ -116,9 +116,9 @@ export default {
             });
 
             stacks.sort((a, b) => {
-                // stacks managed by Dockge first
-                if (a.isManagedByDockge !== b.isManagedByDockge) {
-                    return a.isManagedByDockge ? -1 : 1;
+                // stacks managed by Houtama first
+                if (a.isManagedByHoutama !== b.isManagedByHoutama) {
+                    return a.isManagedByHoutama ? -1 : 1;
                 }
                 const order = (stack) => {
                     const index = STATUS_ORDER.indexOf(stack.status);

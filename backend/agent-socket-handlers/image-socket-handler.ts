@@ -1,13 +1,13 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { DockgeServer } from "../dockge-server";
-import { callbackError, callbackResult, checkLogin, DockgeSocket, ValidationError } from "../util-server";
+import { HoutamaServer } from "../houtama-server";
+import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { listImages, pruneImages, removeImage } from "../images";
 import { log } from "../log";
 
 /** The Images page, per host (each agent answers for its own) */
 export class ImageSocketHandler extends AgentSocketHandler {
-    create(socket : DockgeSocket, server : DockgeServer, agentSocket : AgentSocket) {
+    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
 
         // All images with size, age, users and update state
         agentSocket.on("imageList", async (callback) => {

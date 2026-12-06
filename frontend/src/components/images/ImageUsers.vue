@@ -18,7 +18,7 @@
 
 <script setup lang="ts">
 /**
- * Who uses an image: one entry per stack (a link when Dockge knows the
+ * Who uses an image: one entry per stack (a link when Houtama knows the
  * stack), other containers by name; filled dot when any of them runs
  */
 import { computed, getCurrentInstance } from "vue";
@@ -34,7 +34,7 @@ const props = defineProps<{
 const root = getCurrentInstance()?.proxy?.$root as any;
 
 /**
- * Whether Dockge lists a stack of that name on the host
+ * Whether Houtama lists a stack of that name on the host
  * @param name Stack name
  * @returns Known stack
  */
