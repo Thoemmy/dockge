@@ -228,7 +228,8 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 // Filters
 const filter = ref<Filter>("all");
-const search = ref("");
+// ?search= from a link (the Files tab of a stack)
+const search = ref(typeof route.query.search === "string" ? route.query.search : "");
 const sum = (list: VolumeInfo[]) => list.reduce((total, volume) => total + Math.max(0, volume.sizeBytes), 0);
 const byStatus = (status: string) => volumes.value.filter(volume => volume.status === status);
 

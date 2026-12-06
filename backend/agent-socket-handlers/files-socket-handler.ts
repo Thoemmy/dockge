@@ -2,7 +2,7 @@ import { AgentSocketHandler } from "../agent-socket-handler";
 import { DockgeServer } from "../dockge-server";
 import { callbackError, callbackResult, checkLogin, DockgeSocket } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
-import { deleteStackPath, externalMounts, listStackFiles } from "../stack-files";
+import { deleteStackPath, externalMounts, listStackFiles, stackNamedVolumes } from "../stack-files";
 
 /** The Files tab of a stack */
 export class FilesSocketHandler extends AgentSocketHandler {
@@ -21,7 +21,9 @@ export class FilesSocketHandler extends AgentSocketHandler {
                     ok: true,
                     ...listing,
                     // With the stack folder's top level: the folders mounted from elsewhere
-                    ...(!path && !root ? { external: await externalMounts(server, stackName) } : {}),
+                    // and its named volumes
+                    ...(!path && !root ? { external: await externalMounts(server, stackName),
+                        volumes: await stackNamedVolumes(server, stackName) } : {}),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

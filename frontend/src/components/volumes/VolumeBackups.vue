@@ -204,7 +204,11 @@ function restore(item: VolumeBackup) {
     root.emitAgent(props.endpoint, "restoreVolume", props.volume.name, item.id, (res: { ok: boolean; msg?: string }) => {
         working.value = "";
         confirming.value = "";
-        root.toastRes(res);
+        if (res.ok) {
+            root.toastSuccess(t("restoredVolume", [ props.volume.name, localDateTime(item.createdAt) ]));
+        } else {
+            root.toastRes(res);
+        }
         if (res.ok) {
             load();
             emit("changed");

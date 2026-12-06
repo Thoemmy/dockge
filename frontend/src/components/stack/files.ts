@@ -30,6 +30,20 @@ export interface ExternalMount extends ComposeMount {
     type: "dir" | "file" | "missing";
 }
 
+/** A named volume of the stack */
+export interface StackVolume {
+    key: string;
+    name: string;
+    external: boolean;
+    /** Docker has it; false until the stack is deployed */
+    exists: boolean;
+    sizeBytes: number;
+    status: "mounted" | "idle" | "unused" | "missing";
+    backups: number;
+    lastBackup: string | null;
+    mounts: { service: string; target: string; readOnly: boolean }[];
+}
+
 export interface FolderState {
     loading: boolean;
     entries: FileEntry[] | null;

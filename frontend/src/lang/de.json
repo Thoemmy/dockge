@@ -635,5 +635,15 @@
     "prunedNetworks": "{0} Network entfernt | {0} Networks entfernt",
     "networkCreated": "Network erstellt",
     "networkRemoved": "Network entfernt",
-    "storageSections": "Volumes und Networks"
+    "storageSections": "Volumes und Networks",
+    "restoredVolume": "{0} aus dem Backup vom {1} wiederhergestellt. Der vorherige Inhalt ist als Backup gesichert.",
+    "filesChangedWhileEditing": "Die Dateien dieses Stacks wurden auf dem Host geändert, während du bearbeitet hast (z. B. durch einen Git-Sync). Speichern ersetzt diese Änderung durch deine Version.",
+    "keepEditing": "Weiter bearbeiten",
+    "loadNewVersion": "Neue Version laden (meine Änderungen verwerfen)",
+    "stackVolumesHint": "Named Volumes: Docker speichert ihre Daten außerhalb des Stack-Ordners",
+    "volumeCreatedOnDeploy": "wird beim nächsten Deploy erstellt",
+    "externalVolumeMissing": "existiert nicht: erstelle es zuerst",
+    "externalVolumeHint": "Außerhalb dieses Stacks erstellt: Compose nutzt es, erstellt oder entfernt es aber nicht",
+    "volumeDeclaredUnused": "kein Service nutzt es",
+    "actionFailed": "Etwas ist schiefgelaufen."
 }

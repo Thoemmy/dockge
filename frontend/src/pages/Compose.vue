@@ -44,6 +44,16 @@
                     <StackLogs v-if="stack.name" :key="combinedTerminalName" :name="combinedTerminalName" :endpoint="endpoint" />
                 </div>
 
+                <!-- Editing, and the files changed on the host meanwhile (a Git sync, another browser) -->
+                <div v-if="isEditMode && hostChanged" class="host-changed" role="alert">
+                    <font-awesome-icon icon="triangle-exclamation" aria-hidden="true" />
+                    <span>{{ $t("filesChangedWhileEditing") }}</span>
+                    <span class="host-changed__actions">
+                        <DkButton size="sm" variant="outline-neutral" @click="hostChanged = false">{{ $t("keepEditing") }}</DkButton>
+                        <DkButton size="sm" variant="outline-neutral" icon="rotate" @click="discardStack">{{ $t("loadNewVersion") }}</DkButton>
+                    </span>
+                </div>
+
                 <!-- Editing: services, files and a form for the selection -->
                 <StackEditor v-if="isEditMode" />
             </template>
@@ -194,6 +204,12 @@ export default {
             outputSpace: 0,
             /** Where the stack stands against Git, when it is loaded from a repository */
             gitStatus: null,
+            /** compose.yaml and .env as the host had them when loaded or last saved from here */
+            hostFiles: null,
+            /** The host's files changed while editing */
+            hostChanged: false,
+            /** The files changed while something ran: look once it is done */
+            hostCheckPending: false,
         };
     },
     computed: {
@@ -270,6 +286,11 @@ export default {
         },
 
         /** behind/drift/error from the stack list, as one value to watch */
+        /** Moves when the compose file or .env changes on the host */
+        filesVersion() {
+            return this.globalStack?.filesVersion;
+        },
+
         gitSummaryKey() {
             return JSON.stringify(this.globalStack?.git ?? null);
         },
@@ -358,6 +379,20 @@ export default {
         isEditMode(editing) {
             if (editing) {
                 this.snapshot();
+            } else {
+                this.hostChanged = false;
+            }
+        },
+
+        filesVersion(value, old) {
+            if (value !== old && old !== undefined && !this.isAdd && this.hostFiles) {
+                this.checkHostFiles();
+            }
+        },
+
+        processing(busy) {
+            if (!busy && this.hostCheckPending) {
+                this.checkHostFiles();
             }
         },
     },
@@ -601,20 +636,65 @@ export default {
             this.$refs.progressTerminal?.bind(this.endpoint, this.terminalName);
         },
 
-        loadStack() {
-            this.processing = true;
+        /**
+         * Load the stack from the host
+         * @param {boolean} quiet Keep the toolbar (a reload because the files changed)
+         */
+        loadStack(quiet = false) {
+            if (!quiet) {
+                this.processing = true;
+            }
             this.$root.emitAgent(this.endpoint, "getStack", this.stack.name, (res) => {
                 if (res.ok) {
                     this.stack = res.stack;
+                    this.hostFiles = {
+                        yaml: res.stack.composeYAML ?? "",
+                        env: res.stack.composeENV ?? "",
+                    };
+                    this.hostChanged = false;
                     this.yamlCodeChange();
                     this.snapshot();
-                    this.processing = false;
-                    this.bindTerminal();
+                    if (!quiet) {
+                        this.processing = false;
+                        this.bindTerminal();
+                    }
                     this.loadGitStatus();
-                } else {
+                } else if (!quiet) {
                     this.$root.toastRes(res);
                 }
             });
+        },
+
+        /**
+         * The files changed on the host. Viewing: show the new version. Editing:
+         * say so, and keep the edits until the user chooses.
+         */
+        checkHostFiles() {
+            if (this.processing) {
+                this.hostCheckPending = true;
+                return;
+            }
+            this.hostCheckPending = false;
+            if (!this.isEditMode) {
+                this.loadStack(true);
+                return;
+            }
+            this.$root.emitAgent(this.endpoint, "getStack", this.stack.name, (res) => {
+                if (!res.ok || !this.isEditMode || !this.hostFiles) {
+                    return;
+                }
+                if ((res.stack.composeYAML ?? "") !== this.hostFiles.yaml || (res.stack.composeENV ?? "") !== this.hostFiles.env) {
+                    this.hostChanged = true;
+                }
+            });
+        },
+
+        /** After saving from here: these are the host's files now */
+        rememberSaved() {
+            this.hostFiles = {
+                yaml: this.stack.composeYAML ?? "",
+                env: this.stack.composeENV ?? "",
+            };
         },
 
         deployStack() {
@@ -655,6 +735,7 @@ export default {
                 this.$root.toastRes(res);
 
                 if (res.ok) {
+                    this.rememberSaved();
                     this.isEditMode = false;
                     this.$router.push(this.url);
                 }
@@ -669,6 +750,7 @@ export default {
                 this.$root.toastRes(res);
 
                 if (res.ok) {
+                    this.rememberSaved();
                     this.isEditMode = false;
                     this.$router.push(this.url);
                 }
@@ -906,6 +988,25 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.host-changed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dk-space-2) var(--dk-space-3);
+    margin-bottom: var(--dk-space-3);
+    padding: var(--dk-space-2) var(--dk-space-3);
+    border: 1px solid color-mix(in srgb, var(--dk-color-status-warning) 50%, transparent);
+    border-radius: var(--dk-radius-sm);
+    background: color-mix(in srgb, var(--dk-color-status-warning) 14%, transparent);
+    font-size: var(--dk-font-size-sm);
+}
+
+.host-changed__actions {
+    display: flex;
+    gap: var(--dk-space-2);
+    margin-left: auto;
+}
+
 // Wide screens: lines of YAML and tables stay readable
 .stack-page {
     max-width: 1600px;

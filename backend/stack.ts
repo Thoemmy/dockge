@@ -90,7 +90,24 @@ export class Stack {
             composeFileName: this._composeFileName,
             endpoint,
             git: GitSync.instance?.summaryOf(this.name),
+            filesVersion: this.filesVersion,
         };
+    }
+
+    /**
+     * When the compose file or .env last changed on the host: the stack page
+     * loads them again when this moves (a Git sync, a save in another browser)
+     */
+    get filesVersion() : number {
+        let version = 0;
+        for (const file of [ this._composeFileName, ".env" ]) {
+            try {
+                version = Math.max(version, fs.statSync(path.join(this.path, file)).mtimeMs);
+            } catch (e) {
+                // Not there
+            }
+        }
+        return Math.round(version);
     }
 
     /**

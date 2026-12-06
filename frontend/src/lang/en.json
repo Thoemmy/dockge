@@ -635,5 +635,15 @@
     "prunedNetworks": "Removed {0} network | Removed {0} networks",
     "networkCreated": "Network created",
     "networkRemoved": "Network removed",
-    "storageSections": "Volumes and networks"
+    "storageSections": "Volumes and networks",
+    "restoredVolume": "Restored {0} from the backup of {1}. What was in it before is kept as a backup.",
+    "filesChangedWhileEditing": "The files of this stack changed on the host while you were editing (e.g. a Git sync). Saving now replaces that change with your version.",
+    "keepEditing": "Keep editing",
+    "loadNewVersion": "Load new version (discard my changes)",
+    "stackVolumesHint": "Named volumes: Docker keeps their data, outside the stack folder",
+    "volumeCreatedOnDeploy": "created on the next deploy",
+    "externalVolumeMissing": "doesn't exist: create it first",
+    "externalVolumeHint": "Made outside this stack: compose uses it, but doesn't create or remove it",
+    "volumeDeclaredUnused": "no service uses it",
+    "actionFailed": "Something went wrong."
 }

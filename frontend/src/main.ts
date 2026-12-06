@@ -78,6 +78,14 @@ function rootApp() {
                     }
                 }
 
+                // An answer without a message (the caller says what happened): no empty toast
+                if (!msg) {
+                    if (!res.ok) {
+                        toast.error(this.$t("actionFailed"));
+                    }
+                    return;
+                }
+
                 if (res.ok) {
                     toast.success(msg);
                 } else {
