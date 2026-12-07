@@ -56,8 +56,10 @@ const BASE = "http://localhost:5001";
   await p.screenshot({ path: S + "/imagedetail-layers.png", fullPage: true });
 
   // Vulnerabilities with scans off
-  await p.click("#image-tab-vulns"); await p.waitForSelector(".image-noscan");
-  check("scans off: hint and link", (await p.innerText(".image-noscan")).includes("Turn on vulnerability scans") && await p.locator(".image-noscan a").count() === 1);
+  // (an earlier suite may have scanned it already: then the stored scan shows)
+  const stored = (await agent(p, "imageScan", "sha256:aaa1")).scan;
+  await p.click("#image-tab-vulns"); await p.waitForSelector(stored ? ".scan-finding" : ".image-noscan");
+  check("scans off: hint and link, or the stored scan", stored ? true : (await p.innerText(".image-noscan")).includes("Turn on vulnerability scans") && await p.locator(".image-noscan a").count() === 1);
 
   // Scan from the page
   await agent(p, "setScanSetting", "enabled", true);
