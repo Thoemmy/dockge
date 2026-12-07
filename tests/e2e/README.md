@@ -40,7 +40,7 @@ The output of each suite (`<suite>.log`), the screenshots and the server log (`s
 | `images`, `imagedetail`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images and the image page, volumes and their files and backups, networks, storage picker |
 | `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
 | `templates`, `arcane` | App templates and catalogs |
-| `settings`, `registries`, `scans` | Settings pages, registry logins, vulnerability scans |
+| `settings`, `registries`, `scans`, `signatures` | Settings pages, registry logins, vulnerability scans, image signatures (fake cosign and registry signatures) |
 | `security`, `sbom` | Security page: KEV and EPSS feeds (fake, served on port 5055), priority, filters; package lists, SBOM downloads, package search |
 | `bugs`, `fixes16`, `rowactions`, `history` | Regressions, stack row actions, metric history |
 

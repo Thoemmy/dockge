@@ -6,6 +6,7 @@ import { AgentSocket } from "../../common/agent-socket";
 import { markUserAction, recordUserActivity } from "../activity";
 import { log } from "../log";
 import { VulnScanner } from "../scans";
+import { SignatureChecker } from "../signatures";
 import { ImageUpdateChecker } from "../image-updates";
 
 export class DockerSocketHandler extends AgentSocketHandler {
@@ -210,6 +211,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
                 await recordUserActivity(socket, stackName, "update");
                 ImageUpdateChecker.instance?.recheckStack(stackName).catch(() => {});
                 VulnScanner.instance?.afterUpdate(stackName).catch(e => log.warn("scans", e));
+                SignatureChecker.instance?.afterUpdate(stackName).catch(e => log.warn("signatures", e));
                 callbackResult({
                     ok: true,
                     msg: "Updated",

@@ -26,6 +26,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      # cosign gets its signing certificate with the job's OIDC token
+      id-token: write
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       PRERELEASE: ${{ github.event.release.prerelease || false }}
@@ -93,6 +95,7 @@ jobs:
           echo "Pushing $TAGS"
 
       - name: Build and push
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -103,3 +106,18 @@ jobs:
           tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha,scope=release
           cache-to: type=gha,mode=max,scope=release
+
+      # Keyless cosign signature (Sigstore). Houtama shows it as verified
+      # with a trust rule such as ghcr.io/thoemmy/* signed by
+      # ^https://github.com/Thoemmy/houtama/. cosign 2 stores it as a
+      # sha256-<digest>.sig tag next to the image.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+        with:
+          cosign-release: v2.4.1
+
+      - name: Sign the image
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/houtama
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE,,}@$DIGEST"

@@ -20,7 +20,7 @@ export DOCKER_CONFIG="$W/docker-config"
 export HOUTAMA_KEV_URL="http://localhost:5055/kev.json"
 export HOUTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail"
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail signatures"
 SUITES="${*:-$ALL}"
 
 for s in $SUITES; do
@@ -89,6 +89,8 @@ for t in $SUITES; do
     [ "$t" = gitint ] && ./gitreset.sh > /dev/null 2>&1
     [ "$t" = auto ] && ./gitreset.sh > /dev/null 2>&1
     [ "$t" = networks ] && cp networks.seed networks.jsonl
+    # images removes the dangling images, signatures checks one
+    [ "$t" = signatures ] && cp images.seed images.jsonl
     out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "$E2E/suites/$t.js" 2>&1)
     code=$?
     echo "$out" > "$W/$t.log"

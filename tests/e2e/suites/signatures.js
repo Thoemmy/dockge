@@ -1,0 +1,189 @@
+// Image signatures: the registry check for cosign signatures, trust rules,
+// cosign (fake) verifying them, and the Images page, image page and
+// Settings → Signatures
+const fs = require("fs");
+const path = require("path");
+const { chromium, devices } = require("playwright");
+let fails = 0;
+const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
+const S = process.env.E2E_WORK;
+const BASE = "http://localhost:5001";
+const CALLS = path.join(S, "cosign-calls.log");
+const UNSIGNED = path.join(S, "registry-unsigned");
+const GOOD_KEY = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGOODKEYabcdef0123456789+/==\n-----END PUBLIC KEY-----";
+const BAD_KEY = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotherkeyabcdef0123456789+/==\n-----END PUBLIC KEY-----";
+const GH = "https://token.actions.githubusercontent.com";
+
+(async () => {
+  const b = await chromium.launch(); const errors = []; global.pageErrors = errors;
+  const login = async (opts, url) => { const ctx = await b.newContext(opts); const p = await ctx.newPage();
+    p.on("pageerror", e => errors.push(e.message));
+    p.on("console", m => m.type() === "error" && (m.location().url ?? "").startsWith(BASE) && errors.push(`${m.text()} ${m.location().url}`));
+    await p.goto(BASE + url);
+    await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
+    return p; };
+  const agent = (p, ...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
+  const calls = () => { try { return fs.readFileSync(CALLS, "utf-8").trim().split("\n").filter(Boolean); } catch (e) { return []; } };
+  const waitIdle = async (p, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = (await agent(p, "signatureStatus")).status; if (!s.checking && s.queued.length === 0) return true; await p.waitForTimeout(300); } return false; };
+  const sigs = async p => (await agent(p, "imageList")).signatures;
+  const checkNow = async (p, ids) => { await agent(p, "checkSignatures", ids); await p.waitForTimeout(200); return waitIdle(p); };
+  const NGINX = "sha256:ddd4", JELLYFIN = "sha256:eee5", DANGLING = "sha256:jjj0";
+
+  const p = await login({ viewport: { width: 1440, height: 1000 } }, "/images");
+  await p.waitForSelector(".images-table", { timeout: 15000 }); await p.waitForTimeout(600);
+
+  // Off by default
+  const st0 = (await agent(p, "signatureStatus")).status;
+  check("off by default, no rules", st0.settings.enabled === false && st0.rules.length === 0 && st0.settings.image.includes("cosign"), st0);
+  const off = await agent(p, "checkSignatures", [ NGINX ]);
+  check("off: no check", !off.ok && off.msg === "sigCheckOff", off);
+
+  // On, no rules: signed or not, without cosign
+  await agent(p, "setSignatureSetting", "enabled", true);
+  check("checks finish", await checkNow(p, [ NGINX, JELLYFIN, DANGLING ]));
+  let s = await sigs(p);
+  check("cosign .sig tag: signed", s[NGINX]?.status === "signed" && s[NGINX].format === "sig" && s[NGINX].rule === "" && /^localhost:5055\/nginx@sha256:[a-f0-9]{64}$/.test(s[NGINX].digest), s[NGINX]);
+  check("Sigstore bundle referrer: signed", s[JELLYFIN]?.status === "signed" && s[JELLYFIN].format === "bundle", s[JELLYFIN]);
+  check("built locally: nothing to check", s[DANGLING]?.status === "local" && s[DANGLING].digest === "", s[DANGLING]);
+  check("no rule: cosign not started", calls().length === 0, calls());
+
+  // Rules: validation
+  const bad = async (rule, msg) => { const r = await agent(p, "saveSignatureRule", rule); return !r.ok && r.msg === msg; };
+  check("rule: bad pattern refused", await bad({ pattern: "../x", kind: "keyless", identity: "x", issuer: GH }, "sigRuleBadPattern"));
+  check("rule: bad identity refused", await bad({ pattern: "nginx", kind: "keyless", identity: "(", issuer: GH }, "sigRuleBadIdentity"));
+  check("rule: issuer must be https", await bad({ pattern: "nginx", kind: "keyless", identity: "x", issuer: "http://x" }, "sigRuleBadIssuer"));
+  check("rule: bad key refused", await bad({ pattern: "nginx", kind: "key", publicKey: "not a key" }, "sigRuleBadKey"));
+
+  // Keyless rule that matches
+  let r = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/nginx", kind: "keyless", identity: "^https://github.com/nginx/", issuer: GH, note: "nginx CI" });
+  check("rule saved", r.ok && r.status.rules.length === 1 && r.status.rules[0].id.length >= 8, r);
+  const nginxRule = r.status.rules[0];
+  await checkNow(p, [ NGINX ]);
+  s = await sigs(p);
+  check("keyless: verified with signer and issuer", s[NGINX].status === "verified" && s[NGINX].signer.includes("github.com/nginx/docker-nginx") && s[NGINX].issuer === GH && s[NGINX].rule === "localhost:5055/nginx", s[NGINX]);
+  const call = calls().at(-1) ?? "";
+  check("cosign: keyless flags, http registry, host network", call.includes("--certificate-identity-regexp ^https://github.com/nginx/") && call.includes(`--certificate-oidc-issuer ${GH}`)
+    && call.includes("--allow-http-registry") && call.includes("--network host") && call.includes("houtama-cosign-cache:/cache") && call.endsWith(s[NGINX].digest), call);
+
+  // ... and one that doesn't
+  await agent(p, "saveSignatureRule", { ...nginxRule, identity: "^https://github.com/someone-else/" });
+  await checkNow(p, [ NGINX ]);
+  s = await sigs(p);
+  check("keyless: other signer is invalid, with cosign's reason", s[NGINX].status === "invalid" && s[NGINX].message.includes("none of the expected identities"), s[NGINX]);
+  check("rule changed, not added", (await agent(p, "signatureStatus")).status.rules.length === 1);
+
+  // Key rule for the whole registry; the more specific nginx rule still wins
+  r = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/*", kind: "key", publicKey: GOOD_KEY });
+  check("second rule", r.ok && r.status.rules.length === 2);
+  const keyRule = r.status.rules.find(x => x.kind === "key");
+  await checkNow(p, [ NGINX, JELLYFIN ]);
+  s = await sigs(p);
+  check("most specific rule applies", s[NGINX].rule === "localhost:5055/nginx" && s[NGINX].status === "invalid", s[NGINX]);
+  check("cosign can't reach Sigstore: an error, not a verdict", s[JELLYFIN].status === "error" && s[JELLYFIN].message.includes("tuf-repo-cdn.sigstore.dev") && s[JELLYFIN].rule === "localhost:5055/*", s[JELLYFIN]);
+  check("public key passed in the environment", calls().some(c => c.includes("COSIGN_PUBLIC_KEY=<key>") && c.includes("--key env://COSIGN_PUBLIC_KEY")) && !calls().some(c => c.includes("GOODKEY")));
+
+  r = await agent(p, "deleteSignatureRule", nginxRule.id);
+  check("rule deleted", r.ok && r.status.rules.length === 1);
+  await checkNow(p, [ NGINX ]);
+  s = await sigs(p);
+  check("key: verified", s[NGINX].status === "verified" && s[NGINX].signer === "key" && s[NGINX].rule === "localhost:5055/*", s[NGINX]);
+  await agent(p, "saveSignatureRule", { ...keyRule, publicKey: BAD_KEY });
+  await checkNow(p, [ NGINX ]);
+  check("key: other key is invalid", (await sigs(p))[NGINX].status === "invalid");
+
+  // Not signed, but a rule expects it
+  fs.writeFileSync(UNSIGNED, "");
+  await checkNow(p, [ JELLYFIN ]);
+  s = await sigs(p);
+  check("unsigned with a rule", s[JELLYFIN].status === "unsigned" && s[JELLYFIN].rule === "localhost:5055/*" && s[JELLYFIN].format === "", s[JELLYFIN]);
+  fs.rmSync(UNSIGNED);
+
+  // Cosign image setting
+  check("cosign image: bad refused", !(await agent(p, "setSignatureSetting", "image", "--privileged")).ok);
+  await agent(p, "setSignatureSetting", "image", "example.com/cosign:test");
+  await checkNow(p, [ NGINX ]);
+  check("cosign image used", (calls().at(-1) ?? "").includes(" example.com/cosign:test verify "), calls().at(-1));
+  await agent(p, "setSignatureSetting", "image", "ghcr.io/sigstore/cosign/cosign:v2.4.1");
+  await agent(p, "saveSignatureRule", { ...keyRule, publicKey: GOOD_KEY });
+  await checkNow(p, [ NGINX, JELLYFIN ]);
+
+  check("image details carry the signature", (await agent(p, "imageDetails", NGINX)).signature?.status === "verified");
+
+  // Settings page
+  await p.goto(BASE + "/settings/signatures"); await p.waitForSelector(".sig-rule", { timeout: 10000 }); await p.waitForTimeout(400);
+  check("settings: on, rule listed", (await p.locator("#sig-enabled").getAttribute("aria-checked")) === "true" && await p.locator(".sig-rule").count() === 1 && (await p.innerText(".sig-rule")).includes("localhost:5055/*"), await p.innerText(".sig-rules"));
+  check("settings: network note", (await p.innerText(".sig-page")).includes("tuf-repo-cdn.sigstore.dev"));
+  await p.click("#sig-rule-add"); await p.waitForSelector("#sig-rule-pattern");
+  await p.fill("#sig-rule-pattern", "../x"); await p.fill("#sig-rule-identity", "x"); await p.click(".modal .btn-primary"); await p.waitForSelector(".sig-rule-form__error");
+  check("dialog: error stays in the dialog", (await p.innerText(".sig-rule-form__error")).includes("registry/repository"));
+  await p.fill("#sig-rule-pattern", "nginx");
+  check("dialog: short Docker Hub name shown in full", (await p.innerText("#sig-rule-pattern-hint")).includes("docker.io/library/nginx"));
+  await p.fill("#sig-rule-pattern", "localhost:5055/nginx");
+  check("dialog: GitHub Actions issuer by default", (await p.inputValue("#sig-rule-issuer")) === GH);
+  await p.fill("#sig-rule-identity", "^https://github.com/nginx/"); await p.fill("#sig-rule-note", "nginx CI");
+  await p.screenshot({ path: S + "/signatures-dialog.png" });
+  await p.click(".modal .btn-primary"); await p.waitForSelector(".sig-rule[data-rule='localhost:5055/nginx']");
+  check("dialog: rule added", await p.locator(".sig-rule").count() === 2 && (await p.innerText(".sig-rule[data-rule='localhost:5055/nginx']")).includes("GitHub Actions"));
+  await p.locator(".sig-rule[data-rule='localhost:5055/*'] .sig-rule-edit").click(); await p.waitForSelector("#sig-rule-key");
+  check("edit: key rule prefilled", (await p.inputValue("#sig-rule-key")).includes("GOODKEY") && (await p.getAttribute(".sig-rule-kind-key", "aria-checked")) === "true");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await p.click("#sig-check-all-now"); await p.waitForSelector(".toast, [role=alert], .dk-toast", { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(1000);
+  check("check all finishes", await waitIdle(p, 180000));
+  await p.screenshot({ path: S + "/signatures-settings.png", fullPage: true });
+
+  // Images page
+  await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
+  const rowSig = async name => p.locator(`.images-table tbody tr:has-text('${name}') .images-table__sig`).innerText();
+  check("images: signature column", (await p.innerText(".images-table thead")).includes("Signature"));
+  check("images: verified", (await rowSig("localhost:5055/nginx")).includes("Verified"), await rowSig("localhost:5055/nginx"));
+  check("images: check failed", (await rowSig("localhost:5055/jellyfin")).includes("Check failed"));
+  check("images: built locally", (await p.locator(".images-table tbody tr:has-text('kkk1'), .images-table tbody tr:has-text('Untagged')").first().locator(".images-table__sig").innerText()).includes("Built locally"));
+  check("images: check button", await p.locator("#sig-check-all").count() === 1);
+  await p.screenshot({ path: S + "/signatures-images.png" });
+
+  // Image page
+  await p.locator(".images-table tbody tr:has-text('localhost:5055/nginx') .images-table__sig-link").click(); await p.waitForSelector(".image-sig", { timeout: 10000 }); await p.waitForTimeout(400);
+  const panel = await p.innerText(".image-sig");
+  check("image page: verified with signer, rule, format", panel.includes("Verified") && panel.includes("github.com/nginx/docker-nginx") && panel.includes("localhost:5055/nginx") && panel.includes("cosign signature tag"), panel);
+  check("image page: header badge", (await p.innerText(".image-page__badges")).includes("Verified"));
+  await p.click("#image-sig-check"); await p.waitForTimeout(1000); await waitIdle(p); await p.waitForTimeout(1500);
+  check("image page: check again", (await p.innerText(".image-sig")).includes("Verified"));
+  await p.screenshot({ path: S + "/signatures-imagepage.png", fullPage: true });
+  await p.goto(BASE + "/images/" + encodeURIComponent(JELLYFIN)); await p.waitForSelector(".image-sig"); await p.waitForTimeout(400);
+  const jf = await p.innerText(".image-sig");
+  check("image page: error says it's no verdict", jf.includes("Check failed") && jf.includes("says nothing about the signature") && jf.includes("tuf-repo-cdn.sigstore.dev") && jf.includes("Sigstore bundle"), jf);
+  await p.click(".image-sig__rules"); await p.waitForSelector(".sig-rule");
+  check("image page: link to the rules", p.url().includes("/settings/signatures"));
+
+  // Delete a rule in the UI
+  await p.locator(".sig-rule[data-rule='localhost:5055/nginx'] .sig-rule-delete").click(); await p.waitForSelector(".modal .btn-danger");
+  await p.click(".modal .btn-danger"); await p.waitForTimeout(800);
+  check("rule deleted in the UI", await p.locator(".sig-rule").count() === 1);
+
+  // German
+  await p.evaluate(() => { localStorage.locale = "de"; }); await p.reload(); await p.waitForSelector(".sig-rule"); await p.waitForTimeout(400);
+  check("german", (await p.innerText(".sig-page")).includes("Vertrauensregeln") && (await p.innerText(".sig-page")).includes("Öffentlicher Schlüssel"));
+  await p.evaluate(() => { localStorage.locale = "en"; });
+
+  // Phone
+  const m = await login({ ...devices["iPhone 13"] }, "/settings/signatures");
+  await m.waitForSelector(".sig-rule", { timeout: 15000 }); await m.waitForTimeout(600);
+  check("phone settings: no sideways scroll", !(await m.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+  await m.screenshot({ path: S + "/signatures-phone.png", fullPage: true });
+  await m.goto(BASE + "/images"); await m.waitForSelector(".image-card"); await m.waitForTimeout(600);
+  check("phone images: signature on the cards", (await m.locator(".image-card:has-text('localhost:5055/nginx') .image-card__sig").innerText()).includes("Verified"));
+
+  // Off: no column, no panel
+  await agent(p, "setSignatureSetting", "enabled", false);
+  await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(600);
+  check("off: no signature column", !(await p.innerText(".images-table thead")).includes("Signature") && await p.locator("#sig-check-all").count() === 0);
+  await p.goto(BASE + "/images/" + encodeURIComponent(NGINX)); await p.waitForSelector(".image-facts"); await p.waitForTimeout(400);
+  check("off: no panel on the image page", await p.locator(".image-sig").count() === 0);
+
+  // Leave the check off for any later run
+  await agent(p, "setSignatureSetting", "enabled", false);
+  check("no page errors", errors.length === 0, errors.slice(0, 3));
+  await b.close();
+  console.log(fails ? `${fails} FAILED` : "PASS all");
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.log("FAIL crashed", e.message, JSON.stringify((global.pageErrors ?? []).slice(0, 3))); process.exit(1); });
