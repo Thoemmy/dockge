@@ -1,5 +1,24 @@
 <template>
     <div class="scan-findings">
+        <div v-if="scan.findings.length > 0" class="scan-sources" role="group" :aria-label="$t('scanSourceFilter')">
+            <button type="button" class="scan-source" :class="{ active: source === '' }" :aria-pressed="source === ''" @click="pickSource('')">
+                {{ $t("scanSourceAll") }} · {{ scan.findings.length }}
+            </button>
+            <button
+                v-for="s in sources"
+                :key="s.key"
+                type="button"
+                class="scan-source"
+                :class="[ { active: source === s.key }, s.os ? 'scan-source--os' : 'scan-source--lang' ]"
+                :aria-pressed="source === s.key"
+                @click="pickSource(s.key)"
+            >
+                {{ s.label }}<span v-if="s.os" class="scan-source__hint"> · {{ $t("scanSourceBase") }}</span> · {{ s.count }}
+            </button>
+            <button v-if="layer" type="button" class="scan-source scan-source--layer active" :title="$t('scanLayerClear')" @click="emit('update:layer', '')">
+                {{ $t("scanLayerOnly", [ layerIndex(layer) ?? "?" ]) }} <font-awesome-icon icon="times" aria-hidden="true" />
+            </button>
+        </div>
         <div v-if="scan.findings.length > 0" class="scan-filters">
             <div class="scan-chips" role="group" :aria-label="$t('scanSeverityFilter')">
                 <button
@@ -32,6 +51,7 @@
                         <th scope="col">{{ $t("scanSeverity") }}</th>
                         <th scope="col">{{ $t("scanVulnerability") }}</th>
                         <th scope="col">{{ $t("scanPackage") }}</th>
+                        <th scope="col">{{ $t("scanSource") }}</th>
                         <th scope="col">{{ $t("scanInstalled") }}</th>
                         <th scope="col">{{ $t("scanFixedIn") }}</th>
                     </tr>
@@ -47,6 +67,12 @@
                         <td class="scan-table__mono scan-table__pkg">
                             {{ f.pkg }}
                             <span v-if="showTarget(f)" class="scan-table__target">{{ f.target }}</span>
+                        </td>
+                        <td class="scan-table__source" :data-label="$t('scanSource')">
+                            <span class="scan-source-tag" :class="sourceOf(f).os ? 'scan-source-tag--os' : 'scan-source-tag--lang'">{{ sourceOf(f).label }}</span>
+                            <button v-if="layers && f.layer && layerIndex(f.layer) !== undefined" type="button" class="scan-layer-link" :title="layerStep(f.layer)" @click="emit('open-layer', layerIndex(f.layer) as number)">
+                                {{ $t("scanLayer", [ layerIndex(f.layer) ]) }}
+                            </button>
                         </td>
                         <td class="scan-table__mono" :data-label="$t('scanInstalled')">{{ f.installed }}</td>
                         <td class="scan-table__mono" :data-label="$t('scanFixedIn')">{{ f.fixed || "–" }}</td>
@@ -67,14 +93,66 @@
  * fixable ones, or search. In the findings dialog and on the image page.
  */
 import { computed, ref, watch } from "vue";
-import { SEVERITIES } from "./scans";
-import type { Finding, ImageScan, Severity } from "./scans";
+import { SEVERITIES, findingSource } from "./scans";
+import type { Finding, FindingSource, ImageScan, Severity } from "./scans";
 
 const props = defineProps<{
     scan: ImageScan;
     /** Grow with the page instead of scrolling inside */
     fill?: boolean;
+    /** The image's build steps: shows the layer each finding came from */
+    layers?: { index: number; diffId: string; createdBy: string }[];
+    /** Show only the findings of this layer (DiffID) */
+    layer?: string;
 }>();
+
+const emit = defineEmits<{
+    (e: "update:layer", diffId: string): void;
+    /** Show this build step (its number) */
+    (e: "open-layer", index: number): void;
+}>();
+
+const source = ref("");
+
+/** Source per finding, worked out once per scan */
+const sourceMap = computed(() => new Map(props.scan.findings.map(f => [ f, findingSource(f, props.scan.ref) ])));
+const sourceOf = (f: Finding): FindingSource => sourceMap.value.get(f) ?? findingSource(f, props.scan.ref);
+
+/** The sources with their number of findings: the OS first, then by count */
+const sources = computed(() => {
+    const byKey = new Map<string, FindingSource & { count: number }>();
+    for (const f of props.scan.findings) {
+        const s = sourceOf(f);
+        const entry = byKey.get(s.key) ?? { ...s,
+            count: 0 };
+        entry.count++;
+        byKey.set(s.key, entry);
+    }
+    return [ ...byKey.values() ].sort((a, b) => Number(b.os) - Number(a.os) || b.count - a.count || a.label.localeCompare(b.label));
+});
+
+/**
+ * Show only one source, or all
+ * @param key Source key, "" for all
+ */
+function pickSource(key: string) {
+    source.value = key;
+    limit.value = PAGE;
+}
+
+const layerByDiff = computed(() => new Map((props.layers ?? []).filter(l => l.diffId).map(l => [ l.diffId, l ])));
+/**
+ * Number of the build step that made a layer
+ * @param diffId Layer DiffID
+ * @returns Step number, undefined when not known
+ */
+const layerIndex = (diffId: string) => layerByDiff.value.get(diffId)?.index;
+/**
+ * The build step that made a layer
+ * @param diffId Layer DiffID
+ * @returns Step, "" when not known
+ */
+const layerStep = (diffId: string) => layerByDiff.value.get(diffId)?.createdBy ?? "";
 
 const PAGE = 200;
 
@@ -109,13 +187,19 @@ const filtered = computed(() => {
         if (fixableOnly.value && !f.fixed) {
             return false;
         }
+        if (source.value && sourceOf(f).key !== source.value) {
+            return false;
+        }
+        if (props.layer && f.layer !== props.layer) {
+            return false;
+        }
         if (query) {
             return `${f.id} ${f.pkg} ${f.title} ${f.target}`.toLowerCase().includes(query);
         }
         return true;
     });
 });
-watch([ fixableOnly, search ], () => {
+watch([ fixableOnly, search, () => props.layer ], () => {
     limit.value = PAGE;
 });
 const visible = computed(() => filtered.value.slice(0, limit.value));

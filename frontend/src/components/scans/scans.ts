@@ -34,8 +34,68 @@ export interface Finding {
     title: string;
     url: string;
     target: string;
+    /** os: from the image's OS packages; lang: a library an app brought. Missing in older scans */
+    kind?: "os" | "lang";
+    /** Trivy's package type: debian, alpine, npm, gobinary, ... */
+    type?: string;
+    /** DiffID of the layer that added the package */
+    layer?: string;
 }
 
+/** Where a finding comes from, to group and filter by */
+export interface FindingSource {
+    /** Stable key: "os" or an ecosystem such as "npm" */
+    key: string;
+    /** Debian 12.8, npm, Go, ... */
+    label: string;
+    /** From the OS packages of the image (its base) */
+    os: boolean;
+}
+
+/** Language package types of Trivy, by ecosystem */
+const ECOSYSTEMS: [ string, string[] ][] = [
+    [ "npm", [ "npm", "node-pkg", "yarn", "pnpm", "bun" ]],
+    [ "Go", [ "gobinary", "gomod" ]],
+    [ "Python", [ "python-pkg", "pip", "pipenv", "poetry", "uv" ]],
+    [ "Java", [ "jar", "pom", "gradle", "sbt" ]],
+    [ "Ruby", [ "gemspec", "bundler" ]],
+    [ "Rust", [ "cargo", "rustbinary" ]],
+    [ "PHP", [ "composer", "composer-vendor" ]],
+    [ ".NET", [ "nuget", "dotnet-core", "dotnet-deps", "packages-props" ]],
+    [ "Swift", [ "swift", "cocoapods" ]],
+    [ "Dart", [ "pub" ]],
+    [ "Elixir", [ "hex" ]],
+    [ "C/C++", [ "conan" ]],
+];
+
+/**
+ * Where a finding comes from: the image's OS (its base) or an app's
+ * libraries, by ecosystem
+ * @param f Finding
+ * @param ref The image's name in the scan, which OS targets start with
+ * @returns Source
+ */
+export function findingSource(f: Finding, ref: string): FindingSource {
+    // Older scans have no kind: language packages are files in the image
+    const os = f.kind ? f.kind === "os" : !!ref && f.target.startsWith(ref);
+    if (os) {
+        // Trivy names the OS in the target: "nginx:alpine (alpine 3.20.3)"
+        const name = /\(([^()]+)\)\s*$/.exec(f.target)?.[1] ?? f.type ?? "";
+        return {
+            key: "os",
+            label: name ? name.charAt(0).toUpperCase() + name.slice(1) : "OS",
+            os: true,
+        };
+    }
+    const type = f.type ?? "";
+    const ecosystem = ECOSYSTEMS.find(([ , types ]) => types.includes(type))?.[0];
+    const label = ecosystem ?? (type || "App");
+    return {
+        key: label,
+        label,
+        os: false,
+    };
+}
 export interface ImageScan extends ScanSummary {
     imageId: string;
     ref: string;

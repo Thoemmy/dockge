@@ -2,7 +2,10 @@
 # prints a Trivy JSON report. Each image gets its own result:
 #   sha256:ddd4 (localhost:5055/nginx)   findings of every severity, some fixable
 #   sha256:fff6 (paperless)               the scan fails
-#   sha256:aaa1 (nextcloud:29-apache)     300 findings, to page through
+#   sha256:aaa1 (nextcloud:29-apache)     300 findings, to page through: 270
+#                                         of Debian in the first two layers, 30
+#                                         of npm in the third
+# Layers are those of fakeimg.py's inspect: sha256:111…, 222…, 333…
 #   anything else                         no findings
 # With --list-all-pkgs each result also lists its packages; with
 # --format cyclonedx or spdx-json it prints an SBOM instead.
@@ -24,10 +27,15 @@ if target == "sha256:fff6":
 CVSS = {"CVE-2026-1001": 9.8, "CVE-2026-1002": 7.5, "CVE-2026-1003": 8.1, "CVE-2026-1004": 5.3}
 
 
-def vuln(vid, pkg, installed, fixed, severity, title):
+def layer(n):
+    return {"DiffID": "sha256:" + str(n) * 64}
+
+
+def vuln(vid, pkg, installed, fixed, severity, title, at=1):
     v = {
         "VulnerabilityID": vid, "PkgName": pkg, "InstalledVersion": installed, "FixedVersion": fixed,
         "Severity": severity, "Title": title, "PrimaryURL": f"https://avd.aquasec.com/nvd/{vid.lower()}",
+        "Layer": layer(at),
     }
     if vid in CVSS:
         v["CVSS"] = {"nvd": {"V3Score": CVSS[vid]}, "redhat": {"V3Score": CVSS[vid] - 1}}
@@ -37,7 +45,7 @@ def vuln(vid, pkg, installed, fixed, severity, title):
 results = []
 if target == "sha256:ddd4":
     results = [
-        {"Target": "localhost:5055/nginx:alpine (alpine 3.20.3)", "Class": "os-pkgs", "Vulnerabilities": [
+        {"Target": "localhost:5055/nginx:alpine (alpine 3.20.3)", "Class": "os-pkgs", "Type": "alpine", "Vulnerabilities": [
             vuln("CVE-2026-1001", "openssl", "3.3.2-r0", "3.3.2-r1", "CRITICAL", "openssl: remote code execution in TLS handshake"),
             vuln("CVE-2026-1002", "libxml2", "2.12.7-r0", "2.12.7-r1", "HIGH", "libxml2: use after free"),
             vuln("CVE-2026-1003", "curl", "8.10.1-r0", "", "HIGH", "curl: header injection"),
@@ -47,14 +55,19 @@ if target == "sha256:ddd4":
             vuln("CVE-2026-1005", "zlib", "1.3.1-r1", "", "LOW", "zlib: integer overflow"),
         ]},
         {"Target": "usr/local/bin/app", "Class": "lang-pkgs", "Type": "gobinary", "Vulnerabilities": [
-            vuln("GHSA-xxxx-yyyy-zzzz", "golang.org/x/net", "v0.20.0", "v0.33.0", "MEDIUM", "x/net: excessive memory use"),
+            vuln("GHSA-xxxx-yyyy-zzzz", "golang.org/x/net", "v0.20.0", "v0.33.0", "MEDIUM", "x/net: excessive memory use", at=3),
         ]},
     ]
 elif target == "sha256:aaa1":
-    results = [{"Target": "nextcloud:29-apache (debian 12.8)", "Class": "os-pkgs", "Vulnerabilities": [
-        vuln(f"CVE-2025-{2000 + i}", f"pkg{i % 40}", "1.0", "1.1" if i % 3 else "", ["HIGH", "MEDIUM", "LOW"][i % 3], f"issue {i}")
-        for i in range(300)
-    ]}]
+    def issue(i, pkg_name):
+        return vuln(f"CVE-2025-{2000 + i}", pkg_name, "1.0", "1.1" if i % 3 else "", ["HIGH", "MEDIUM", "LOW"][i % 3], f"issue {i}",
+                    at=3 if i >= 270 else 1 if i % 4 else 2)
+    results = [
+        {"Target": "nextcloud:29-apache (debian 12.8)", "Class": "os-pkgs", "Type": "debian",
+         "Vulnerabilities": [issue(i, f"pkg{i % 40}") for i in range(270)]},
+        {"Target": "var/www/html/package-lock.json", "Class": "lang-pkgs", "Type": "npm",
+         "Vulnerabilities": [issue(i, f"npm-lib{i % 5}") for i in range(270, 300)]},
+    ]
 
 
 def pkg(name, version, license="", release=""):
@@ -73,6 +86,7 @@ PACKAGES = {
         # Listed twice: kept once
         pkg("musl", "1.2.5-r0", "MIT"),
     ],
+    "var/www/html/package-lock.json": [pkg(f"npm-lib{i}", "1.0", "MIT") for i in range(5)],
     "usr/local/bin/app": [pkg("golang.org/x/net", "v0.20.0"), pkg("stdlib", "1.22.1", "BSD-3-Clause")],
     "nextcloud:29-apache (debian 12.8)": [pkg(f"pkg{i}", "1.0") for i in range(40)] + [
         pkg("openssl", "3.0.15", "Apache-2.0", release="1~deb12u1"), pkg("libxml2", "2.9.14", "MIT"),

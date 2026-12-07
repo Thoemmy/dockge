@@ -87,6 +87,9 @@ const CALLS = path.join(S, "scan-calls.log");
   await p.fill(".scan-search", "nothing-like-this"); await p.waitForTimeout(200);
   check("no match message", (await p.innerText(".modal-body")).includes("No findings match"));
   await p.fill(".scan-search", "");
+  const sources = await p.locator(".modal .scan-source").allInnerTexts();
+  check("dialog: sources", sources.length === 3 && sources[1].includes("Alpine 3.20.3") && sources[1].includes("base image") && sources[2].includes("Go · 1"), sources);
+  check("dialog: source column, no layer links", (await p.locator(".modal .scan-source-tag").allInnerTexts()).includes("Go") && await p.locator(".modal .scan-layer-link").count() === 0);
   await p.screenshot({ path: S + "/scan-dialog.png" });
   await p.click(".modal-footer button:has-text('Close')"); await p.waitForTimeout(300);
 

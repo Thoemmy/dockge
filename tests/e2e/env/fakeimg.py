@@ -63,5 +63,5 @@ elif cmd in ("inspect", "history"):
                        "Env": ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin", "APP_HOME=/var/www/html"],
                        "ExposedPorts": {"80/tcp": {}}, "Volumes": {"/var/www/html": {}},
                        "Labels": {"org.opencontainers.image.source": "https://example.com/app", "maintainer": "Example"}},
-            "RootFS": {"Type": "layers", "Layers": ["sha256:l1", "sha256:l2", "sha256:l3"]},
+            "RootFS": {"Type": "layers", "Layers": ["sha256:" + c * 64 for c in "123"]},
         }]))

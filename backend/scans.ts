@@ -70,6 +70,12 @@ export interface Finding {
     target: string;
     /** CVSS v3 base score, 0 when unknown (scans before this field have none) */
     cvss?: number;
+    /** os: a package of the image's OS; lang: a library an app brought (npm, Go, ...). Missing in older scans */
+    kind?: "os" | "lang";
+    /** Trivy's package type: debian, alpine, npm, gobinary, python-pkg, jar, ... */
+    type?: string;
+    /** DiffID of the layer that added the package, "" when Trivy doesn't know */
+    layer?: string;
 }
 
 export interface ImageScan extends ScanSummary {
@@ -275,6 +281,9 @@ export function parseTrivyReport(report: string): { findings: Finding[]; counts:
                 url: typeof v.PrimaryURL === "string" && /^https:\/\//.test(v.PrimaryURL) ? v.PrimaryURL : "",
                 target: String(result.Target ?? ""),
                 cvss: cvssOf(v.CVSS),
+                kind: result.Class === "os-pkgs" ? "os" : "lang",
+                type: String(result.Type ?? ""),
+                layer: typeof v.Layer?.DiffID === "string" && /^sha256:[a-f0-9]+$/i.test(v.Layer.DiffID) ? v.Layer.DiffID : "",
             };
             const key = `${finding.id} ${finding.pkg} ${finding.installed} ${finding.target}`;
             if (!finding.id || seen.has(key)) {

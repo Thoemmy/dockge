@@ -28,6 +28,8 @@ const BASE = "http://localhost:5001";
   check("details: history base first, steps cleaned", d.image.layers.length === 7 && d.image.layers[0].createdBy.startsWith("ADD file:") && d.image.layers[2].createdBy.startsWith("RUN apt-get"), d.image.layers.map(l => l.createdBy));
   check("details: layer sizes", d.image.layers[2].sizeBytes > 500e6 && d.image.layers[1].sizeBytes === 0, d.image.layers.map(l => l.sizeBytes));
   check("details: users", d.image.users.length > 0, d.image.users);
+  const L = n => "sha256:" + String(n).repeat(64);
+  check("details: build steps matched to file layers", JSON.stringify(d.image.layers.map(l => l.diffId)) === JSON.stringify([ L(1), "", L(2), "", L(3), "", "" ]), d.image.layers.map(l => l.diffId.slice(0, 9)));
   check("details: unknown image", !(await agent(p, "imageDetails", "sha256:nope")).ok);
   check("details: bad id refused", !(await agent(p, "imageDetails", "../etc")).ok);
 
@@ -72,7 +74,27 @@ const BASE = "http://localhost:5001";
   await p.fill(".scan-search", "nothing-like-this"); await p.waitForTimeout(200);
   check("vulns: search filters", await p.locator(".scan-finding").count() === 0);
   await p.fill(".scan-search", "");
-  await p.screenshot({ path: S + "/imagedetail-vulns.png", fullPage: true });
+  await p.screenshot({ path: S + "/imagedetail-vulns.png" });
+
+  // Sources and layers
+  const chips = await p.locator(".scan-source").allInnerTexts();
+  check("sources: base OS first, then npm", chips[0].includes("All · 300") && chips[1].includes("Debian 12.8") && chips[1].includes("base image") && chips[1].includes("270") && chips[2].includes("npm · 30"), chips);
+  await p.click(".scan-source:has-text('npm')"); await p.waitForTimeout(200);
+  check("sources: npm only", await p.locator(".scan-finding").count() === 30 && (await p.locator(".scan-finding .scan-source-tag").first().innerText()) === "npm");
+  check("finding names its layer", (await p.locator(".scan-finding .scan-layer-link").first().innerText()) === "Layer 5");
+  await p.locator(".scan-finding .scan-layer-link").first().click(); await p.waitForSelector(".image-layer--highlight");
+  check("layer link: Layers tab selected", (await p.getAttribute("#image-tab-layers", "aria-selected")) === "true" && (await p.getAttribute("#image-tab-vulns", "aria-selected")) === "false", [ await p.getAttribute("#image-tab-layers", "aria-selected"), await p.getAttribute("#image-tab-vulns", "aria-selected") ]);
+  check("layer link opens the build step", p.url().includes("tab=layers") && (await p.innerText(".image-layer--highlight")).includes("COPY entrypoint.sh"));
+  const vulnButtons = await p.locator(".image-layer__vulns").allInnerTexts();
+  check("layers: findings per layer", vulnButtons.length === 3 && vulnButtons.some(t => t.includes("30 vulnerabilities") && t.includes("npm")) && vulnButtons.some(t => t.includes("Debian")), vulnButtons);
+  check("layers: no findings on config steps", await p.locator(".image-layer--empty .image-layer__vulns").count() === 0);
+  check("layers tab looks selected", await p.evaluate(() => document.querySelector("#image-tab-layers").classList.contains("active") && !document.querySelector("#image-tab-vulns").classList.contains("active")));
+  await p.mouse.move(5, 500);
+  await p.screenshot({ path: S + "/imagedetail-layer-findings.png", fullPage: true });
+  await p.locator(".image-layer[data-layer='5'] .image-layer__vulns").click(); await p.waitForSelector(".scan-finding");
+  check("layer findings: filtered", (await p.innerText(".scan-sources")).includes("Only layer 5") && await p.locator(".scan-finding").count() === 30);
+  await p.click(".scan-source--layer"); await p.waitForTimeout(200);
+  check("layer filter cleared", !(await p.innerText(".scan-sources")).includes("Only layer") && await p.locator(".scan-finding").count() === 200);
 
   // Packages and SBOM
   await p.click("#image-tab-packages"); await p.waitForSelector(".scan-package", { timeout: 10000 });

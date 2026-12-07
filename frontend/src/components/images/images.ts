@@ -67,6 +67,8 @@ export interface ImageLayer {
     createdAt: string;
     sizeBytes: number;
     comment: string;
+    /** DiffID of the file layer this step made, "" when none or unknown */
+    diffId: string;
 }
 
 /** Everything about one image, as the agent event imageDetails returns it */

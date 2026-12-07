@@ -157,7 +157,14 @@
                 </header>
                 <p v-if="image.layers.length === 0" class="dk-panel__empty">{{ $t("imageNoHistory") }}</p>
                 <ol v-else class="image-layers">
-                    <li v-for="layer in shownLayers" :key="layer.index" class="image-layer" :class="{ 'image-layer--empty': layer.sizeBytes === 0 }">
+                    <li
+                        v-for="layer in shownLayers"
+                        :key="layer.index"
+                        :data-layer="layer.index"
+                        :tabindex="highlight === layer.index ? -1 : undefined"
+                        class="image-layer"
+                        :class="{ 'image-layer--empty': layer.sizeBytes === 0, 'image-layer--highlight': highlight === layer.index }"
+                    >
                         <span class="image-layer__index">{{ layer.index }}</span>
                         <div class="image-layer__main">
                             <code class="image-layer__step" :class="{ 'image-layer__step--open': openLayers.has(layer.index) }" @click="toggleLayer(layer.index)">{{ layer.createdBy || $t("imageLayerUnknown") }}</code>
@@ -165,6 +172,11 @@
                                 <template v-if="layer.createdAt">{{ $t("timeAgo", [ shortDuration(Date.now() - new Date(layer.createdAt).getTime()) ]) }}</template>
                                 <template v-if="layer.comment"> · {{ layer.comment }}</template>
                             </span>
+                            <button v-if="layer.diffId && layerFindings.get(layer.diffId)" type="button" class="image-layer__vulns" @click="showLayerFindings(layer.diffId)">
+                                <VulnBadges :counts="layerFindings.get(layer.diffId)!.counts" compact />
+                                <span>{{ $tc("imageLayerFindings", layerFindings.get(layer.diffId)!.total, [ layerFindings.get(layer.diffId)!.total ]) }}</span>
+                                <span class="image-layer__sources">{{ layerFindings.get(layer.diffId)!.sources.join(", ") }}</span>
+                            </button>
                         </div>
                         <div class="image-layer__size">
                             <span>{{ layer.sizeBytes > 0 ? formatBytes(layer.sizeBytes) : "0 B" }}</span>
@@ -201,7 +213,7 @@
                     <router-link :to="{ path: '/security', query: endpoint ? { host: endpoint } : {} }" class="image-page__link image-scan__link">{{ $t("securityOpen") }}</router-link>
                 </div>
                 <p v-if="!fullScan" class="dk-panel__empty">{{ $t("loading") }}</p>
-                <ScanFindings v-else :scan="fullScan" fill />
+                <ScanFindings v-else v-model:layer="layerFilter" :scan="fullScan" :layers="numberedLayers" fill @open-layer="openLayer" />
             </section>
 
             <section v-else id="image-panel-packages" role="tabpanel" aria-labelledby="image-tab-packages" class="dk-panel image-scan">
@@ -222,7 +234,7 @@
  * layers (docker image history); and, once scanned, its vulnerabilities and
  * packages with the SBOM download.
  */
-import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from "vue";
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import DkButton from "../components/ui/DkButton.vue";
@@ -232,7 +244,8 @@ import VulnBadges from "../components/scans/VulnBadges.vue";
 import ScanFindings from "../components/scans/ScanFindings.vue";
 import ScanPackages from "../components/scans/ScanPackages.vue";
 import SbomMenu from "../components/scans/SbomMenu.vue";
-import type { ImageScan, ScanStatus, ScanSummary } from "../components/scans/scans";
+import { SEVERITIES, findingSource } from "../components/scans/scans";
+import type { ImageScan, ScanCounts, ScanStatus, ScanSummary } from "../components/scans/scans";
 import { shortId } from "../components/images/images";
 import type { ImageDetails } from "../components/images/images";
 import { ago, stackLink } from "../components/volumes/volumes";
@@ -371,6 +384,52 @@ const numberedLayers = computed(() => (image.value?.layers ?? []).map((layer, i)
 const shownLayers = computed(() => filesOnly.value ? numberedLayers.value.filter(l => l.sizeBytes > 0) : numberedLayers.value);
 const biggest = computed(() => Math.max(1, ...numberedLayers.value.map(l => l.sizeBytes)));
 const barWidth = (size: number) => size > 0 ? Math.max(2, Math.round(size / biggest.value * 100)) : 0;
+
+// Findings per layer, and going between a layer and its findings
+const layerFilter = ref("");
+const highlight = ref(0);
+const layerFindings = computed(() => {
+    const byLayer = new Map<string, { counts: ScanCounts; total: number; sources: string[] }>();
+    for (const f of fullScan.value?.findings ?? []) {
+        if (!f.layer) {
+            continue;
+        }
+        const entry = byLayer.get(f.layer) ?? { counts: Object.fromEntries(SEVERITIES.map(s => [ s, 0 ])) as ScanCounts,
+            total: 0,
+            sources: [] };
+        entry.counts[f.severity]++;
+        entry.total++;
+        const label = findingSource(f, fullScan.value?.ref ?? "").label;
+        if (!entry.sources.includes(label)) {
+            entry.sources.push(label);
+        }
+        byLayer.set(f.layer, entry);
+    }
+    return byLayer;
+});
+
+/**
+ * Show the findings of one layer
+ * @param diffId Layer DiffID
+ */
+function showLayerFindings(diffId: string) {
+    layerFilter.value = diffId;
+    tab.value = "vulns";
+}
+
+/**
+ * Show one build step on the Layers tab
+ * @param index Step number
+ */
+async function openLayer(index: number) {
+    filesOnly.value = false;
+    tab.value = "layers";
+    highlight.value = index;
+    await nextTick();
+    const el = document.querySelector<HTMLElement>(`[data-layer="${index}"]`);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
+}
 
 /**
  * Show a long step whole, or cut again
@@ -667,6 +726,12 @@ async function copy(text: string) {
         }
     }
 
+    &--highlight {
+        outline: none;
+        background: color-mix(in srgb, var(--dk-color-accent) 10%, transparent);
+        box-shadow: inset 3px 0 0 var(--dk-color-accent);
+    }
+
     @media (max-width: 575.98px) {
         grid-template-columns: 1.5rem minmax(0, 1fr);
 
@@ -711,6 +776,28 @@ async function copy(text: string) {
     margin-top: 2px;
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-xs);
+}
+
+.image-layer__vulns {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dk-space-2);
+    margin-top: var(--dk-space-1, 4px);
+    padding: 2px 8px 2px 4px;
+    border: 1px solid var(--dk-color-border);
+    border-radius: 6px;
+    background: var(--dk-color-surface-sunken);
+    color: var(--dk-color-text);
+    font-size: var(--dk-font-size-xs);
+
+    &:hover {
+        border-color: var(--dk-color-accent);
+    }
+}
+
+.image-layer__sources {
+    color: var(--dk-color-text-muted);
 }
 
 .image-layer__size {

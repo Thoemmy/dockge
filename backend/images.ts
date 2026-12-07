@@ -274,6 +274,8 @@ export interface ImageLayer {
     createdAt: string;
     sizeBytes: number;
     comment: string;
+    /** DiffID of the file layer this step made (as in Trivy's findings), "" for steps without files or when unknown */
+    diffId: string;
 }
 
 export interface ImageDetails {
@@ -316,6 +318,35 @@ export function cleanStep(text: string): string {
         .trim();
 }
 
+/** Steps that only change the config and make no file layer (WORKDIR sometimes does) */
+const CONFIG_ONLY = new Set([ "ENV", "CMD", "ENTRYPOINT", "LABEL", "EXPOSE", "USER", "ARG", "VOLUME", "STOPSIGNAL", "HEALTHCHECK", "SHELL", "ONBUILD", "MAINTAINER" ]);
+
+/**
+ * Which build steps made the image's file layers. docker image history
+ * doesn't say, so this guesses from the steps and keeps the guess only
+ * when it gives exactly as many layers as the image has.
+ * @param steps Build steps, base first: cleaned step and size
+ * @param diffIds The image's layers, base first (RootFS.Layers)
+ * @returns DiffID per step, "" for steps without one (all "" when no guess fits)
+ */
+export function layerDiffIds(steps: { createdBy: string; sizeBytes: number }[], diffIds: string[]): string[] {
+    const word = (step: string) => step.split(/\s/, 1)[0].toUpperCase();
+    const guesses = [
+        // Every step but config-only ones and unknown empty ones
+        steps.map(s => !CONFIG_ONLY.has(word(s.createdBy)) && word(s.createdBy) !== "WORKDIR" && (s.createdBy !== "" || s.sizeBytes > 0)),
+        // ... with WORKDIR
+        steps.map(s => !CONFIG_ONLY.has(word(s.createdBy)) && (s.createdBy !== "" || s.sizeBytes > 0)),
+        // Only steps with files
+        steps.map(s => s.sizeBytes > 0),
+    ];
+    const fit = guesses.find(guess => guess.filter(Boolean).length === diffIds.length);
+    if (!fit || diffIds.length === 0) {
+        return steps.map(() => "");
+    }
+    let next = 0;
+    return fit.map(made => made ? diffIds[next++] : "");
+}
+
 /**
  * Everything about one image: config, layers, containers using it
  * @param id Image ID or name
@@ -349,6 +380,18 @@ export async function imageDetails(id: string): Promise<ImageDetails> {
     const keys = (value: unknown) => value && typeof value === "object" ? Object.keys(value).sort() : [];
     const tags = strings(obj.RepoTags).sort();
     const outdated = outdatedRefs();
+    const diffIds = strings((obj.RootFS as { Layers?: unknown } | undefined)?.Layers);
+    const layers = history.map(line => ({
+        id: String(line.ID ?? ""),
+        createdBy: cleanStep(String(line.CreatedBy ?? "")),
+        createdAt: dockerTime(String(line.CreatedAt ?? "")) || String(line.CreatedAt ?? ""),
+        sizeBytes: parseBytes(String(line.Size ?? "")),
+        comment: String(line.Comment ?? ""),
+        diffId: "",
+    })).reverse();
+    layerDiffIds(layers, diffIds).forEach((diffId, i) => {
+        layers[i].diffId = diffId;
+    });
     return {
         id: imageId,
         tags,
@@ -367,14 +410,8 @@ export async function imageDetails(id: string): Promise<ImageDetails> {
         ports: keys(config.ExposedPorts),
         volumes: keys(config.Volumes),
         labels: Object.fromEntries(Object.entries((config.Labels ?? {}) as Record<string, unknown>).map(([ k, v ]) => [ k, String(v) ])),
-        layers: history.map(line => ({
-            id: String(line.ID ?? ""),
-            createdBy: cleanStep(String(line.CreatedBy ?? "")),
-            createdAt: dockerTime(String(line.CreatedAt ?? "")) || String(line.CreatedAt ?? ""),
-            sizeBytes: parseBytes(String(line.Size ?? "")),
-            comment: String(line.Comment ?? ""),
-        })).reverse(),
-        layerCount: strings((obj.RootFS as { Layers?: unknown } | undefined)?.Layers).length,
+        layers,
+        layerCount: diffIds.length,
         users: users.get(imageId) ?? [],
         update: tags.some(tag => outdated.has(normalizeRef(tag))),
     };

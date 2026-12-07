@@ -1027,5 +1027,13 @@
     "imageScanFailed": "The last scan failed: {0}",
     "imageScanNow": "Scan now",
     "imageSbomHint": "The packages Trivy found at the last scan. Download them as an SBOM in CycloneDX or SPDX format.",
-    "imageNotFound": "This image doesn't exist on the host (anymore)."
+    "imageNotFound": "This image doesn't exist on the host (anymore).",
+    "scanSource": "Source",
+    "scanSourceFilter": "Filter by source",
+    "scanSourceAll": "All",
+    "scanSourceBase": "base image",
+    "scanLayer": "Layer {0}",
+    "scanLayerOnly": "Only layer {0}",
+    "scanLayerClear": "Show all layers",
+    "imageLayerFindings": "{0} vulnerability | {0} vulnerabilities"
 }
