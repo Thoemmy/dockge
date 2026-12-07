@@ -176,6 +176,12 @@ export default {
                     active: path.startsWith("/networks"),
                 },
                 {
+                    to: "/security",
+                    icon: "shield-halved",
+                    label: this.$t("Security"),
+                    active: path.startsWith("/security"),
+                },
+                {
                     to: "/console",
                     icon: "terminal",
                     label: this.$t("console"),

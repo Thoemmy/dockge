@@ -95,3 +95,95 @@ export function severityWeight(counts?: ScanCounts): number {
     }
     return counts.critical * 1e9 + counts.high * 1e6 + counts.medium * 1e3 + counts.low;
 }
+
+/** One vulnerability across all images of a host (Security page) */
+export interface VulnEntry {
+    id: string;
+    severity: Severity;
+    cvss: number;
+    title: string;
+    url: string;
+    packages: { pkg: string; installed: string; fixed: string }[];
+    images: string[];
+    running: boolean;
+    fixable: boolean;
+    kev: boolean;
+    kevDue?: string;
+    ransomware: boolean;
+    epss?: number;
+    score: number;
+}
+
+export interface ImageEntry {
+    id: string;
+    ref: string;
+    counts: ScanCounts;
+    total: number;
+    kev: number;
+    running: number;
+    score: number;
+    scannedAt: string;
+}
+
+export interface FeedStatus {
+    kevUpdated: string | null;
+    epssUpdated: string | null;
+    error: string | null;
+}
+
+export interface SecurityOverview {
+    enabled: boolean;
+    imagesScanned: number;
+    imagesTotal: number;
+    counts: ScanCounts;
+    runningTotal: number;
+    knownExploited: number;
+    likelyExploited: number;
+    runningCriticalHigh: number;
+    overdueKev: number;
+    priority: number;
+    vulns: VulnEntry[];
+    images: ImageEntry[];
+    feeds: FeedStatus;
+    lastScan: string | null;
+}
+
+/** EPSS probability from which a CVE counts as likely exploited (backend: LIKELY_EPSS) */
+export const LIKELY_EPSS = 0.1;
+
+/**
+ * How urgent a priority score is
+ * @param score 0..100
+ * @returns A severity to colour it by
+ */
+export function scoreTone(score: number): Severity {
+    if (score >= 80) {
+        return "critical";
+    }
+    if (score >= 60) {
+        return "high";
+    }
+    if (score >= 35) {
+        return "medium";
+    }
+    return "low";
+}
+
+/**
+ * EPSS as a percentage: "12 %", "0.4 %"
+ * @param epss 0..1
+ * @returns Text
+ */
+export function epssText(epss: number): string {
+    const pct = epss * 100;
+    return `${pct >= 10 ? Math.round(pct) : pct >= 1 ? pct.toFixed(1) : pct.toFixed(2)} %`;
+}
+
+/**
+ * Whether a KEV due date has passed
+ * @param due ISO date
+ * @returns Overdue
+ */
+export function kevOverdue(due?: string): boolean {
+    return !!due && due < new Date().toISOString().slice(0, 10);
+}

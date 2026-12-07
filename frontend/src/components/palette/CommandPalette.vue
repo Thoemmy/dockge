@@ -161,6 +161,7 @@ function gotoCommands(): PaletteCommand[] {
         page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),
         page("volumes", t("volumes"), "/volumes", "hard-drive", "storage volume backup restore disk mount bind folder"),
         page("networks", t("networks"), "/networks", "network-wired", "network subnet bridge ip prune"),
+        page("securityPage", t("Security"), "/security", "shield-halved", "vulnerability cve kev epss exploit trivy scan overview"),
         page("console", t("console"), "/console", "terminal", "shell"),
         page("general", `${t("Settings")} › ${t("general")}`, "/settings/general", "cog", "language theme dark light appearance hostname"),
         page("security", `${t("Settings")} › ${t("Security")}`, "/settings/security", "cog", "password auth 2fa"),

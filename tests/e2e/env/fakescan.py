@@ -19,11 +19,17 @@ if target == "sha256:fff6":
     sys.exit(1)
 
 
+CVSS = {"CVE-2026-1001": 9.8, "CVE-2026-1002": 7.5, "CVE-2026-1003": 8.1, "CVE-2026-1004": 5.3}
+
+
 def vuln(vid, pkg, installed, fixed, severity, title):
-    return {
+    v = {
         "VulnerabilityID": vid, "PkgName": pkg, "InstalledVersion": installed, "FixedVersion": fixed,
         "Severity": severity, "Title": title, "PrimaryURL": f"https://avd.aquasec.com/nvd/{vid.lower()}",
     }
+    if vid in CVSS:
+        v["CVSS"] = {"nvd": {"V3Score": CVSS[vid]}, "redhat": {"V3Score": CVSS[vid] - 1}}
+    return v
 
 
 results = []

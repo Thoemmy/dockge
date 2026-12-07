@@ -93,6 +93,7 @@ declare module 'vue' {
     TemplateLogo: typeof import('./src/components/templates/TemplateLogo.vue')['default']
     Templates: typeof import('./src/components/settings/Templates.vue')['default']
     Terminal: typeof import('./src/components/Terminal.vue')['default']
+    ThreatTags: typeof import('./src/components/scans/ThreatTags.vue')['default']
     TwoFADialog: typeof import('./src/components/TwoFADialog.vue')['default']
     UpdateDialog: typeof import('./src/components/stack/UpdateDialog.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']

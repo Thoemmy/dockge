@@ -41,6 +41,7 @@ The output of each suite (`<suite>.log`), the screenshots and the server log (`s
 | `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
 | `templates`, `arcane` | App templates and catalogs |
 | `settings`, `registries`, `scans` | Settings pages, registry logins, vulnerability scans |
+| `security` | Security page: KEV and EPSS feeds (fake, served on port 5055), priority, filters |
 | `bugs`, `fixes16`, `rowactions`, `history` | Regressions, stack row actions, metric history |
 
 ## Adding a suite

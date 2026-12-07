@@ -20,6 +20,7 @@
                     <template v-else>{{ $t("updatesNotChecked") }}</template>
                     <button v-if="!checking" type="button" class="images-toolbar__link" @click="checkUpdates">{{ $t("checkNow") }}</button>
                 </span>
+                <router-link v-if="scansOn" :to="{ path: '/security', query: endpoint ? { host: endpoint } : {} }" class="images-toolbar__link images-security-link">{{ $t("securityOpen") }}</router-link>
                 <DkButton v-if="scansOn" id="scan-all" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanStarting === 'all'" :disabled="scansBusy" @click="scan('all')">{{ scansBusy ? $t("scanProgress", [ scanRemaining ]) : $t("scanAll") }}</DkButton>
                 <DkMenu :label="$t('cleanUp')" icon="broom" size="sm" align="end" variant="outline-neutral">
                     <DkMenuItem icon="trash" :disabled="danglingImages.length === 0" @click="askPrune(false)">
