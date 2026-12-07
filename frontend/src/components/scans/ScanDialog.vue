@@ -65,64 +65,63 @@
             </div>
 
             <div v-else id="scan-dialog-panel-vulns" role="tabpanel" aria-labelledby="scan-dialog-tab-vulns">
+                <div v-if="scan.findings.length > 0" class="scan-dialog__filters">
+                    <div class="scan-dialog__chips" role="group" :aria-label="$t('scanSeverityFilter')">
+                        <button
+                            v-for="s in presentSeverities"
+                            :key="s"
+                            type="button"
+                            class="scan-chip"
+                            :class="[ `scan-chip--${s}`, { active: severities.has(s) } ]"
+                            :aria-pressed="severities.has(s)"
+                            @click="toggle(s)"
+                        >
+                            {{ $t(`severity_${s}`) }} · {{ scan.counts[s] }}
+                        </button>
+                    </div>
+                    <label class="form-check scan-dialog__fixable">
+                        <input v-model="fixableOnly" type="checkbox" class="form-check-input">
+                        <span class="form-check-label">{{ $t("scanFixableOnly") }}</span>
+                    </label>
+                    <input v-model="search" type="search" class="form-control form-control-sm scan-dialog__search" :placeholder="$t('scanSearch')" :aria-label="$t('scanSearch')">
+                </div>
 
-            <div v-if="scan.findings.length > 0" class="scan-dialog__filters">
-                <div class="scan-dialog__chips" role="group" :aria-label="$t('scanSeverityFilter')">
-                    <button
-                        v-for="s in presentSeverities"
-                        :key="s"
-                        type="button"
-                        class="scan-chip"
-                        :class="[ `scan-chip--${s}`, { active: severities.has(s) } ]"
-                        :aria-pressed="severities.has(s)"
-                        @click="toggle(s)"
-                    >
-                        {{ $t(`severity_${s}`) }} · {{ scan.counts[s] }}
+                <p v-if="scan.findings.length === 0" class="scan-dialog__empty scan-dialog__clean">
+                    <font-awesome-icon icon="check-circle" aria-hidden="true" /> {{ $t("scanNoFindings") }}
+                </p>
+                <p v-else-if="filtered.length === 0" class="scan-dialog__empty">{{ $t("scanNoMatching") }}</p>
+                <div v-else class="scan-dialog__table-wrap">
+                    <table class="scan-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ $t("scanSeverity") }}</th>
+                                <th scope="col">{{ $t("scanVulnerability") }}</th>
+                                <th scope="col">{{ $t("scanPackage") }}</th>
+                                <th scope="col">{{ $t("scanInstalled") }}</th>
+                                <th scope="col">{{ $t("scanFixedIn") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="f in visible" :key="`${f.id} ${f.pkg} ${f.installed} ${f.target}`" class="scan-finding">
+                                <td><span class="scan-sev" :class="`scan-sev--${f.severity}`">{{ $t(`severity_${f.severity}`) }}</span></td>
+                                <td class="scan-table__id">
+                                    <a v-if="f.url" :href="f.url" target="_blank" rel="noopener noreferrer">{{ f.id }}</a>
+                                    <span v-else>{{ f.id }}</span>
+                                    <span v-if="f.title" class="scan-table__title">{{ f.title }}</span>
+                                </td>
+                                <td class="scan-table__mono scan-table__pkg">
+                                    {{ f.pkg }}
+                                    <span v-if="showTarget(f)" class="scan-table__target">{{ f.target }}</span>
+                                </td>
+                                <td class="scan-table__mono" :data-label="$t('scanInstalled')">{{ f.installed }}</td>
+                                <td class="scan-table__mono" :data-label="$t('scanFixedIn')">{{ f.fixed || "–" }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button v-if="filtered.length > visible.length" type="button" class="scan-dialog__more" @click="limit += PAGE">
+                        {{ $t("scanShowMore", [ filtered.length - visible.length ]) }}
                     </button>
                 </div>
-                <label class="form-check scan-dialog__fixable">
-                    <input v-model="fixableOnly" type="checkbox" class="form-check-input">
-                    <span class="form-check-label">{{ $t("scanFixableOnly") }}</span>
-                </label>
-                <input v-model="search" type="search" class="form-control form-control-sm scan-dialog__search" :placeholder="$t('scanSearch')" :aria-label="$t('scanSearch')">
-            </div>
-
-            <p v-if="scan.findings.length === 0" class="scan-dialog__empty scan-dialog__clean">
-                <font-awesome-icon icon="check-circle" aria-hidden="true" /> {{ $t("scanNoFindings") }}
-            </p>
-            <p v-else-if="filtered.length === 0" class="scan-dialog__empty">{{ $t("scanNoMatching") }}</p>
-            <div v-else class="scan-dialog__table-wrap">
-                <table class="scan-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">{{ $t("scanSeverity") }}</th>
-                            <th scope="col">{{ $t("scanVulnerability") }}</th>
-                            <th scope="col">{{ $t("scanPackage") }}</th>
-                            <th scope="col">{{ $t("scanInstalled") }}</th>
-                            <th scope="col">{{ $t("scanFixedIn") }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="f in visible" :key="`${f.id} ${f.pkg} ${f.installed} ${f.target}`" class="scan-finding">
-                            <td><span class="scan-sev" :class="`scan-sev--${f.severity}`">{{ $t(`severity_${f.severity}`) }}</span></td>
-                            <td class="scan-table__id">
-                                <a v-if="f.url" :href="f.url" target="_blank" rel="noopener noreferrer">{{ f.id }}</a>
-                                <span v-else>{{ f.id }}</span>
-                                <span v-if="f.title" class="scan-table__title">{{ f.title }}</span>
-                            </td>
-                            <td class="scan-table__mono scan-table__pkg">
-                                {{ f.pkg }}
-                                <span v-if="showTarget(f)" class="scan-table__target">{{ f.target }}</span>
-                            </td>
-                            <td class="scan-table__mono" :data-label="$t('scanInstalled')">{{ f.installed }}</td>
-                            <td class="scan-table__mono" :data-label="$t('scanFixedIn')">{{ f.fixed || "–" }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <button v-if="filtered.length > visible.length" type="button" class="scan-dialog__more" @click="limit += PAGE">
-                    {{ $t("scanShowMore", [ filtered.length - visible.length ]) }}
-                </button>
-            </div>
             </div>
         </template>
     </DkModal>
