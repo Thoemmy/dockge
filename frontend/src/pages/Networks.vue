@@ -3,10 +3,10 @@
         <header class="networks-page__head">
             <h1 class="dk-page-title networks-page__title">{{ $t("networks") }}</h1>
             <HostPicker />
-            <StorageSwitch v-if="$root.isMobile" />
+            <StorageSwitch v-if="$root?.isMobile" />
         </header>
 
-        <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterNetworks')" />
+        <FilterTiles v-model="filter" :tiles="tiles" :ariaLabel="$t('filterNetworks')" />
 
         <section class="dk-panel" aria-labelledby="networks-title">
             <header class="dk-panel__head networks-toolbar">
@@ -24,7 +24,7 @@
             <p v-else-if="error" class="dk-panel__empty">{{ error }}</p>
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ $t("noMatchingNetworks") }}</p>
 
-            <table v-else-if="!$root.isMobile" class="networks-table">
+            <table v-else-if="!$root?.isMobile" class="networks-table">
                 <thead>
                     <tr>
                         <th scope="col">{{ $tc("network", 1) }}</th>
@@ -208,27 +208,32 @@ const tiles = computed(() => [
         key: "all",
         label: t("allNetworks"),
         count: own.value.length,
+        sub: "",
     },
     {
         key: "inUse",
         label: t("networkStatus_inUse"),
         count: byStatus("inUse").length,
+        sub: "",
     },
     {
         key: "idle",
         label: t("networkStatus_idle"),
         count: byStatus("idle").length,
+        sub: "",
     },
     {
         key: "unused",
         label: t("networkStatus_unused"),
         count: removable.value.length,
+        sub: "",
         tone: removable.value.length > 0 ? "warning" as const : "" as const,
     },
     {
         key: "builtin",
         label: t("networkBuiltinTile"),
         count: networks.value.length - own.value.length,
+        sub: "",
     },
 ]);
 

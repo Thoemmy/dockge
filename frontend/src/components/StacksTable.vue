@@ -1,6 +1,6 @@
 <template>
     <div class="stacks-table-wrap">
-        <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterStacks')" />
+        <FilterTiles v-model="filter" :tiles="tiles" :ariaLabel="$t('filterStacks')" />
 
         <section class="dk-panel stacks-panel" aria-labelledby="stacks-table-title">
             <header class="dk-panel__head stacks-toolbar">
@@ -49,7 +49,7 @@
                             <span v-if="row.updates > 0" class="stacks-table__updates">{{ $t("imageUpdateCount", [ row.updates ], row.updates) }}</span>
                             <span v-else class="stacks-table__none">—</span>
                         </td>
-                        <td v-if="$root.agentCount > 1">{{ row.host }}</td>
+                        <td v-if="$root && $root.agentCount > 1">{{ row.host }}</td>
                         <td class="stacks-table__actions">
                             <StackRowActions v-if="row.stack.isManagedByHoutama" :stack="row.stack" :url="row.url" />
                         </td>

@@ -15,7 +15,7 @@
             <HostPicker />
         </header>
 
-        <FilterTiles v-model="group" :tiles="tiles" :aria-label="$t('filterTemplates')" />
+        <FilterTiles v-model="group" :tiles="tiles" :ariaLabel="$t('filterTemplates')" />
 
         <section class="dk-panel" aria-labelledby="templates-title">
             <header class="dk-panel__head templates-toolbar">

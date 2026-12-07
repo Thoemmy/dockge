@@ -6,7 +6,7 @@
         </header>
 
         <!-- Figures that are also the filters -->
-        <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterImages')" />
+        <FilterTiles v-model="filter" :tiles="tiles" :ariaLabel="$t('filterImages')" />
 
         <section class="dk-panel">
             <header class="dk-panel__head images-toolbar">
@@ -33,9 +33,8 @@
             <p v-if="loading && images.length === 0" class="dk-panel__empty">{{ $t("loading") }}</p>
             <p v-else-if="error" class="dk-panel__empty">{{ error }}</p>
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ images.length === 0 ? $t("noImages") : $t("noMatchingImages") }}</p>
-
             <!-- Desktop: table -->
-            <table v-else-if="!$root.isMobile" class="images-table">
+            <table v-else-if="!$root?.isMobile" class="images-table">
                 <thead>
                     <tr>
                         <th scope="col" :aria-sort="ariaSort('name')">
@@ -153,7 +152,7 @@ import DkMenu from "../components/ui/DkMenu.vue";
 import DkMenuItem from "../components/ui/DkMenuItem.vue";
 import DkModal from "../components/ui/DkModal.vue";
 import HostPicker, { hostFromRoute } from "../components/HostPicker.vue";
-import FilterTiles from "../components/FilterTiles.vue";
+import FilterTiles, { type FilterTile } from "../components/FilterTiles.vue";
 import ImageName from "../components/images/ImageName.vue";
 import ImageUsers from "../components/images/ImageUsers.vue";
 import { displayName } from "../components/images/images";
@@ -231,7 +230,7 @@ const unusedImages = computed(() => images.value.filter(image => image.users.len
 const danglingImages = computed(() => unusedImages.value.filter(image => image.dangling));
 const updateImages = computed(() => images.value.filter(image => image.update));
 
-const tiles = computed(() => [
+const tiles = computed<FilterTile[]>(() => [
     {
         key: "all" as Filter,
         label: t("allImages"),

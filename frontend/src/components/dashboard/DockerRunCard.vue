@@ -1,6 +1,6 @@
 <template>
     <DashPanel :title="$t('convertDockerRun')" padded>
-        <template v-if="!$root.isMobile" #actions>{{ $t("opensNewStack") }}</template>
+        <template v-if="!$root?.isMobile" #actions>{{ $t("opensNewStack") }}</template>
         <form class="run" @submit.prevent="convert">
             <label for="docker-run" class="visually-hidden">{{ $t("dockerRunCommand") }}</label>
             <textarea id="docker-run" v-model="command" class="run__input" rows="3" placeholder="docker run -d -p 8080:80 -v ./data:/data nginx" spellcheck="false" autocomplete="off" @keydown.enter.ctrl.prevent="convert" @keydown.enter.meta.prevent="convert" />

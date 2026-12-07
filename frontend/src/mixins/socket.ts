@@ -54,7 +54,7 @@ export default defineComponent({
     },
     computed: {
 
-        agentCount() {
+        agentCount():number {
             return Object.keys(this.agentList).length;
         },
 
@@ -97,7 +97,7 @@ export default defineComponent({
          * Are both frontend and backend in the same version?
          * @returns {boolean}
          */
-        isFrontendBackendVersionMatched() {
+        isFrontendBackendVersionMatched():boolean {
             if (!this.info.version) {
                 return true;
             }

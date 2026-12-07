@@ -10,12 +10,12 @@
             </div>
         </div>
         <SettingsRow :label="$t('Version')">
-            <span class="about__value">{{ $root.info.version }}</span>
+            <span class="about__value">{{ $root && $root?.info.version }}</span>
         </SettingsRow>
         <SettingsRow :label="$t('Frontend Version')">
-            <span class="about__value frontend-version">{{ $root.frontendVersion }}</span>
+            <span class="about__value frontend-version">{{ $root?.frontendVersion }}</span>
         </SettingsRow>
-        <div v-if="!$root.isFrontendBackendVersionMatched" class="alert alert-warning my-3" role="alert">
+        <div v-if="!$root?.isFrontendBackendVersionMatched" class="alert alert-warning my-3" role="alert">
             ⚠️ {{ $t("Frontend Version do not match backend version!") }}
         </div>
     </SettingsCard>

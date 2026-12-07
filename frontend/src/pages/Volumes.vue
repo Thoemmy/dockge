@@ -3,10 +3,10 @@
         <header class="volumes-page__head">
             <h1 class="dk-page-title volumes-page__title">{{ $t("volumes") }}</h1>
             <HostPicker />
-            <StorageSwitch v-if="$root.isMobile" />
+            <StorageSwitch v-if="$root?.isMobile" />
         </header>
 
-        <FilterTiles v-model="filter" :tiles="tiles" :aria-label="$t('filterVolumes')" />
+        <FilterTiles v-model="filter" :tiles="tiles" :ariaLabel="$t('filterVolumes')" />
 
         <section class="dk-panel mb-4" aria-labelledby="volumes-title">
             <header class="dk-panel__head volumes-toolbar">
@@ -26,7 +26,7 @@
             <p v-else-if="error" class="dk-panel__empty">{{ error }}</p>
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ volumes.length === 0 ? $t("noVolumes") : $t("noMatchingVolumes") }}</p>
 
-            <table v-else-if="!$root.isMobile" class="volumes-table">
+            <table v-else-if="!$root?.isMobile" class="volumes-table">
                 <thead>
                     <tr>
                         <th scope="col" class="volumes-table__check">
@@ -104,7 +104,7 @@
                 <h2 id="binds-title" class="dk-panel__title">{{ $t("hostFolders") }} <span class="dk-panel__count">{{ binds.length }}</span></h2>
                 <span class="dk-panel__hint">{{ $t("hostFoldersHint") }}</span>
             </header>
-            <table v-if="!$root.isMobile" class="volumes-table">
+            <table v-if="!$root?.isMobile" class="volumes-table">
                 <thead>
                     <tr>
                         <th scope="col">{{ $t("hostPath") }}</th>
