@@ -76,6 +76,10 @@ fs.rmSync(REG_CALLS, { force: true });
   check("updates tile counts 3", tile.includes("3"), tile);
   check("no menu without an update (nginx)", await row(p, "localhost:5055/nginx").locator(".image-update-menu").count() === 0);
   await p.screenshot({ path: path.join(S, "updates-images.png") });
+  const right = async text => row(p, text).first().locator(".image-more > button").evaluate(b => Math.round(b.getBoundingClientRect().right));
+  check("⋯ in the same place with and without Update", await right("localhost:5055/pg") === await right("localhost:5055/nginx"), [ await right("localhost:5055/pg"), await right("localhost:5055/nginx") ]);
+  const boxes = await row(p, "localhost:5055/pg").first().evaluate(r => [ ".image-update-menu > button", ".image-more > button" ].map(s => { const b = r.querySelector(s).getBoundingClientRect(); return [ Math.round(b.top), Math.round(b.height) ]; }));
+  check("Update and ⋯ the same height, side by side", boxes[0][0] === boxes[1][0] && boxes[0][1] === boxes[1][1], boxes);
 
   // Menus
   const menu = async text => { await row(p, text).first().locator(".image-update-menu button").first().click(); await p.waitForTimeout(200);

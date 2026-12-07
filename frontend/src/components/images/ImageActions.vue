@@ -1,7 +1,7 @@
 <template>
     <div class="image-actions">
         <UpdateMenu :image="image" :endpoint="endpoint" :name="name" :busy="pulling" @pull="emit('pull', $event)" />
-        <DkMenu class="image-more" size="sm" variant="outline-neutral" icon="ellipsis" align="end" :aria-label="`${$t('actions')}: ${name}`">
+        <DkMenu class="image-more" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${name}`">
             <DkMenuItem icon="arrow-up-right-from-square" class="image-more__open" :to="imageLink(image.id, endpoint)">{{ $t("imageOpenDetails") }}</DkMenuItem>
             <DkMenuItem v-if="scansOn" icon="shield-halved" class="image-more__scan" :disabled="scanQueued" @click="emit('scan')">{{ $t("scanImage") }}</DkMenuItem>
             <DkMenuItem v-if="sigOn" icon="certificate" class="image-more__sig" :disabled="sigQueued" @click="emit('sign')">{{ $t("sigCheckOne") }}</DkMenuItem>
@@ -81,7 +81,7 @@ async function copy(text: string) {
 
 <style scoped lang="scss">
 .image-actions {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: var(--dk-space-1);

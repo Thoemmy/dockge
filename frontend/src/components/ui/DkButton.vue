@@ -6,8 +6,8 @@
         :class="classes"
     >
         <span v-if="loading" class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-        <font-awesome-icon v-else-if="icon" :icon="icon" :class="{ 'me-1': hasLabel }" aria-hidden="true" />
-        <template v-if="(loading || icon) && hasLabel">{{ " " }}</template>
+        <font-awesome-icon v-else-if="icon" :icon="icon" :class="{ 'me-1': hasLabel() }" aria-hidden="true" />
+        <template v-if="(loading || icon) && hasLabel()">{{ " " }}</template>
         <slot />
     </component>
 </template>
@@ -36,7 +36,8 @@ export type ButtonVariant =
  * It renders Bootstrap's .btn classes for now, so the look stays the same;
  * when the visual refresh lands only this file needs to change.
  */
-import { computed, useSlots } from "vue";
+import { Comment, Fragment, Text, computed, useSlots } from "vue";
+import type { VNode } from "vue";
 import { RouterLink } from "vue-router";
 
 const props = withDefaults(defineProps<{
@@ -66,7 +67,27 @@ const props = withDefaults(defineProps<{
 });
 
 const slots = useSlots();
-const hasLabel = computed(() => !!slots.default);
+/**
+ * Whether the slot renders anything: a slot whose content is all v-if'd away
+ * (DkMenu's icon-only trigger) is no label
+ * @param nodes Rendered slot content
+ * @returns Has content
+ */
+function hasContent(nodes: VNode[]): boolean {
+    return nodes.some((node) => {
+        if (node.type === Comment) {
+            return false;
+        }
+        if (node.type === Text) {
+            return String(node.children ?? "").trim() !== "";
+        }
+        if (node.type === Fragment) {
+            return Array.isArray(node.children) && hasContent(node.children as VNode[]);
+        }
+        return true;
+    });
+}
+const hasLabel = () => !!slots.default && hasContent(slots.default());
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
     "primary": "btn-primary",

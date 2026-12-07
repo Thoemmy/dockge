@@ -25,7 +25,10 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   const gText = (await group.innerText()).replace(/\s+/g, " ");
   check("group: versions, size, tags, usage", gText.includes("2 versions") && gText.includes("2.39 GB") && gText.includes("29-apache") && gText.includes("28-apache") && gText.includes("1 of 2 in use"), gText);
   check("group: closed", await group.locator(".images-group__toggle[aria-expanded=false]").count() === 1 && await p.locator(".images-table__child").count() === 0);
+  const cols = () => p.$$eval(".images-table thead th", ths => ths.map(th => Math.round(th.getBoundingClientRect().left)).join(","));
+  const colsBefore = await cols();
   await group.locator(".images-group__toggle").click();
+  check("opening a group doesn't move the columns", await cols() === colsBefore, [ colsBefore, await cols() ]);
   const kids = p.locator(".images-table__child");
   check("group opened: both versions, newest first", await kids.count() === 2 && (await kids.nth(0).innerText()).includes("29-apache") && (await kids.nth(1).innerText()).includes("28-apache"), await kids.allInnerTexts());
   await p.screenshot({ path: "img-group.png" });
@@ -42,6 +45,11 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.screenshot({ path: "img-more.png" });
   await p.keyboard.press("Escape");
   check("no update button without an update", await rows().filter({ hasText: "mariadb" }).locator(".image-update-menu").count() === 0);
+  const dots = await p.$$eval(".images-table .image-more > button", bs => bs.map(b => ({ text: b.textContent.trim(), right: Math.round(b.getBoundingClientRect().right), gap: b.querySelector("svg").classList.contains("me-1") })));
+  check("⋯ is icon-only and centred", dots.every(d => d.text === "" && !d.gap), dots[0]);
+  check("⋯ lines up on the right in every row", new Set(dots.map(d => d.right)).size === 1, dots.map(d => d.right));
+  const tb = await p.$$eval(".images-toolbar .btn", bs => bs.map(b => b.className.includes("btn-outline-neutral") || b.className.includes("btn-sm")));
+  check("toolbar: all actions are the same kind of button", tb.length >= 2 && tb.every(Boolean), tb);
   check("one actions column: every row has ⋯", await p.locator(".images-table tbody tr:not(.images-group) .image-more").count() === 10, await p.locator(".images-table tbody tr:not(.images-group) .image-more").count());
   // filters
   await tile(2).click();
@@ -85,11 +93,17 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.waitForFunction(() => document.querySelectorAll(".images-group").length === 0);
   check("remove older: one version left, no group", await rows().filter({ hasText: "29-apache" }).count() === 1 && await rows().filter({ hasText: "28-apache" }).count() === 0);
   // update check
-  await p.click("button:has-text('Check now')");
+  await p.click("#upd-check");
   await p.waitForFunction(() => document.querySelectorAll(".upd-cell--update").length > 0, null, { timeout: 30000 });
   check("update shown after check", (await rows().filter({ has: p.locator(".upd-cell--update") }).innerText()).includes("jellyfin"), null);
   check("updates tile counts it", (await tile(4).innerText()).replace(/\s+/g, " ").includes("1 1 stack"), await tile(4).innerText());
   await p.screenshot({ path: "img-after.png" });
+  // A narrow window that isn't a phone: the table scrolls in its panel, not the page
+  await p.setViewportSize({ width: 820, height: 1000 }); await p.waitForTimeout(300);
+  check("narrow: no page scrollbar", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [ document.documentElement.scrollWidth, innerWidth ]));
+  check("narrow: the table scrolls in its panel", await p.evaluate(() => { const w = document.querySelector(".images-table-wrap"); return w && w.scrollWidth > w.clientWidth; }));
+  await p.screenshot({ path: "img-narrow.png" });
+  await p.setViewportSize({ width: 1440, height: 1000 });
   // palette
   await p.keyboard.press("Control+k"); await p.keyboard.type("images"); await p.waitForTimeout(300);
   check("palette has Images", (await p.locator("[role=option]").first().innerText()).includes("Images"), null);

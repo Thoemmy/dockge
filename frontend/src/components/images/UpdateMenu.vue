@@ -6,6 +6,7 @@
         variant="outline-primary"
         icon="arrow-up"
         align="end"
+        floating
         :aria-label="`${$t('updUpdate')}: ${name}`"
         :label="$t('updUpdate')"
     >

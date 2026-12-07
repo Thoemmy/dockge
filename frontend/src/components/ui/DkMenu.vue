@@ -19,6 +19,7 @@
             class="dropdown-menu"
             :class="[{ show: isOpen, 'dropdown-menu-end': align === 'end' }, menuClass]"
             data-bs-popper="static"
+            :style="floatStyle"
             role="menu"
             :aria-label="ariaLabel ?? label"
         >
@@ -57,6 +58,8 @@ const props = withDefaults(defineProps<{
     /** Which edge of the trigger the menu lines up with */
     align?: "start" | "end";
     menuClass?: string | object;
+    /** Place the menu against the window, so a scrolling table doesn't clip it */
+    floating?: boolean;
 }>(), {
     label: undefined,
     ariaLabel: undefined,
@@ -65,6 +68,7 @@ const props = withDefaults(defineProps<{
     icon: undefined,
     align: "start",
     menuClass: undefined,
+    floating: false,
 });
 
 const emit = defineEmits<{
@@ -228,16 +232,89 @@ function onDocumentPointerDown(event: PointerEvent) {
     }
 }
 
+const floatStyle = ref<Record<string, string> | undefined>(undefined);
+
+/**
+ * Floating menus: below the trigger (above it when there's no room), lined
+ * up with its start or end edge, kept inside the window
+ * @returns {Promise<void>}
+ */
+async function place() {
+    if (!props.floating) {
+        return;
+    }
+    floatStyle.value = {
+        position: "fixed",
+        visibility: "hidden",
+    };
+    await nextTick();
+    follow();
+}
+
+/**
+ * Put a floating menu next to its trigger
+ * @returns {void}
+ */
+function follow() {
+    const trigger = rootEl.value?.querySelector<HTMLElement>("[data-dk-menu-trigger]");
+    const menu = menuEl.value;
+    if (!trigger || !menu) {
+        return;
+    }
+    const at = trigger.getBoundingClientRect();
+    if (at.bottom < 0 || at.top > window.innerHeight) {
+        close();
+        return;
+    }
+    const width = menu.offsetWidth;
+    const height = menu.offsetHeight;
+    let left = props.align === "end" ? at.right - width : at.left;
+    left = Math.max(4, Math.min(left, window.innerWidth - width - 4));
+    let top = at.bottom + 2;
+    if (top + height > window.innerHeight - 4 && at.top - height - 2 > 4) {
+        top = at.top - height - 2;
+    }
+    floatStyle.value = {
+        position: "fixed",
+        top: `${Math.round(top)}px`,
+        left: `${Math.round(left)}px`,
+        right: "auto",
+        margin: "0",
+    };
+}
+
+/**
+ * The page scrolled: a floating menu moves along with its trigger
+ * @param event Scroll event
+ * @returns {void}
+ */
+function onScroll(event: Event) {
+    if (menuEl.value && event.target instanceof Node && menuEl.value.contains(event.target)) {
+        return;
+    }
+    follow();
+}
+
 watch(isOpen, (value) => {
     if (value) {
         document.addEventListener("pointerdown", onDocumentPointerDown, true);
+        if (props.floating) {
+            place();
+            window.addEventListener("scroll", onScroll, true);
+            window.addEventListener("resize", onScroll);
+        }
     } else {
         document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+        window.removeEventListener("scroll", onScroll, true);
+        window.removeEventListener("resize", onScroll);
+        floatStyle.value = undefined;
     }
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+    window.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", onScroll);
 });
 
 provide(DK_MENU_KEY, {
