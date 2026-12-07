@@ -167,6 +167,7 @@ function gotoCommands(): PaletteCommand[] {
         page("hosts", `${t("Settings")} › ${t("hostsAndAgents")}`, "/settings/hosts", "server", "agent host remote server add"),
         page("git", `${t("Settings")} › ${t("gitRepositories")}`, "/settings/git", "code-branch", "git github repository gitops import sync argo"),
         page("templateCatalogs", `${t("Settings")} › ${t("templateCatalogs")}`, "/settings/templates", "shapes", "template catalog portainer arcane"),
+        page("registries", `${t("Settings")} › ${t("registries")}`, "/settings/registries", "warehouse", "registry login docker hub ghcr private credentials password token"),
         page("imageUpdates", `${t("Settings")} › ${t("imageUpdateChecks")}`, "/settings/imageUpdates", "cloud-arrow-down", "image update registry check schedule"),
         page("globalEnv", `${t("Settings")} › ${t("GlobalEnv")}`, "/settings/globalEnv", "cog", "env variables"),
         page("about", `${t("Settings")} › ${t("About")}`, "/settings/about", "cog", "version"),

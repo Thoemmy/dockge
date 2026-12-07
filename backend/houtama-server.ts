@@ -46,6 +46,8 @@ import { VolumeSocketHandler } from "./agent-socket-handlers/volume-socket-handl
 import { NetworkSocketHandler } from "./agent-socket-handlers/network-socket-handler";
 import { FilesSocketHandler } from "./agent-socket-handlers/files-socket-handler";
 import { GitSocketHandler } from "./agent-socket-handlers/git-socket-handler";
+import { RegistrySocketHandler } from "./agent-socket-handlers/registry-socket-handler";
+import { initDockerConfig } from "./registries";
 import { GitSync } from "./git-sync";
 import { ImageUpdateChecker } from "./image-updates";
 import { StatsHistory } from "./stack-details";
@@ -90,6 +92,7 @@ export class HoutamaServer {
         new NetworkSocketHandler(),
         new FilesSocketHandler(),
         new GitSocketHandler(),
+        new RegistrySocketHandler(),
     ];
 
     /**
@@ -595,6 +598,9 @@ export class HoutamaServer {
         }
 
         log.info("server", `Data Dir: ${this.config.dataDir}`);
+
+        // Registry logins (docker login) in the data folder, see registries.ts
+        initDockerConfig(this.config.dataDir);
     }
 
     /**

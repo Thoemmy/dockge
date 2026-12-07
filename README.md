@@ -63,7 +63,8 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./data:/app/data
 
-      # If you want to use private registries, you need to share the auth file with Houtama:
+      # Private registries: log in under Settings → Registries; the logins are kept in ./data/docker.
+      # To use the logins of the host instead, share its auth file with Houtama:
       # - /root/.docker/:/root/.docker
 
       # Stacks Directory

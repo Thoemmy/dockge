@@ -11,7 +11,7 @@ npm run test:e2e                  # all suites, about 25 minutes
 npm run test:e2e -- settings git  # only these
 ```
 
-Stop the dev server first: the tests use port 5001. They also use 5050 (Git server), 5055 (registry) and 8060 (Arcane catalog).
+Stop the dev server first: the tests use port 5001. They also use 5050 (Git server), 5055 and 5056 (registries) and 8060 (Arcane catalog).
 
 You also need `python3` and `git`. The `templates` suite loads the real Portainer catalog from GitHub, and `arcane` downloads the Arcane registry once into `.cache/`, so those two need internet access.
 
@@ -40,7 +40,7 @@ The output of each suite (`<suite>.log`), the screenshots and the server log (`s
 | `images`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images, volumes and their files and backups, networks, storage picker |
 | `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
 | `templates`, `arcane` | App templates and catalogs |
-| `settings` | Settings pages |
+| `settings`, `registries` | Settings pages, registry logins |
 | `bugs`, `fixes16`, `rowactions`, `history` | Regressions, stack row actions, metric history |
 
 ## Adding a suite
