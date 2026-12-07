@@ -21,6 +21,7 @@
                     <button v-if="!checking" type="button" class="images-toolbar__link" @click="checkUpdates">{{ $t("checkNow") }}</button>
                 </span>
                 <router-link v-if="scansOn" :to="{ path: '/security', query: endpoint ? { host: endpoint } : {} }" class="images-toolbar__link images-security-link">{{ $t("securityOpen") }}</router-link>
+                <DkButton v-if="sigOn" id="sig-check-all" size="sm" variant="outline-neutral" icon="certificate" :loading="sigStarting" :disabled="sigBusy" @click="checkSignatures('all')">{{ sigBusy ? $t("sigProgress", [ sigRemaining ]) : $t("sigCheckAll") }}</DkButton>
                 <DkButton v-if="scansOn" id="scan-all" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanStarting === 'all'" :disabled="scansBusy" @click="scan('all')">{{ scansBusy ? $t("scanProgress", [ scanRemaining ]) : $t("scanAll") }}</DkButton>
                 <DkMenu :label="$t('cleanUp')" icon="broom" size="sm" align="end" variant="outline-neutral">
                     <DkMenuItem icon="trash" :disabled="danglingImages.length === 0" @click="askPrune(false)">
@@ -51,6 +52,7 @@
                         <th v-if="scansOn" scope="col" :aria-sort="ariaSort('vulns')">
                             <button type="button" class="images-table__sort" @click="sortBy('vulns')">{{ $t("vulnerabilities") }} <font-awesome-icon :icon="sortIcon('vulns')" aria-hidden="true" /></button>
                         </th>
+                        <th v-if="sigOn" scope="col">{{ $t("signature") }}</th>
                         <th scope="col">{{ $t("usedBy") }}</th>
                         <th scope="col"><span class="visually-hidden">{{ $t("actions") }}</span></th>
                     </tr>
@@ -63,6 +65,9 @@
                         <td class="num">{{ formatBytes(img.sizeBytes) }}</td>
                         <td :title="img.createdAt ? localDateTime(img.createdAt) : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
                         <td v-if="scansOn"><ScanCell :state="stateOf(img)" :summary="scans[img.id]" :error="scanStatus?.errors[img.id]" :name="displayName(img)" @open="findings = img" /></td>
+                        <td v-if="sigOn" class="images-table__sig">
+                            <router-link :to="imageLink(img.id, endpoint)" class="images-table__sig-link"><SignatureBadge :signature="signatures[img.id]" :checking="sigQueued(img)" /></router-link>
+                        </td>
                         <td><ImageUsers :image="img" :endpoint="endpoint" /></td>
                         <td class="images-table__actions">
                             <DkButton
@@ -109,6 +114,9 @@
                     <div class="image-card__meta">
                         <span>{{ formatBytes(img.sizeBytes) }}</span>
                         <span>{{ img.createdAt ? ago(img.createdAt) : "—" }}</span>
+                    </div>
+                    <div v-if="sigOn" class="image-card__sig">
+                        <SignatureBadge :signature="signatures[img.id]" :checking="sigQueued(img)" />
                     </div>
                     <div v-if="scansOn" class="image-card__scan">
                         <ScanCell :state="stateOf(img)" :summary="scans[img.id]" :error="scanStatus?.errors[img.id]" :name="displayName(img)" compact @open="findings = img" />
@@ -188,10 +196,12 @@ import FilterTiles, { type FilterTile } from "../components/FilterTiles.vue";
 import ImageName from "../components/images/ImageName.vue";
 import ImageUsers from "../components/images/ImageUsers.vue";
 import ScanCell from "../components/scans/ScanCell.vue";
+import SignatureBadge from "../components/signatures/SignatureBadge.vue";
+import type { ImageSignature, SignatureCheckStatus } from "../components/signatures/signatures";
 import ScanDialog from "../components/scans/ScanDialog.vue";
 import { scanState, severityWeight } from "../components/scans/scans";
 import type { ScanStatus, ScanSummary } from "../components/scans/scans";
-import { displayName } from "../components/images/images";
+import { displayName, imageLink } from "../components/images/images";
 import type { ImageInfo } from "../components/images/images";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
 
@@ -227,6 +237,8 @@ interface ListAnswer {
     checkedAt?: string | null;
     scans?: Record<string, ScanSummary>;
     scanStatus?: ScanStatus | null;
+    signatures?: Record<string, ImageSignature>;
+    signatureStatus?: SignatureCheckStatus | null;
 }
 
 /** Load the list, and again every minute, every few seconds while scans run */
@@ -244,11 +256,40 @@ function load() {
             checkedAt.value = res.checkedAt ?? null;
             scans.value = res.scans ?? {};
             scanStatus.value = res.scanStatus ?? null;
+            signatures.value = res.signatures ?? {};
+            signatureStatus.value = res.signatureStatus ?? null;
             error.value = "";
         } else {
             error.value = res.msg ?? t("loadFailed");
         }
-        timer = setTimeout(load, scansBusy.value ? 3000 : 60 * 1000);
+        timer = setTimeout(load, scansBusy.value || sigBusy.value ? 3000 : 60 * 1000);
+    });
+}
+
+// Signature checks: latest result per image ID, and the queue
+const signatures = ref<Record<string, ImageSignature>>({});
+const signatureStatus = ref<SignatureCheckStatus | null>(null);
+const sigStarting = ref(false);
+const sigOn = computed(() => signatureStatus.value?.settings.enabled === true);
+const sigRemaining = computed(() => (signatureStatus.value?.queued.length ?? 0) + (signatureStatus.value?.checking ? 1 : 0));
+const sigBusy = computed(() => sigRemaining.value > 0);
+const sigQueued = (image: ImageInfo) => signatureStatus.value?.checking === image.id || !!signatureStatus.value?.queued.includes(image.id);
+
+/**
+ * Queue images for a signature check
+ * @param ids Image IDs, or "all"
+ */
+function checkSignatures(ids: string[] | "all") {
+    sigStarting.value = true;
+    root.emitAgent(endpoint.value, "checkSignatures", ids, (res: { ok: boolean; msg?: string; msgi18n?: boolean; queued?: number; status?: SignatureCheckStatus }) => {
+        sigStarting.value = false;
+        if (res.ok && res.status) {
+            signatureStatus.value = res.status;
+            clearTimeout(timer);
+            timer = setTimeout(load, 1500);
+        } else {
+            root.toastRes(res);
+        }
     });
 }
 
@@ -283,6 +324,8 @@ watch(endpoint, () => {
     images.value = [];
     scans.value = {};
     scanStatus.value = null;
+    signatures.value = {};
+    signatureStatus.value = null;
     findings.value = null;
     error.value = "";
     load();
@@ -652,6 +695,18 @@ function prune() {
     display: flex;
     gap: var(--dk-space-4);
     color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+}
+
+.images-table__sig-link {
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.image-card__sig {
     font-size: var(--dk-font-size-xs);
 }
 

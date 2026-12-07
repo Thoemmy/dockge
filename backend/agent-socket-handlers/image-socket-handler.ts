@@ -5,6 +5,7 @@ import { AgentSocket } from "../../common/agent-socket";
 import { imageDetails, listImages, pruneImages, removeImage } from "../images";
 import { log } from "../log";
 import { VulnScanner } from "../scans";
+import { SignatureChecker } from "../signatures";
 
 /** The Images page, per host (each agent answers for its own) */
 export class ImageSocketHandler extends AgentSocketHandler {
@@ -21,6 +22,9 @@ export class ImageSocketHandler extends AgentSocketHandler {
                     // Latest vulnerability scan of each image, and the scan queue
                     scans: scanner ? Object.fromEntries(await scanner.summaries()) : {},
                     scanStatus: scanner ? await scanner.status() : null,
+                    // Latest signature check of each image, and the check queue
+                    signatures: SignatureChecker.instance ? Object.fromEntries(await SignatureChecker.instance.summaries()) : {},
+                    signatureStatus: SignatureChecker.instance ? await SignatureChecker.instance.status() : null,
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);
@@ -41,6 +45,8 @@ export class ImageSocketHandler extends AgentSocketHandler {
                     image,
                     scan: scanner ? (await scanner.summaries()).get(image.id) ?? null : null,
                     scanStatus: scanner ? await scanner.status() : null,
+                    signature: SignatureChecker.instance ? await SignatureChecker.instance.imageSignature(image.id) : null,
+                    signatureStatus: SignatureChecker.instance ? await SignatureChecker.instance.status() : null,
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

@@ -1,5 +1,5 @@
 import os
-import json, sys
+import hashlib, json, sys
 F = os.environ["E2E_WORK"] + "/images.jsonl"
 USED = {"sha256:" + x for x in "aaa1 bbb2 ccc3 ddd4 eee5 fff6 ggg7 hhh8".split()}
 rows = [json.loads(l) for l in open(F) if l.strip()]
@@ -23,13 +23,10 @@ elif cmd == "prune":
         save([r for r in rows if r["ID"] in USED]); print("Total reclaimed space: 2.124GB")
     else:
         save([r for r in rows if r["Repository"] != "<none>"]); print("Total reclaimed space: 533.5MB")
-elif cmd in ("inspect", "history"):
-    ref = sys.argv[2]
+def describe(ref):
     match = [r for r in rows if r["ID"] == ref or f'{r["Repository"]}:{r["Tag"]}' == ref]
     if not match:
-        if cmd == "inspect":
-            print("[]")
-        sys.stderr.write(f"Error response from daemon: No such image: {ref}\n"); sys.exit(1)
+        return None
     iid = match[0]["ID"]
     tags = [f'{r["Repository"]}:{r["Tag"]}' for r in rows if r["ID"] == iid and r["Repository"] != "<none>"]
     units = {"B": 1, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9}
@@ -54,14 +51,27 @@ elif cmd in ("inspect", "history"):
         for i, (step, n) in reversed(list(enumerate(steps))):
             print(json.dumps({"ID": iid if i == len(steps) - 1 else "<missing>", "CreatedBy": step, "CreatedAt": created,
                               "Size": human(n), "Comment": "buildkit.dockerfile.v0" if i > 2 else ""}))
+        return True
     else:
-        print(json.dumps([{
+        return {
             "Id": iid, "RepoTags": tags,
-            "RepoDigests": [t.rsplit(":", 1)[0] + "@sha256:0123abcd" for t in tags[:1]],
+            "RepoDigests": [t.rsplit(":", 1)[0] + "@sha256:" + hashlib.sha256(iid.encode()).hexdigest() for t in tags[:1]],
             "Created": created, "Author": "", "Architecture": "amd64", "Os": "linux", "Size": size,
             "Config": {"User": "www-data", "WorkingDir": "/var/www/html", "Entrypoint": ["/entrypoint.sh"], "Cmd": ["apache2-foreground"],
                        "Env": ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin", "APP_HOME=/var/www/html"],
                        "ExposedPorts": {"80/tcp": {}}, "Volumes": {"/var/www/html": {}},
                        "Labels": {"org.opencontainers.image.source": "https://example.com/app", "maintainer": "Example"}},
             "RootFS": {"Type": "layers", "Layers": ["sha256:" + c * 64 for c in "123"]},
-        }]))
+        }
+
+
+if cmd == "history":
+    if describe(sys.argv[2]) is None:
+        sys.stderr.write(f"Error response from daemon: No such image: {sys.argv[2]}\n"); sys.exit(1)
+elif cmd == "inspect":
+    found = [describe(r) for r in sys.argv[2:]]
+    print(json.dumps([f for f in found if f]))
+    for r, f in zip(sys.argv[2:], found):
+        if not f:
+            sys.stderr.write(f"Error response from daemon: No such image: {r}\n")
+    sys.exit(0 if all(found) else 1)

@@ -1,0 +1,759 @@
+/**
+ * Image signatures: whether an image is signed with cosign (Sigstore), and
+ * whether the signature comes from someone the user trusts.
+ *
+ * Off by default (Settings → Signatures). For each image that came from a
+ * registry (it has a RepoDigest), Houtama asks the registry itself whether
+ * a signature exists: the cosign tag sha256-<digest>.sig, or a Sigstore
+ * bundle attached as an OCI referrer. No signature: done, no container.
+ *
+ * A signature alone says little: anyone can sign an image. The user's trust
+ * rules say who must have signed which images, either keyless (a certificate
+ * identity and issuer, e.g. a GitHub Actions workflow) or with a public key.
+ * When a rule applies, cosign verifies the signature in its own short-lived
+ * container (like Trivy), so nothing is added to the Houtama image. Keyless
+ * checks need Sigstore's servers (the TUF root and the Rekor log), cached in
+ * the volume houtama-cosign-cache.
+ *
+ * Results, one per image ID, are kept in the table image_signature:
+ *   verified  a rule applies and cosign accepted the signature
+ *   signed    signed, but no rule says whom to trust
+ *   invalid   a rule applies and no signature matches it
+ *   unsigned  no signature (with rule set when a rule expects one)
+ *   local     not from a registry (built here), nothing to check
+ *   error     the registry or cosign failed; message says why
+ */
+import childProcessAsync from "promisify-child-process";
+import crypto from "crypto";
+import { R } from "redbean-node";
+import { log } from "./log";
+import { Settings } from "./settings";
+import { Stack } from "./stack";
+import { HoutamaServer } from "./houtama-server";
+import { parseImageRef, stackImages } from "./image-updates";
+import { normalizeRef } from "./images";
+import { authorize, registryBase, registryCredentials, RegistryLoginError } from "./registries";
+import type { RegistryCredentials } from "./registries";
+import { ValidationError } from "./util-server";
+
+export const DEFAULT_COSIGN_IMAGE = "ghcr.io/sigstore/cosign/cosign:v2.4.1";
+export const SIGNATURE_STATUSES = [ "verified", "signed", "invalid", "unsigned", "local", "error" ] as const;
+export type SignatureStatus = typeof SIGNATURE_STATUSES[number];
+
+/** Issuer of GitHub Actions' OIDC tokens, the most common keyless signer */
+export const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
+
+const CACHE_VOLUME = "houtama-cosign-cache";
+const COSIGN_TIMEOUT = 3 * 60_000;
+const REGISTRY_TIMEOUT = 15_000;
+const FIRST_SCHEDULE_CHECK = 6 * 60_000;
+const SCHEDULE_CHECK = 60 * 60_000;
+const DAY = 24 * 3600_000;
+const MAX_RULES = 100;
+
+const MANIFEST_TYPES = [
+    "application/vnd.oci.image.index.v1+json",
+    "application/vnd.docker.distribution.manifest.list.v2+json",
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+].join(", ");
+
+export interface SignatureSettings {
+    enabled: boolean;
+    /** Check the images of a stack after it was updated */
+    afterUpdate: boolean;
+    /** Cosign image to run */
+    image: string;
+}
+
+/** Whom to trust for which images */
+export interface SignatureRule {
+    id: string;
+    /** Images it applies to: registry/repository with * for anything, e.g. ghcr.io/myorg/* */
+    pattern: string;
+    kind: "keyless" | "key";
+    /** keyless: regular expression for the certificate identity (e.g. the workflow URL) */
+    identity: string;
+    /** keyless: the OIDC issuer, e.g. GitHub Actions */
+    issuer: string;
+    /** key: PEM public key */
+    publicKey: string;
+    /** Optional name to show */
+    note: string;
+}
+
+export interface ImageSignature {
+    imageId: string;
+    ref: string;
+    /** repo@sha256:... checked, "" for local images */
+    digest: string;
+    status: SignatureStatus;
+    signer: string;
+    issuer: string;
+    /** Pattern of the rule that applied, "" when none */
+    rule: string;
+    /** sig or bundle, "" when unsigned */
+    format: string;
+    message: string;
+    checkedAt: string;
+}
+
+export interface SignatureCheckStatus {
+    settings: SignatureSettings;
+    rules: SignatureRule[];
+    queued: string[];
+    checking: string | null;
+    lastRun: string | null;
+}
+
+/**
+ * The signature settings of this host
+ * @returns Settings, with defaults
+ */
+export async function signatureSettings(): Promise<SignatureSettings> {
+    const [ enabled, afterUpdate, image ] = await Promise.all([
+        Settings.get("sigCheck"),
+        Settings.get("sigCheckAfterUpdate"),
+        Settings.get("sigCheckImage"),
+    ]);
+    return {
+        enabled: enabled === true,
+        afterUpdate: afterUpdate !== false,
+        image: typeof image === "string" && validCosignImage(image) ? image : DEFAULT_COSIGN_IMAGE,
+    };
+}
+
+/**
+ * Whether a cosign image reference may be used
+ * @param image e.g. ghcr.io/sigstore/cosign/cosign:v2.4.1
+ * @returns Whether it looks like an image reference (and not an option)
+ */
+export function validCosignImage(image: string): boolean {
+    return image.length <= 200 && /^[a-z0-9][a-z0-9._/:@-]*$/.test(image);
+}
+
+/**
+ * Check and save one setting
+ * @param key enabled, afterUpdate or image
+ * @param value New value
+ */
+export async function setSignatureSetting(key: unknown, value: unknown) {
+    const keys: Record<string, [ string, (v: unknown) => boolean ]> = {
+        enabled: [ "sigCheck", v => typeof v === "boolean" ],
+        afterUpdate: [ "sigCheckAfterUpdate", v => typeof v === "boolean" ],
+        image: [ "sigCheckImage", v => typeof v === "string" && validCosignImage(v.trim()) ],
+    };
+    if (typeof key !== "string" || !Object.hasOwn(keys, key) || !keys[key][1](value)) {
+        throw new ValidationError(key === "image" ? "scanInvalidImage" : "Invalid setting");
+    }
+    await Settings.set(keys[key][0], typeof value === "string" ? value.trim() : value as boolean, "general");
+}
+
+/**
+ * A rule's image pattern in full: Docker Hub names get their registry and
+ * library/ like image references do
+ * @param pattern As typed, e.g. nginx, myorg/*, ghcr.io/myorg/*
+ * @returns registry/repository pattern
+ */
+export function normalizePattern(pattern: string): string {
+    const p = pattern.trim().toLowerCase().replace(/^docker\.io\//, "").replace(/^index\.docker\.io\//, "");
+    const slash = p.indexOf("/");
+    if (slash < 0) {
+        return "docker.io/library/" + p;
+    }
+    const first = p.slice(0, slash);
+    if (first.includes(".") || first.includes(":") || first === "localhost") {
+        return p;
+    }
+    return "docker.io/" + p;
+}
+
+/**
+ * Whether a pattern matches an image's registry/repository
+ * @param pattern Normalized pattern, * matches anything (also /)
+ * @param name registry/repository
+ * @returns Whether it matches
+ */
+export function patternMatches(pattern: string, name: string): boolean {
+    const re = new RegExp("^" + pattern.split("*").map(part => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+    return re.test(name);
+}
+
+/**
+ * The rules of this host
+ * @returns Rules, as saved
+ */
+export async function signatureRules(): Promise<SignatureRule[]> {
+    const raw = await Settings.get("sigRules");
+    let list: unknown = raw;
+    if (typeof raw === "string") {
+        try {
+            list = JSON.parse(raw);
+        } catch (e) {
+            list = [];
+        }
+    }
+    return Array.isArray(list) ? list.filter(rule => rule && typeof rule.id === "string" && typeof rule.pattern === "string") : [];
+}
+
+/**
+ * The rule for an image: the most specific (longest) matching pattern
+ * @param rules Rules
+ * @param name registry/repository
+ * @returns Rule, or undefined
+ */
+export function ruleFor(rules: SignatureRule[], name: string): SignatureRule | undefined {
+    return rules
+        .filter(rule => patternMatches(normalizePattern(rule.pattern), name))
+        .sort((a, b) => normalizePattern(b.pattern).length - normalizePattern(a.pattern).length)[0];
+}
+
+/**
+ * Check a rule as the settings page sends it
+ * @param input Rule fields
+ * @returns The rule to save, with an ID
+ */
+export function validateRule(input: unknown): SignatureRule {
+    const r = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const text = (v: unknown, max: number) => typeof v === "string" && v.trim().length <= max ? v.trim() : null;
+    const pattern = text(r.pattern, 200);
+    if (!pattern || !/^[a-z0-9][a-z0-9.*:/_-]*$/i.test(pattern)) {
+        throw new ValidationError("sigRuleBadPattern");
+    }
+    if (r.kind !== "keyless" && r.kind !== "key") {
+        throw new ValidationError("Invalid rule");
+    }
+    const rule: SignatureRule = {
+        id: typeof r.id === "string" && /^[a-f0-9]{8,32}$/.test(r.id) ? r.id : crypto.randomBytes(8).toString("hex"),
+        pattern,
+        kind: r.kind,
+        identity: "",
+        issuer: "",
+        publicKey: "",
+        note: text(r.note, 100) ?? "",
+    };
+    if (rule.kind === "keyless") {
+        const identity = text(r.identity, 500);
+        const issuer = text(r.issuer, 300);
+        if (!identity) {
+            throw new ValidationError("sigRuleBadIdentity");
+        }
+        try {
+            new RegExp(identity);
+        } catch (e) {
+            throw new ValidationError("sigRuleBadIdentity");
+        }
+        if (!issuer || !/^https:\/\/[^\s]+$/.test(issuer)) {
+            throw new ValidationError("sigRuleBadIssuer");
+        }
+        rule.identity = identity;
+        rule.issuer = issuer;
+    } else {
+        const key = typeof r.publicKey === "string" ? r.publicKey.trim() : "";
+        if (key.length > 5000 || !/^-----BEGIN PUBLIC KEY-----\s[A-Za-z0-9+/=\s]+-----END PUBLIC KEY-----$/.test(key)) {
+            throw new ValidationError("sigRuleBadKey");
+        }
+        rule.publicKey = key;
+    }
+    return rule;
+}
+
+/**
+ * Add a rule, or change the one with its ID
+ * @param input Rule fields
+ * @returns All rules
+ */
+export async function saveSignatureRule(input: unknown): Promise<SignatureRule[]> {
+    const rule = validateRule(input);
+    const rules = await signatureRules();
+    const at = rules.findIndex(r => r.id === rule.id);
+    if (at >= 0) {
+        rules[at] = rule;
+    } else {
+        if (rules.length >= MAX_RULES) {
+            throw new ValidationError("Too many rules");
+        }
+        rules.push(rule);
+    }
+    await Settings.set("sigRules", JSON.stringify(rules), "general");
+    return rules;
+}
+
+/**
+ * Remove a rule
+ * @param id Rule ID
+ * @returns All rules
+ */
+export async function deleteSignatureRule(id: unknown): Promise<SignatureRule[]> {
+    const rules = (await signatureRules()).filter(r => r.id !== id);
+    await Settings.set("sigRules", JSON.stringify(rules), "general");
+    return rules;
+}
+
+/** An image of this host as the check needs it */
+interface LocalImage {
+    id: string;
+    /** First tag, or the ID */
+    ref: string;
+    /** registry/repository of the digest, "" when local */
+    name: string;
+    registry: string;
+    repository: string;
+    /** sha256:..., "" when local */
+    digest: string;
+}
+
+/**
+ * Read images with docker image inspect: their tags and registry digests
+ * @param ids Image IDs; all images when undefined
+ * @returns Images found
+ */
+async function inspectImages(ids?: string[]): Promise<LocalImage[]> {
+    let idList = ids;
+    if (!idList) {
+        const res = await childProcessAsync.spawn("docker", [ "image", "ls", "-q", "--no-trunc" ], {
+            encoding: "utf-8",
+        });
+        idList = [ ...new Set((res.stdout?.toString() ?? "").split("\n").map(s => s.trim()).filter(Boolean)) ];
+    }
+    if (idList.length === 0) {
+        return [];
+    }
+    let stdout = "";
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "image", "inspect", ...idList ], {
+            encoding: "utf-8",
+            maxBuffer: 64 * 1024 * 1024,
+        });
+        stdout = res.stdout?.toString() ?? "";
+    } catch (e) {
+        // Some IDs are gone: docker still prints the others
+        stdout = String((e as { stdout?: unknown }).stdout ?? "");
+    }
+    let list: Record<string, unknown>[] = [];
+    try {
+        list = JSON.parse(stdout || "[]");
+    } catch (e) {
+        list = [];
+    }
+    return (Array.isArray(list) ? list : []).map((obj) => {
+        const tags = Array.isArray(obj.RepoTags) ? obj.RepoTags.map(String) : [];
+        const digests = Array.isArray(obj.RepoDigests) ? obj.RepoDigests.map(String) : [];
+        const id = String(obj.Id ?? "");
+        // The digest of the first tag's repository, else any
+        const repoKey = (name: string) => {
+            const parsed = parseImageRef(name);
+            return `${parsed.registry}/${parsed.repository}`;
+        };
+        const tagRepo = tags[0] ? repoKey(tags[0]) : "";
+        const repoDigest = digests.find(d => repoKey(d.split("@")[0]) === tagRepo) ?? digests[0] ?? "";
+        const [ repo, digest ] = repoDigest.split("@");
+        if (!repo || !digest || !/^sha256:[a-f0-9]{64}$/.test(digest)) {
+            return {
+                id,
+                ref: tags[0] ?? id,
+                name: "",
+                registry: "",
+                repository: "",
+                digest: "",
+            };
+        }
+        const parsed = parseImageRef(repo);
+        return {
+            id,
+            ref: tags[0] ?? repoDigest,
+            name: `${parsed.registry}/${parsed.repository}`,
+            registry: parsed.registry,
+            repository: parsed.repository,
+            digest,
+        };
+    }).filter(image => image.id);
+}
+
+/** Talks to one repository of a registry, logging in once when asked */
+class RepoClient {
+    protected auth?: string;
+    creds?: RegistryCredentials;
+
+    constructor(readonly registry: string, readonly repository: string, protected fetchFn: typeof fetch = fetch) {
+    }
+
+    /**
+     * One request; logs in when the registry asks for it
+     * @param path Path after /v2/<repository>/
+     * @param method HEAD or GET
+     * @param accept Accept header
+     * @returns Response
+     */
+    async request(path: string, method: "HEAD" | "GET", accept: string): Promise<Response> {
+        const url = `${registryBase(this.registry)}/v2/${this.repository}/${path}`;
+        const send = () => this.fetchFn(url, {
+            method,
+            headers: {
+                Accept: accept,
+                ...(this.auth ? { Authorization: this.auth } : {}),
+            },
+            signal: AbortSignal.timeout(REGISTRY_TIMEOUT),
+        });
+        let res = await send();
+        if (res.status === 401 && !this.auth) {
+            this.creds = await registryCredentials(this.registry);
+            this.auth = await authorize(res.headers.get("www-authenticate"), `repository:${this.repository}:pull`, this.creds, this.fetchFn);
+            res = await send();
+            if (res.status === 401 || res.status === 403) {
+                throw new RegistryLoginError(this.creds ? "the registry refused the login" : "the registry wants a login");
+            }
+        }
+        return res;
+    }
+
+    /** @returns The token Houtama got, for cosign, or undefined */
+    bearerToken(): string | undefined {
+        return this.auth?.startsWith("Bearer ") ? this.auth.slice(7) : undefined;
+    }
+}
+
+/**
+ * Whether the registry holds a signature for a digest
+ * @param client Client for the image's repository
+ * @param digest sha256:...
+ * @returns sig (cosign tag), bundle (OCI referrer), or "" for none
+ */
+export async function findSignature(client: RepoClient, digest: string): Promise<"sig" | "bundle" | ""> {
+    const tag = digest.replace(":", "-") + ".sig";
+    const res = await client.request(`manifests/${tag}`, "HEAD", MANIFEST_TYPES);
+    if (res.ok) {
+        return "sig";
+    }
+    if (res.status === 429) {
+        throw new Error("the registry's rate limit was reached; try again later (a registry login raises the limit)");
+    }
+    if (res.status !== 404) {
+        throw new Error(`the registry answered ${res.status}`);
+    }
+    // Newer cosign stores a Sigstore bundle as a referrer of the image
+    const refs = await client.request(`referrers/${digest}`, "GET", "application/vnd.oci.image.index.v1+json");
+    if (!refs.ok) {
+        // 404: no referrers API, so no bundles either
+        return "";
+    }
+    try {
+        const index = await refs.json() as { manifests?: { artifactType?: string }[] };
+        return (index.manifests ?? []).some(m => String(m.artifactType ?? "").startsWith("application/vnd.dev.sigstore.bundle")) ? "bundle" : "";
+    } catch (e) {
+        return "";
+    }
+}
+
+/**
+ * Let cosign verify an image's signature against a rule
+ * @param cosignImage Cosign image to run
+ * @param rule The rule
+ * @param image The image
+ * @param client Its repository client, for the registry login
+ * @returns Signer and issuer when verified; otherwise invalid or error with cosign's reason
+ */
+async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalImage, client: RepoClient):
+    Promise<{ status: "verified" | "invalid" | "error"; signer: string; issuer: string; message: string }> {
+    const base = registryBase(image.registry);
+    const local = base.startsWith("http://");
+    const ref = `${image.registry === "docker.io" ? "index.docker.io" : image.registry}/${image.repository}@${image.digest}`;
+    const args = [
+        "run", "--rm", "--user", "0:0",
+        ...(local ? [ "--network", "host" ] : []),
+        "-v", `${CACHE_VOLUME}:/cache`,
+        "-e", "TUF_ROOT=/cache/tuf",
+        ...(rule.kind === "key" ? [ "-e", `COSIGN_PUBLIC_KEY=${rule.publicKey}` ] : []),
+        cosignImage,
+        "verify", "--output", "json",
+        ...(local ? [ "--allow-http-registry" ] : []),
+    ];
+    // The login Houtama used for the registry, if any
+    const token = client.bearerToken();
+    if (client.creds && token) {
+        args.push("--registry-token", token);
+    } else if (client.creds) {
+        args.push("--registry-username", client.creds.username, "--registry-password", client.creds.password);
+    }
+    if (rule.kind === "keyless") {
+        args.push("--certificate-identity-regexp", rule.identity, "--certificate-oidc-issuer", rule.issuer);
+    } else {
+        args.push("--key", "env://COSIGN_PUBLIC_KEY");
+    }
+    args.push(ref);
+    try {
+        const res = await childProcessAsync.spawn("docker", args, {
+            encoding: "utf-8",
+            maxBuffer: 16 * 1024 * 1024,
+            timeout: COSIGN_TIMEOUT,
+        });
+        const out = res.stdout?.toString() ?? "";
+        let signer = rule.kind === "key" ? "key" : "";
+        let issuer = "";
+        try {
+            const list = JSON.parse(out.trim().split("\n").find(line => line.trim().startsWith("[")) ?? "[]") as { optional?: Record<string, unknown> }[];
+            const first = list[0]?.optional ?? {};
+            signer = String(first.Subject ?? first.subject ?? signer);
+            issuer = String(first.Issuer ?? first.issuer ?? "");
+        } catch (e) {
+            // cosign verified, the details are just missing
+        }
+        return {
+            status: "verified",
+            signer,
+            issuer,
+            message: "",
+        };
+    } catch (e) {
+        const err = e as { stderr?: unknown; message?: unknown; killed?: boolean };
+        const text = String(err.stderr ?? "").trim() || String(err.message ?? e);
+        const message = cosignError(text);
+        const invalid = /no matching signatures|none of the expected identities|expected identity not found|invalid signature|signature mismatch|failed to verify signature/i.test(text);
+        return {
+            status: invalid ? "invalid" : "error",
+            signer: "",
+            issuer: "",
+            message: err.killed ? "cosign took too long" : message,
+        };
+    }
+}
+
+/**
+ * The useful line of cosign's (or docker's) error output
+ * @param text stderr
+ * @returns Short message
+ */
+function cosignError(text: string): string {
+    const lines = text.split("\n").map(line => line.trim()).filter(Boolean);
+    const line = [ ...lines ].reverse().find(l => /^Error:/i.test(l)) ?? lines[lines.length - 1] ?? "cosign failed";
+    return line.replace(/^Error:\s*/i, "").replace(/^main\.go:\d+: error during command execution:\s*/, "").slice(0, 500);
+}
+
+/**
+ * A row as the frontend gets it
+ * @param row Row of image_signature
+ * @returns Signature
+ */
+function signatureOf(row: Record<string, unknown>): ImageSignature {
+    return {
+        imageId: String(row.image_id),
+        ref: String(row.image_ref ?? ""),
+        digest: String(row.digest ?? ""),
+        status: (SIGNATURE_STATUSES as readonly string[]).includes(String(row.status)) ? row.status as SignatureStatus : "error",
+        signer: String(row.signer ?? ""),
+        issuer: String(row.issuer ?? ""),
+        rule: String(row.rule ?? ""),
+        format: String(row.format ?? ""),
+        message: String(row.message ?? ""),
+        checkedAt: String(row.checked_at ?? ""),
+    };
+}
+
+/** The signature check queue and its daily run, for this host */
+export class SignatureChecker {
+    static instance: SignatureChecker;
+
+    protected queue: string[] = [];
+    protected checking: string | null = null;
+    protected running: Promise<void> | null = null;
+    protected timer: NodeJS.Timeout | null = null;
+
+    constructor(protected server: HoutamaServer) {
+        SignatureChecker.instance = this;
+    }
+
+    /** Check daily, the first time soon after start */
+    start() {
+        this.timer = setTimeout(() => this.scheduleTick(), FIRST_SCHEDULE_CHECK);
+    }
+
+    /** Check all images once a day while the check is on */
+    protected async scheduleTick() {
+        try {
+            if ((await signatureSettings()).enabled) {
+                const last = Date.parse(String(await Settings.get("sigCheckLastRun") ?? "")) || 0;
+                if (Date.now() - last >= DAY) {
+                    await this.checkAll();
+                }
+            }
+        } catch (e) {
+            log.warn("signatures", "Scheduled check: " + (e instanceof Error ? e.message : e));
+        }
+        this.timer = setTimeout(() => this.scheduleTick(), SCHEDULE_CHECK);
+    }
+
+    /** @returns Settings, rules and the queue */
+    async status(): Promise<SignatureCheckStatus> {
+        const lastRun = await Settings.get("sigCheckLastRun");
+        return {
+            settings: await signatureSettings(),
+            rules: await signatureRules(),
+            queued: [ ...this.queue ],
+            checking: this.checking,
+            lastRun: typeof lastRun === "string" ? lastRun : null,
+        };
+    }
+
+    /**
+     * Whether the check is on, or throw
+     * @throws ValidationError when it is off
+     */
+    protected async requireEnabled() {
+        if (!(await signatureSettings()).enabled) {
+            throw new ValidationError("sigCheckOff");
+        }
+    }
+
+    /**
+     * Queue images to check
+     * @param ids Image IDs
+     * @returns How many were queued
+     */
+    async checkImages(ids: string[]): Promise<number> {
+        await this.requireEnabled();
+        let added = 0;
+        for (const id of ids) {
+            if (/^sha256:[a-f0-9A-Za-z]+$/.test(id) && !this.queue.includes(id) && this.checking !== id) {
+                this.queue.push(id);
+                added++;
+            }
+        }
+        this.process();
+        return added;
+    }
+
+    /**
+     * Queue all images, and drop the results of images that are gone
+     * @returns How many were queued
+     */
+    async checkAll(): Promise<number> {
+        await this.requireEnabled();
+        const res = await childProcessAsync.spawn("docker", [ "image", "ls", "-q", "--no-trunc" ], {
+            encoding: "utf-8",
+        });
+        const ids = [ ...new Set((res.stdout?.toString() ?? "").split("\n").map(s => s.trim()).filter(Boolean)) ];
+        const rows = await R.knex("image_signature").select("image_id");
+        const gone = rows.map((row: { image_id: string }) => row.image_id).filter((id: string) => !ids.includes(id));
+        if (gone.length > 0) {
+            await R.knex("image_signature").whereIn("image_id", gone).delete();
+        }
+        await Settings.set("sigCheckLastRun", new Date().toISOString(), "general");
+        return this.checkImages(ids);
+    }
+
+    /**
+     * After a stack was updated: check its images, if the settings say so
+     * @param name Stack name
+     */
+    async afterUpdate(name: string) {
+        const settings = await signatureSettings();
+        if (!settings.enabled || !settings.afterUpdate) {
+            return;
+        }
+        const stack = await Stack.getStack(this.server, name);
+        const refs = new Set(stackImages(stack.composeYAML, stack.composeENV).map(item => normalizeRef(item.image)));
+        const images = await inspectImages();
+        const ids = images.filter(image => image.ref && refs.has(normalizeRef(image.ref))).map(image => image.id);
+        await this.checkImages(ids);
+    }
+
+    /** Work through the queue, one image at a time */
+    protected process() {
+        if (this.running) {
+            return;
+        }
+        this.running = (async () => {
+            for (let id = this.queue.shift(); id; id = this.queue.shift()) {
+                this.checking = id;
+                try {
+                    await this.checkOne(id);
+                } catch (e) {
+                    log.warn("signatures", `Check of ${id} failed: ${e instanceof Error ? e.message : e}`);
+                }
+            }
+            this.checking = null;
+        })().finally(() => {
+            this.running = null;
+        });
+    }
+
+    /**
+     * Check one image and store the result
+     * @param id Image ID
+     */
+    protected async checkOne(id: string) {
+        const [ image ] = await inspectImages([ id ]);
+        if (!image) {
+            await R.knex("image_signature").where("image_id", id).delete();
+            return;
+        }
+        const row = {
+            image_id: image.id,
+            image_ref: image.ref,
+            digest: image.digest ? `${image.name}@${image.digest}` : "",
+            status: "local" as SignatureStatus,
+            signer: "",
+            issuer: "",
+            rule: "",
+            format: "",
+            message: "",
+            checked_at: new Date().toISOString(),
+        };
+        if (image.digest) {
+            const rule = ruleFor(await signatureRules(), image.name);
+            row.rule = rule?.pattern ?? "";
+            const client = new RepoClient(image.registry, image.repository);
+            try {
+                row.format = await findSignature(client, image.digest);
+                if (!row.format) {
+                    row.status = "unsigned";
+                } else if (!rule) {
+                    row.status = "signed";
+                } else {
+                    const result = await runCosign((await signatureSettings()).image, rule, image, client);
+                    row.status = result.status;
+                    row.signer = result.signer;
+                    row.issuer = result.issuer;
+                    row.message = result.message;
+                }
+            } catch (e) {
+                row.status = "error";
+                row.message = registryError(e);
+            }
+        }
+        await R.knex("image_signature").insert(row).onConflict("image_id").merge();
+        log.info("signatures", `${image.ref}: ${row.status}${row.message ? " (" + row.message + ")" : ""}`);
+    }
+
+    /** @returns The latest check of each image, by image ID */
+    async summaries(): Promise<Map<string, ImageSignature>> {
+        const rows = await R.knex("image_signature").select();
+        return new Map(rows.map((row: Record<string, unknown>) => [ String(row.image_id), signatureOf(row) ]));
+    }
+
+    /**
+     * The latest check of one image
+     * @param id Image ID
+     * @returns Signature, or null when not checked
+     */
+    async imageSignature(id: string): Promise<ImageSignature | null> {
+        const row = await R.knex("image_signature").where("image_id", id).first();
+        return row ? signatureOf(row) : null;
+    }
+}
+
+/**
+ * Why asking the registry failed
+ * @param e Error
+ * @returns Message
+ */
+function registryError(e: unknown): string {
+    if (e instanceof RegistryLoginError) {
+        return e.message;
+    }
+    const err = e as { name?: string; message?: string; cause?: { code?: string; message?: string } };
+    if (err.name === "TimeoutError") {
+        return "the registry did not answer";
+    }
+    return (err.cause?.code ?? err.cause?.message ?? err.message ?? String(e)).slice(0, 300);
+}

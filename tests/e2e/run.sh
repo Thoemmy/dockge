@@ -20,7 +20,7 @@ export DOCKER_CONFIG="$W/docker-config"
 export HOUTAMA_KEV_URL="http://localhost:5055/kev.json"
 export HOUTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail"
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail signatures"
 SUITES="${*:-$ALL}"
 
 for s in $SUITES; do

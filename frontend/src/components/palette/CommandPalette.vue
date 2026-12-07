@@ -170,6 +170,7 @@ function gotoCommands(): PaletteCommand[] {
         page("templateCatalogs", `${t("Settings")} › ${t("templateCatalogs")}`, "/settings/templates", "shapes", "template catalog portainer arcane"),
         page("registries", `${t("Settings")} › ${t("registries")}`, "/settings/registries", "warehouse", "registry login docker hub ghcr private credentials password token"),
         page("scans", `${t("Settings")} › ${t("vulnerabilityScans")}`, "/settings/scans", "shield-halved", "vulnerability scan trivy cve security sbom"),
+        page("signatures", `${t("Settings")} › ${t("imageSignatures")}`, "/settings/signatures", "certificate", "signature signed cosign sigstore trust verify"),
         page("imageUpdates", `${t("Settings")} › ${t("imageUpdateChecks")}`, "/settings/imageUpdates", "cloud-arrow-down", "image update registry check schedule"),
         page("globalEnv", `${t("Settings")} › ${t("GlobalEnv")}`, "/settings/globalEnv", "cog", "env variables"),
         page("about", `${t("Settings")} › ${t("About")}`, "/settings/about", "cog", "version"),

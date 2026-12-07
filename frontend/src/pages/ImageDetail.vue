@@ -16,6 +16,7 @@
                         <font-awesome-icon icon="arrow-up" aria-hidden="true" /> {{ $t("updateAvailable") }}
                     </span>
                     <VulnBadges v-if="scan" :counts="scan.counts" compact />
+                    <SignatureBadge v-if="sigOn && (signature || sigChecking)" :signature="signature" :checking="sigChecking" class="image-page__sig" />
                 </div>
             </div>
             <div v-if="image && scansOn" class="image-page__actions">
@@ -92,6 +93,57 @@
                             </router-link>
                         </li>
                     </ul>
+                </section>
+
+                <section v-if="sigOn" class="dk-panel image-overview__wide image-sig" aria-labelledby="image-sig-title">
+                    <header class="dk-panel__head">
+                        <h2 id="image-sig-title" class="dk-panel__title">{{ $t("signature") }}</h2>
+                        <DkButton id="image-sig-check" size="sm" variant="outline-neutral" icon="certificate" :loading="sigChecking" :disabled="sigChecking" class="image-sig__check" @click="checkSignature">
+                            {{ signature ? $t("sigCheckAgain") : $t("sigCheckNow") }}
+                        </DkButton>
+                    </header>
+                    <p v-if="!signature && !sigChecking" class="dk-panel__empty">{{ $t("sigNotCheckedYet") }}</p>
+                    <dl v-else-if="signature" class="image-facts">
+                        <div class="image-facts__wide">
+                            <dt>{{ $t("sigState") }}</dt>
+                            <dd class="image-sig__state">
+                                <SignatureBadge :signature="signature" :checking="sigChecking" />
+                                <span class="image-sig__explain">{{ sigExplain }}</span>
+                            </dd>
+                        </div>
+                        <div v-if="signature.signer" class="image-facts__wide">
+                            <dt>{{ $t("sigSigner") }}</dt>
+                            <dd class="image-page__mono image-sig__signer">{{ signature.signer === "key" ? $t("sigSignerKey") : signature.signer }}</dd>
+                        </div>
+                        <div v-if="signature.issuer">
+                            <dt>{{ $t("sigRuleIssuer") }}</dt>
+                            <dd class="image-page__mono">{{ signature.issuer }}</dd>
+                        </div>
+                        <div>
+                            <dt>{{ $t("sigRule") }}</dt>
+                            <dd>
+                                <code v-if="signature.rule" class="image-page__code">{{ signature.rule }}</code>
+                                <template v-else>{{ $t("sigRuleNone") }}</template>
+                                <router-link :to="sigSettingsLink" class="image-page__link image-sig__rules">{{ $t("sigManageRules") }}</router-link>
+                            </dd>
+                        </div>
+                        <div v-if="signature.format">
+                            <dt>{{ $t("sigFormat") }}</dt>
+                            <dd>{{ $t(`sigFormat_${signature.format}`) }}</dd>
+                        </div>
+                        <div v-if="signature.message" class="image-facts__wide">
+                            <dt>{{ signature.status === "error" ? $t("sigError") : $t("sigReason") }}</dt>
+                            <dd class="image-sig__message">{{ signature.message }}</dd>
+                        </div>
+                        <div v-if="signature.digest" class="image-facts__wide">
+                            <dt>{{ $t("sigDigest") }}</dt>
+                            <dd><code class="image-page__code image-page__code--small">{{ signature.digest }}</code></dd>
+                        </div>
+                        <div>
+                            <dt>{{ $t("sigCheckedAt") }}</dt>
+                            <dd :title="localDateTime(signature.checkedAt)">{{ $t("timeAgo", [ shortDuration(Date.now() - new Date(signature.checkedAt).getTime()) ]) }}</dd>
+                        </div>
+                    </dl>
                 </section>
 
                 <section class="dk-panel image-overview__wide" aria-labelledby="image-config-title">
@@ -244,6 +296,8 @@ import DkButton from "../components/ui/DkButton.vue";
 import PageTabs from "../components/PageTabs.vue";
 import { hostFromRoute } from "../components/HostPicker.vue";
 import VulnBadges from "../components/scans/VulnBadges.vue";
+import SignatureBadge from "../components/signatures/SignatureBadge.vue";
+import type { ImageSignature, SignatureCheckStatus } from "../components/signatures/signatures";
 import ScanFindings from "../components/scans/ScanFindings.vue";
 import ScanPackages from "../components/scans/ScanPackages.vue";
 import SbomMenu from "../components/scans/SbomMenu.vue";
@@ -272,6 +326,8 @@ const settingsLink = computed(() => ({ path: "/settings/scans",
 
 const image = ref<ImageDetails | null>(null);
 const scan = ref<ScanSummary | null>(null);
+const signature = ref<ImageSignature | null>(null);
+const sigStatus = ref<SignatureCheckStatus | null>(null);
 const fullScan = ref<ImageScan | null>(null);
 const status = ref<ScanStatus | null>(null);
 const error = ref("");
@@ -279,13 +335,17 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 const scansOn = computed(() => status.value?.settings.enabled === true);
 const scanning = computed(() => !!image.value && (status.value?.scanning === image.value.id || !!status.value?.queued.includes(image.value.id)));
+const sigOn = computed(() => sigStatus.value?.settings.enabled === true);
+const sigChecking = computed(() => !!image.value && (sigStatus.value?.checking === image.value.id || !!sigStatus.value?.queued.includes(image.value.id)));
+const sigSettingsLink = computed(() => ({ path: "/settings/signatures",
+    query: endpoint.value ? { host: endpoint.value } : {} }));
 const scanError = computed(() => image.value ? status.value?.errors[image.value.id] ?? "" : "");
 
 /** Load the image; again every few seconds while it is scanned */
 function load() {
     clearTimeout(timer);
     const key = `${endpoint.value} ${id.value}`;
-    root.emitAgent(endpoint.value, "imageDetails", id.value, (res: { ok: boolean; msg?: string; image?: ImageDetails; scan?: ScanSummary | null; scanStatus?: ScanStatus | null }) => {
+    root.emitAgent(endpoint.value, "imageDetails", id.value, (res: { ok: boolean; msg?: string; image?: ImageDetails; scan?: ScanSummary | null; scanStatus?: ScanStatus | null; signature?: ImageSignature | null; signatureStatus?: SignatureCheckStatus | null }) => {
         if (key !== `${endpoint.value} ${id.value}`) {
             return;
         }
@@ -298,13 +358,15 @@ function load() {
         image.value = res.image;
         scan.value = res.scan ?? null;
         status.value = res.scanStatus ?? null;
+        signature.value = res.signature ?? null;
+        sigStatus.value = res.signatureStatus ?? null;
         if (scan.value && (scan.value.scannedAt !== scannedBefore || !fullScan.value)) {
             loadScan();
         }
         if (!scan.value) {
             fullScan.value = null;
         }
-        if (scanning.value) {
+        if (scanning.value || sigChecking.value) {
             timer = setTimeout(load, 3000);
         }
     });
@@ -342,6 +404,38 @@ function scanNow() {
         }
     });
 }
+
+/** Check this image's signature now */
+function checkSignature() {
+    if (!image.value) {
+        return;
+    }
+    root.emitAgent(endpoint.value, "checkSignatures", [ image.value.id ], (res: { ok: boolean; msg?: string; msgi18n?: boolean; status?: SignatureCheckStatus }) => {
+        if (res.ok && res.status) {
+            sigStatus.value = res.status;
+            clearTimeout(timer);
+            timer = setTimeout(load, 1000);
+        } else {
+            root.toastRes(res);
+        }
+    });
+}
+
+/** What the signature state means for this image, in a sentence */
+const sigExplain = computed(() => {
+    const sig = signature.value;
+    if (!sig) {
+        return "";
+    }
+    switch (sig.status) {
+        case "verified": return t("sigExplain_verified");
+        case "signed": return t("sigExplain_signed");
+        case "invalid": return t("sigExplain_invalid");
+        case "unsigned": return sig.rule ? t("sigExplain_rule") : t("sigExplain_unsigned");
+        case "local": return t("sigExplain_local");
+        default: return t("sigExplain_error");
+    }
+});
 
 // Header
 const title = computed(() => image.value?.tags[0] ?? (image.value ? shortId(image.value.id) : shortId(id.value)));
@@ -701,6 +795,40 @@ async function copy(text: string) {
 
 .image-layers__head {
     flex-wrap: wrap;
+}
+
+.image-sig .dk-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dk-space-2);
+}
+
+.image-sig__state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--dk-space-2);
+
+    :deep(.sig-badge) {
+        font-size: var(--dk-font-size-sm);
+        font-weight: 600;
+    }
+}
+
+.image-sig__explain {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+
+.image-sig__signer,
+.image-sig__message {
+    overflow-wrap: anywhere;
+}
+
+.image-sig__rules {
+    margin-left: var(--dk-space-2);
+    font-size: var(--dk-font-size-xs);
 }
 
 .image-layers__hint {

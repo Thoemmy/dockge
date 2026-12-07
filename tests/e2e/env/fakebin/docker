@@ -72,6 +72,7 @@ elif [[ "$1" == "system" && "$2" == "df" ]]; then
   python3 $E2E_WORK/fakevol.py df; exit $?
 elif [[ "$1" == "run" ]]; then
   if [[ " $* " == *" --image-src docker "* ]]; then python3 $E2E_WORK/fakescan.py "$@"; exit $?; fi
+  if [[ " $* " == *" verify "* && " $* " == *"cosign"* ]]; then python3 $E2E_WORK/fakecosign.py "$@"; exit $?; fi
   if [[ " $* " == *":/v "* || " $* " == *":/v:ro "* ]]; then python3 $E2E_WORK/fakevolrun.py "$@"; exit $?; fi
   if [[ " $* " == *" --mount "* ]]; then python3 $E2E_WORK/fakemount.py "$@"; exit $?; fi
   if [[ " $* " == *" -i "* ]]; then cat > /dev/null; echo "restored" >&2; else sleep 1; t=$(mktemp -d); printf 'fake volume data for %s' "$*" > "$t/data.txt"; tar -czf - -C "$t" .; rm -rf "$t"; fi
@@ -139,6 +140,8 @@ elif [[ "$1" == "ps" ]]; then
   echo '{"Names":"paperless-paperless-1","Image":"paperless:latest","State":"exited","Status":"Exited (137) 12 minutes ago","Labels":"'$L'=paperless,com.docker.compose.service=paperless"}'
   echo '{"Names":"traefik","Image":"traefik:v3","State":"running","Status":"Up 9 days","Labels":"'$L'=traefik,com.docker.compose.service=traefik"}'
   echo '{"Names":"portainer","Image":"portainer/portainer-ce","State":"running","Status":"Up 9 days","Labels":""}'
+elif [[ "$1" == "image" && "$2" == "ls" && " $* " == *" -q "* ]]; then
+  python3 -c 'import json,sys; ids=[json.loads(l)["ID"] for l in open(sys.argv[1]) if l.strip()]; print("\n".join(dict.fromkeys(ids)))' $E2E_WORK/images.jsonl
 elif [[ "$1" == "image" && "$2" == "ls" ]]; then
   cat $E2E_WORK/images.jsonl
 elif [[ "$1" == "image" && "$2" == "rm" ]]; then
@@ -148,7 +151,7 @@ elif [[ "$1" == "image" && "$2" == "prune" ]]; then
 elif [[ "$1" == "image" && "$2" == "history" ]]; then
   python3 $E2E_WORK/fakeimg.py history "${@: -1}"; exit $?
 elif [[ "$1" == "image" && "$2" == "inspect" && "$3" != "--format" ]]; then
-  python3 $E2E_WORK/fakeimg.py inspect "${@: -1}"; exit $?
+  python3 $E2E_WORK/fakeimg.py inspect "${@:3}"; exit $?
 elif [[ "$1" == "image" && "$2" == "inspect" ]]; then
   case "${@: -1}" in
     localhost:5055/nginx:alpine) echo '["localhost:5055/nginx@sha256:same"]' ;;

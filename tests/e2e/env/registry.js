@@ -7,6 +7,14 @@ const LOGIN = "Basic " + Buffer.from("reguser:regpass").toString("base64");
 
 const digestOf = (repo) => repo === "nginx" ? "sha256:same" : "sha256:new";
 
+// Signatures (fakeimg.py's RepoDigests are sha256 of the image ID):
+//   nginx (sha256:ddd4)     a cosign .sig tag
+//   jellyfin (sha256:eee5)  a Sigstore bundle as an OCI referrer
+//   anything else           not signed
+const hexOf = (id) => require("crypto").createHash("sha256").update(id).digest("hex");
+const SIG_TAGS = new Set([ hexOf("sha256:ddd4") ]);
+const BUNDLES = new Set([ hexOf("sha256:eee5") ]);
+
 // Threat feeds for the Security page (HOUTAMA_KEV_URL / HOUTAMA_EPSS_URL)
 const KEV = {
   vulnerabilities: [
@@ -46,12 +54,25 @@ http.createServer((req, res) => {
     res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake"');
     return res.end();
   }
-  const m = url.pathname.match(/^\/v2\/(.+)\/manifests\/(.+)$/);
+  const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers)\/(.+)$/);
   if (!m) { res.statusCode = 404; return res.end(); }
   const ok = m[1].startsWith("private/") ? bearer === "Bearer p" : (bearer === "Bearer t" || bearer === "Bearer p");
   if (!ok) {
     res.statusCode = 401;
     res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake",scope="repository:' + m[1] + ':pull"');
+    return res.end();
+  }
+  if (m[2] === "referrers") {
+    const hex = m[3].replace(/^sha256:/, "");
+    res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json",
+      manifests: BUNDLES.has(hex) && !require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-unsigned")) ? [ { mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "b".repeat(64), size: 100,
+        artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json" } ] : [] }));
+  }
+  const sig = m[3].match(/^sha256-([a-f0-9]{64})\.sig$/);
+  if (sig) {
+    if (!SIG_TAGS.has(sig[1])) { res.statusCode = 404; return res.end(); }
+    res.setHeader("docker-content-digest", "sha256:" + "c".repeat(64));
     return res.end();
   }
   res.setHeader("docker-content-digest", digestOf(m[1]));
