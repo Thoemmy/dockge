@@ -20,6 +20,8 @@
                     <template v-else>{{ $t("updatesNotChecked") }}</template>
                     <button v-if="!checking" type="button" class="images-toolbar__link" @click="checkUpdates">{{ $t("checkNow") }}</button>
                 </span>
+                <router-link v-if="scansOn" :to="{ path: '/security', query: endpoint ? { host: endpoint } : {} }" class="images-toolbar__link images-security-link">{{ $t("securityOpen") }}</router-link>
+                <DkButton v-if="scansOn" id="scan-all" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanStarting === 'all'" :disabled="scansBusy" @click="scan('all')">{{ scansBusy ? $t("scanProgress", [ scanRemaining ]) : $t("scanAll") }}</DkButton>
                 <DkMenu :label="$t('cleanUp')" icon="broom" size="sm" align="end" variant="outline-neutral">
                     <DkMenuItem icon="trash" :disabled="danglingImages.length === 0" @click="askPrune(false)">
                         {{ $t("removeDangling") }} · {{ formatBytes(sum(danglingImages)) }}
@@ -46,6 +48,9 @@
                         <th scope="col" :aria-sort="ariaSort('created')">
                             <button type="button" class="images-table__sort" @click="sortBy('created')">{{ $t("created") }} <font-awesome-icon :icon="sortIcon('created')" aria-hidden="true" /></button>
                         </th>
+                        <th v-if="scansOn" scope="col" :aria-sort="ariaSort('vulns')">
+                            <button type="button" class="images-table__sort" @click="sortBy('vulns')">{{ $t("vulnerabilities") }} <font-awesome-icon :icon="sortIcon('vulns')" aria-hidden="true" /></button>
+                        </th>
                         <th scope="col">{{ $t("usedBy") }}</th>
                         <th scope="col"><span class="visually-hidden">{{ $t("actions") }}</span></th>
                     </tr>
@@ -57,8 +62,20 @@
                         </th>
                         <td class="num">{{ formatBytes(img.sizeBytes) }}</td>
                         <td :title="img.createdAt ? localDateTime(img.createdAt) : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
+                        <td v-if="scansOn"><ScanCell :state="stateOf(img)" :summary="scans[img.id]" :error="scanStatus?.errors[img.id]" :name="displayName(img)" @open="findings = img" /></td>
                         <td><ImageUsers :image="img" :endpoint="endpoint" /></td>
                         <td class="images-table__actions">
+                            <DkButton
+                                v-if="scansOn"
+                                size="sm"
+                                variant="outline-neutral"
+                                icon="shield-halved"
+                                class="image-scan"
+                                :disabled="isQueued(img)"
+                                :title="$t('scanImage')"
+                                :aria-label="`${$t('scanImage')}: ${displayName(img)}`"
+                                @click="scan([ img.id ])"
+                            />
                             <DkButton
                                 v-if="img.users.length === 0"
                                 size="sm"
@@ -93,10 +110,25 @@
                         <span>{{ formatBytes(img.sizeBytes) }}</span>
                         <span>{{ img.createdAt ? ago(img.createdAt) : "—" }}</span>
                     </div>
+                    <div v-if="scansOn" class="image-card__scan">
+                        <ScanCell :state="stateOf(img)" :summary="scans[img.id]" :error="scanStatus?.errors[img.id]" :name="displayName(img)" compact @open="findings = img" />
+                        <button v-if="!isQueued(img)" type="button" class="images-toolbar__link image-scan" @click="scan([ img.id ])">{{ $t("scanImage") }}</button>
+                    </div>
                     <ImageUsers :image="img" :endpoint="endpoint" />
                 </li>
             </ul>
         </section>
+
+        <!-- Findings of a scan -->
+        <ScanDialog
+            v-if="findings"
+            :endpoint="endpoint"
+            :image-id="findings.id"
+            :name="displayName(findings)"
+            :rescanning="isQueued(findings)"
+            @rescan="findings && scan([ findings.id ])"
+            @close="findings = null"
+        />
 
         <!-- Remove one image -->
         <DkModal
@@ -155,12 +187,16 @@ import HostPicker, { hostFromRoute } from "../components/HostPicker.vue";
 import FilterTiles, { type FilterTile } from "../components/FilterTiles.vue";
 import ImageName from "../components/images/ImageName.vue";
 import ImageUsers from "../components/images/ImageUsers.vue";
+import ScanCell from "../components/scans/ScanCell.vue";
+import ScanDialog from "../components/scans/ScanDialog.vue";
+import { scanState, severityWeight } from "../components/scans/scans";
+import type { ScanStatus, ScanSummary } from "../components/scans/scans";
 import { displayName } from "../components/images/images";
 import type { ImageInfo } from "../components/images/images";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
 
 type Filter = "all" | "used" | "unused" | "dangling" | "update";
-type SortKey = "name" | "size" | "created";
+type SortKey = "name" | "size" | "created" | "vulns";
 
 const { t } = useI18n();
 const route = useRoute();
@@ -176,14 +212,29 @@ const loading = ref(false);
 const error = ref("");
 const busy = ref(false);
 const checking = ref(false);
+// Vulnerability scans: latest result per image ID, and the queue
+const scans = ref<Record<string, ScanSummary>>({});
+const scanStatus = ref<ScanStatus | null>(null);
+const scanStarting = ref<"all" | string | null>(null);
+/** Image whose findings are open */
+const findings = ref<ImageInfo | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-/** Load the list, and again every minute */
+interface ListAnswer {
+    ok: boolean;
+    msg?: string;
+    images?: ImageInfo[];
+    checkedAt?: string | null;
+    scans?: Record<string, ScanSummary>;
+    scanStatus?: ScanStatus | null;
+}
+
+/** Load the list, and again every minute, every few seconds while scans run */
 function load() {
     clearTimeout(timer);
     loading.value = true;
     const key = endpoint.value;
-    root.emitAgent(key, "imageList", (res: { ok: boolean; msg?: string; images?: ImageInfo[]; checkedAt?: string | null }) => {
+    root.emitAgent(key, "imageList", (res: ListAnswer) => {
         if (key !== endpoint.value) {
             return;
         }
@@ -191,16 +242,48 @@ function load() {
         if (res.ok) {
             images.value = res.images ?? [];
             checkedAt.value = res.checkedAt ?? null;
+            scans.value = res.scans ?? {};
+            scanStatus.value = res.scanStatus ?? null;
             error.value = "";
         } else {
             error.value = res.msg ?? t("loadFailed");
         }
-        timer = setTimeout(load, 60 * 1000);
+        timer = setTimeout(load, scansBusy.value ? 3000 : 60 * 1000);
+    });
+}
+
+const scansOn = computed(() => scanStatus.value?.settings.enabled === true);
+const scanRemaining = computed(() => (scanStatus.value?.queued.length ?? 0) + (scanStatus.value?.scanning ? 1 : 0));
+const scansBusy = computed(() => scanRemaining.value > 0);
+const stateOf = (image: ImageInfo) => scanState(image.id, scanStatus.value, scans.value[image.id]);
+const isQueued = (image: ImageInfo) => [ "queued", "scanning" ].includes(stateOf(image));
+
+/**
+ * Queue images for a scan
+ * @param ids Image IDs, or "all"
+ */
+function scan(ids: string[] | "all") {
+    scanStarting.value = ids === "all" ? "all" : ids[0];
+    root.emitAgent(endpoint.value, "scanImages", ids, (res: { ok: boolean; msg?: string; msgi18n?: boolean; queued?: number; status?: ScanStatus }) => {
+        scanStarting.value = null;
+        if (res.ok && res.status) {
+            scanStatus.value = res.status;
+            if (ids === "all") {
+                root.toastSuccess(t("scanQueuedCount", [ res.queued ?? 0 ], res.queued ?? 0));
+            }
+            clearTimeout(timer);
+            timer = setTimeout(load, 3000);
+        } else {
+            root.toastRes(res);
+        }
     });
 }
 
 watch(endpoint, () => {
     images.value = [];
+    scans.value = {};
+    scanStatus.value = null;
+    findings.value = null;
     error.value = "";
     load();
 }, { immediate: true });
@@ -296,6 +379,8 @@ const shown = computed(() => {
         let order = 0;
         if (sortKey.value === "size") {
             order = a.sizeBytes - b.sizeBytes;
+        } else if (sortKey.value === "vulns") {
+            order = severityWeight(scans.value[a.id]?.counts) - severityWeight(scans.value[b.id]?.counts);
         } else if (sortKey.value === "created") {
             order = a.createdAt.localeCompare(b.createdAt);
         } else {
@@ -568,6 +653,13 @@ function prune() {
     gap: var(--dk-space-4);
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-xs);
+}
+
+.image-card__scan {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dk-space-2) var(--dk-space-3);
 }
 
 .prune-list {

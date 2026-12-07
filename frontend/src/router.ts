@@ -11,6 +11,7 @@ import Stacks from "./pages/Stacks.vue";
 
 const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
+const SecurityPage = () => import("./pages/Security.vue");
 const Volumes = () => import("./pages/Volumes.vue");
 const VolumeDetail = () => import("./pages/VolumeDetail.vue");
 const Networks = () => import("./pages/Networks.vue");
@@ -24,6 +25,7 @@ const GlobalEnv = () => import("./components/settings/GlobalEnv.vue");
 const Hosts = () => import("./components/settings/Hosts.vue");
 const TemplateCatalogs = () => import("./components/settings/Templates.vue");
 const Registries = () => import("./components/settings/Registries.vue");
+const Scans = () => import("./components/settings/Scans.vue");
 const ImageUpdates = () => import("./components/settings/ImageUpdates.vue");
 import About from "./components/settings/About.vue";
 
@@ -83,6 +85,10 @@ const routes = [
                         component: VolumeDetail,
                     },
                     {
+                        path: "/security",
+                        component: SecurityPage,
+                    },
+                    {
                         path: "/networks",
                         component: Networks,
                     },
@@ -140,6 +146,10 @@ const routes = [
                             {
                                 path: "imageUpdates",
                                 component: ImageUpdates,
+                            },
+                            {
+                                path: "scans",
+                                component: Scans,
                             },
                             {
                                 path: "globalEnv",

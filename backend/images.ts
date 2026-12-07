@@ -84,7 +84,7 @@ async function dockerJSONLines(args: string[]): Promise<Record<string, unknown>[
  * Which image each container uses, by image ID
  * @returns Users per image ID
  */
-async function usersByImage(): Promise<Map<string, ImageUser[]>> {
+export async function usersByImage(): Promise<Map<string, ImageUser[]>> {
     const users = new Map<string, ImageUser[]>();
     const ids = await childProcessAsync.spawn("docker", [ "ps", "-a", "-q", "--no-trunc" ], {
         encoding: "utf-8",

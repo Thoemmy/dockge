@@ -4,6 +4,7 @@ import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationErr
 import { AgentSocket } from "../../common/agent-socket";
 import { listImages, pruneImages, removeImage } from "../images";
 import { log } from "../log";
+import { VulnScanner } from "../scans";
 
 /** The Images page, per host (each agent answers for its own) */
 export class ImageSocketHandler extends AgentSocketHandler {
@@ -13,9 +14,13 @@ export class ImageSocketHandler extends AgentSocketHandler {
         agentSocket.on("imageList", async (callback) => {
             try {
                 checkLogin(socket);
+                const scanner = VulnScanner.instance;
                 callbackResult({
                     ok: true,
                     ...(await listImages()),
+                    // Latest vulnerability scan of each image, and the scan queue
+                    scans: scanner ? Object.fromEntries(await scanner.summaries()) : {},
+                    scanStatus: scanner ? await scanner.status() : null,
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

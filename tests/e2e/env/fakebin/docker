@@ -71,6 +71,7 @@ elif [[ "$1" == "volume" ]]; then
 elif [[ "$1" == "system" && "$2" == "df" ]]; then
   python3 $E2E_WORK/fakevol.py df; exit $?
 elif [[ "$1" == "run" ]]; then
+  if [[ " $* " == *" --scanners vuln "* ]]; then python3 $E2E_WORK/fakescan.py "$@"; exit $?; fi
   if [[ " $* " == *":/v "* || " $* " == *":/v:ro "* ]]; then python3 $E2E_WORK/fakevolrun.py "$@"; exit $?; fi
   if [[ " $* " == *" --mount "* ]]; then python3 $E2E_WORK/fakemount.py "$@"; exit $?; fi
   if [[ " $* " == *" -i "* ]]; then cat > /dev/null; echo "restored" >&2; else sleep 1; t=$(mktemp -d); printf 'fake volume data for %s' "$*" > "$t/data.txt"; tar -czf - -C "$t" .; rm -rf "$t"; fi

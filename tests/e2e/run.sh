@@ -16,8 +16,11 @@ export E2E_WORK="$E2E/.work"
 W="$E2E_WORK"
 # Registry logins of the test server and the fake docker, never your own
 export DOCKER_CONFIG="$W/docker-config"
+# Threat feeds of the Security page, served by the fake registry
+export HOUTAMA_KEV_URL="http://localhost:5055/kev.json"
+export HOUTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries"
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security"
 SUITES="${*:-$ALL}"
 
 for s in $SUITES; do
@@ -57,6 +60,7 @@ mv "$W/stacks" "$W/dk-stacks" || { echo "The fixture stacks are missing from tes
 chmod +x "$W/fakebin/docker" "$W/gitreset.sh"
 cp "$W/images.seed" "$W/images.jsonl"
 cp "$W/networks.seed" "$W/networks.jsonl"
+rm -f "$W/feed-calls.log"
 cp "$W/volumes.seed" "$W/volumes.jsonl"
 cp -r "$W/fakevols.seed" "$W/fakevols"
 if [[ " $SUITES " == *" arcane "* ]]; then

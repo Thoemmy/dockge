@@ -7,8 +7,30 @@ const LOGIN = "Basic " + Buffer.from("reguser:regpass").toString("base64");
 
 const digestOf = (repo) => repo === "nginx" ? "sha256:same" : "sha256:new";
 
+// Threat feeds for the Security page (HOUTAMA_KEV_URL / HOUTAMA_EPSS_URL)
+const KEV = {
+  vulnerabilities: [
+    { cveID: "CVE-2026-1001", dateAdded: "2026-11-01", dueDate: "2026-11-22", knownRansomwareCampaignUse: "Known" },
+    { cveID: "CVE-2025-2000", dateAdded: "2026-12-01", dueDate: "2099-12-22", knownRansomwareCampaignUse: "Unknown" },
+    { cveID: "CVE-2019-0001", dateAdded: "2019-01-01", dueDate: "2019-02-01", knownRansomwareCampaignUse: "Unknown" },
+  ],
+};
+const EPSS = { "CVE-2026-1001": "0.94", "CVE-2026-1002": "0.32", "CVE-2026-1003": "0.002", "CVE-2025-2001": "0.15" };
+const feedLog = (line) => require("fs").appendFileSync(require("path").join(process.env.E2E_WORK ?? __dirname, "feed-calls.log"), line + "\n");
+
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost:5055");
+  if (url.pathname === "/kev.json") {
+    feedLog("kev");
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify(KEV));
+  }
+  if (url.pathname === "/epss") {
+    const cves = (url.searchParams.get("cve") ?? "").split(",").filter(Boolean);
+    feedLog("epss " + cves.length);
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify({ data: cves.filter(c => EPSS[c]).map(c => ({ cve: c, epss: EPSS[c], percentile: "0.9" })) }));
+  }
   if (url.pathname === "/token") {
     const scope = url.searchParams.get("scope") ?? "";
     const auth = req.headers.authorization;
