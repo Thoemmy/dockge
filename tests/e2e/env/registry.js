@@ -14,6 +14,29 @@ const digestOf = (repo) => repo === "nginx" ? "sha256:same" : "sha256:new";
 const hexOf = (id) => require("crypto").createHash("sha256").update(id).digest("hex");
 const SIG_TAGS = new Set([ hexOf("sha256:ddd4") ]);
 const BUNDLES = new Set([ hexOf("sha256:eee5") ]);
+// Bundles hold signatures or attestations, told by their predicate type:
+//   jellyfin  referrers API: an old bundle (no annotation, a signature),
+//             an SLSA provenance and an SBOM attestation
+//   nginx     no referrers API, like GHCR: the fallback tag sha256-<hex>
+//             lists an SLSA provenance
+//   ghcrapp   no referrers API: a cosign 3 signature bundle in the fallback tag
+const NO_REFERRERS = new Set([ "nginx", "ghcrapp" ]);
+const bundle = (type) => ({ mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "b".repeat(64), size: 100,
+  artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json", ...(type ? { annotations: { "dev.sigstore.bundle.predicateType": type } } : {}) });
+const SLSA = "https://slsa.dev/provenance/v1";
+const FALLBACK = {
+  [hexOf("sha256:ddd4")]: [ bundle(SLSA) ],
+  [hexOf("sha256:gha1")]: [ bundle("https://sigstore.dev/cosign/sign/v1") ],
+};
+
+// Tag lists for newer versions (updates suite):
+//   houtama 1.5.0  -> 1.6.0 in the same major, 2.1.0 later; rc, dates and latest don't count
+//   pg 17-alpine   -> only 18-alpine, a later major
+const TAGS = {
+  houtama: [ "1.4.0", "1.5.0", "1.5.2", "1.6.0", "1.7.0-rc1", "2.0.0", "2.1.0", "latest", "20240101", "v9.0.0" ],
+  pg: [ "16-alpine", "17-alpine", "18-alpine", "18", "17", "latest" ],
+};
+const fs_log = (line) => require("fs").appendFileSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-calls.log"), line + "\n");
 
 // Threat feeds for the Security page (HOUTAMA_KEV_URL / HOUTAMA_EPSS_URL)
 const KEV = {
@@ -54,7 +77,7 @@ http.createServer((req, res) => {
     res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake"');
     return res.end();
   }
-  const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers)\/(.+)$/);
+  const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers|tags)\/(.+)$/);
   if (!m) { res.statusCode = 404; return res.end(); }
   const ok = m[1].startsWith("private/") ? bearer === "Bearer p" : (bearer === "Bearer t" || bearer === "Bearer p");
   if (!ok) {
@@ -62,12 +85,32 @@ http.createServer((req, res) => {
     res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake",scope="repository:' + m[1] + ':pull"');
     return res.end();
   }
+  if (m[2] === "tags") {
+    // Four tags a page, with a Link to the next, as registries page them
+    const all = TAGS[m[1]] ?? [];
+    const last = url.searchParams.get("last");
+    const start = last ? all.indexOf(last) + 1 : 0;
+    const page = all.slice(start, start + 4);
+    if (start + 4 < all.length) {
+      res.setHeader("link", `</v2/${m[1]}/tags/list?n=4&last=${encodeURIComponent(page[page.length - 1])}>; rel="next"`);
+    }
+    fs_log("tags " + m[1] + " " + (last ?? ""));
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify({ name: m[1], tags: page }));
+  }
   if (m[2] === "referrers") {
+    if (NO_REFERRERS.has(m[1])) { res.statusCode = 404; res.setHeader("content-type", "application/json"); return res.end('{"errors":[{"code":"MANIFEST_UNKNOWN"}]}'); }
     const hex = m[3].replace(/^sha256:/, "");
     res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
     return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json",
-      manifests: BUNDLES.has(hex) && !require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-unsigned")) ? [ { mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "b".repeat(64), size: 100,
-        artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json" } ] : [] }));
+      manifests: BUNDLES.has(hex) && !require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-unsigned"))
+        ? [ bundle(), bundle(SLSA), bundle("https://spdx.dev/Document/v2.3") ] : [] }));
+  }
+  const fallback = m[2] === "manifests" && m[3].match(/^sha256-([a-f0-9]{64})$/);
+  if (fallback) {
+    if (!FALLBACK[fallback[1]]) { res.statusCode = 404; return res.end(); }
+    res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json", manifests: FALLBACK[fallback[1]] }));
   }
   const sig = m[3].match(/^sha256-([a-f0-9]{64})\.sig$/);
   if (sig) {

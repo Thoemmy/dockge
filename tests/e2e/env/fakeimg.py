@@ -23,6 +23,16 @@ elif cmd == "prune":
         save([r for r in rows if r["ID"] in USED]); print("Total reclaimed space: 2.124GB")
     else:
         save([r for r in rows if r["Repository"] != "<none>"]); print("Total reclaimed space: 533.5MB")
+elif cmd == "pull":
+    ref = sys.argv[2]
+    repo, tag = ref.rsplit(":", 1)
+    if "missing" in ref:
+        sys.stderr.write(f"Error response from daemon: manifest for {ref} not found: manifest unknown\n"); sys.exit(1)
+    if not any(r["Repository"] == repo and r["Tag"] == tag for r in rows):
+        rows.insert(0, {"ID": "sha256:" + hashlib.sha256(ref.encode()).hexdigest()[:4], "Repository": repo, "Tag": tag,
+                        "Size": "52.1MB", "CreatedAt": "2026-12-06 09:00:00 +0100 CET"})
+        save(rows)
+    print(f"{ref}")
 def describe(ref):
     match = [r for r in rows if r["ID"] == ref or f'{r["Repository"]}:{r["Tag"]}' == ref]
     if not match:

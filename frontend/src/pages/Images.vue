@@ -53,6 +53,7 @@
                             <button type="button" class="images-table__sort" @click="sortBy('vulns')">{{ $t("vulnerabilities") }} <font-awesome-icon :icon="sortIcon('vulns')" aria-hidden="true" /></button>
                         </th>
                         <th v-if="sigOn" scope="col">{{ $t("signature") }}</th>
+                        <th scope="col">{{ $t("updColumn") }}</th>
                         <th scope="col">{{ $t("usedBy") }}</th>
                         <th scope="col"><span class="visually-hidden">{{ $t("actions") }}</span></th>
                     </tr>
@@ -68,8 +69,10 @@
                         <td v-if="sigOn" class="images-table__sig">
                             <router-link :to="imageLink(img.id, endpoint)" class="images-table__sig-link"><SignatureBadge :signature="signatures[img.id]" :checking="sigQueued(img)" /></router-link>
                         </td>
+                        <td class="images-table__update"><UpdateCell v-if="!img.dangling" :info="img.updateInfo" /><span v-else class="images-muted">–</span></td>
                         <td><ImageUsers :image="img" :endpoint="endpoint" /></td>
                         <td class="images-table__actions">
+                            <UpdateMenu :image="img" :endpoint="endpoint" :name="displayName(img)" :busy="pulling !== null" @pull="pull" />
                             <DkButton
                                 v-if="scansOn"
                                 size="sm"
@@ -114,6 +117,10 @@
                     <div class="image-card__meta">
                         <span>{{ formatBytes(img.sizeBytes) }}</span>
                         <span>{{ img.createdAt ? ago(img.createdAt) : "—" }}</span>
+                    </div>
+                    <div v-if="img.updateInfo" class="image-card__update">
+                        <UpdateCell :info="img.updateInfo" />
+                        <UpdateMenu :image="img" :endpoint="endpoint" :name="displayName(img)" :busy="pulling !== null" compact @pull="pull" />
                     </div>
                     <div v-if="sigOn" class="image-card__sig">
                         <SignatureBadge :signature="signatures[img.id]" :checking="sigQueued(img)" />
@@ -203,6 +210,8 @@ import { scanState, severityWeight } from "../components/scans/scans";
 import type { ScanStatus, ScanSummary } from "../components/scans/scans";
 import { displayName, imageLink } from "../components/images/images";
 import type { ImageInfo } from "../components/images/images";
+import UpdateCell from "../components/images/UpdateCell.vue";
+import UpdateMenu from "../components/images/UpdateMenu.vue";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
 
 type Filter = "all" | "used" | "unused" | "dangling" | "update";
@@ -340,6 +349,25 @@ function checkUpdates() {
         if (!res.ok) {
             root.toastRes(res);
         }
+        load();
+    });
+}
+
+/** The image being pulled */
+const pulling = ref<string | null>(null);
+
+/**
+ * Pull an image (a new image for its tag, or a newer version), then reload
+ * @param ref repo:tag
+ */
+function pull(ref: string) {
+    pulling.value = ref;
+    root.toastSuccess(t("updPulling", [ ref ]));
+    root.emitAgent(endpoint.value, "pullImage", ref, (res: { ok: boolean; msg?: string; msgi18n?: boolean }) => {
+        pulling.value = null;
+        root.toastRes(res.ok ? { ...res,
+            msg: t("imagePulled", [ ref ]),
+            msgi18n: false } : res);
         load();
     });
 }
@@ -659,6 +687,24 @@ function prune() {
 .images-table__actions {
     width: 1%;
     text-align: right;
+    white-space: nowrap;
+
+    > * + * {
+        margin-left: var(--dk-space-1);
+    }
+
+    .image-update-menu {
+        display: inline-block;
+        vertical-align: middle;
+    }
+}
+
+.images-table__update {
+    min-width: 7rem;
+}
+
+.images-muted {
+    color: var(--dk-color-text-muted);
 }
 
 .images-mono {
@@ -708,6 +754,14 @@ function prune() {
 
 .image-card__sig {
     font-size: var(--dk-font-size-xs);
+}
+
+.image-card__update {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dk-space-2);
 }
 
 .image-card__scan {

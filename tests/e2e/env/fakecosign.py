@@ -1,4 +1,6 @@
-# Fake cosign for the UI tests: `docker run ... cosign verify ... <repo@digest>`.
+# Fake cosign for the UI tests: `docker run ... cosign verify ... <repo@digest>`,
+# and `verify-attestation --type slsaprovenance1` (keyless nginx: a provenance
+# statement; any key: no matching attestations).
 #   keyless, identity matching github.com/nginx/  verified, signed by nginx's workflow
 #   keyless, any other identity                    no matching signature
 #   --key with a key holding GOODKEY               verified
@@ -29,6 +31,25 @@ payload = lambda subject, issuer: json.dumps([{
                  "type": "cosign container image signature"},
     "optional": ({"Subject": subject, "Issuer": issuer} if subject else {}),
 }])
+
+if "verify-attestation" in args:
+    import base64
+    identity = flag("--certificate-identity-regexp") or ""
+    subject = "https://github.com/nginx/docker-nginx/.github/workflows/build.yml@refs/heads/main"
+    if "--key" not in args and re.search(identity, subject):
+        statement = {"_type": "https://in-toto.io/Statement/v1", "predicateType": "https://slsa.dev/provenance/v1",
+                     "subject": [{"name": ref.split("@")[0], "digest": {"sha256": ref.split(":")[-1]}}],
+                     "predicate": {"buildDefinition": {"buildType": "https://actions.github.io/buildtypes/workflow/v1",
+                                                       "externalParameters": {"workflow": {"ref": "refs/heads/main", "repository": "https://github.com/nginx/docker-nginx",
+                                                                                           "path": ".github/workflows/build.yml"}},
+                                                       "resolvedDependencies": [{"uri": "git+https://github.com/nginx/docker-nginx@refs/heads/main",
+                                                                                 "digest": {"gitCommit": "0123456789abcdef0123456789abcdef01234567"}}]},
+                                   "runDetails": {"builder": {"id": "https://github.com/actions/runner/github-hosted"},
+                                                  "metadata": {"invocationId": "https://github.com/nginx/docker-nginx/actions/runs/123/attempts/1"}}}}
+        print(json.dumps({"payloadType": "application/vnd.in-toto+json", "payload": base64.b64encode(json.dumps(statement).encode()).decode(), "signatures": [{"sig": "x"}]}))
+        sys.exit(0)
+    print("Error: no matching attestations: none of the expected identities matched what was in the certificate", file=sys.stderr)
+    sys.exit(1)
 
 if "--key" in args:
     if "GOODKEY" in env.get("COSIGN_PUBLIC_KEY", ""):

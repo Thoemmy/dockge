@@ -23,8 +23,10 @@ jobs:
     permissions:
       contents: read
       packages: write
-      # cosign gets its signing certificate with the job's OIDC token
+      # cosign and the attestation get their signing certificate with the job's OIDC token
       id-token: write
+      # Build provenance stored with GitHub's attestations
+      attestations: write
 
     steps:
       - uses: actions/checkout@v4
@@ -89,3 +91,11 @@ jobs:
           IMAGE: ${{ steps.image.outputs.name }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "$IMAGE@$DIGEST"
+
+      # SLSA build provenance, stored with GitHub and next to the image
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

@@ -37,7 +37,7 @@ The output of each suite (`<suite>.log`), the screenshots and the server log (`s
 | `dash` | Home dashboard |
 | `stack`, `details`, `editor`, `logs8`, `update` | Stack page: services, details and charts, editor, logs, update |
 | `area`, `mobile5`, `interact`, `palette`, `theme` | Layout, phone layout, menus and dialogs, command palette, themes |
-| `images`, `imagedetail`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images and the image page, volumes and their files and backups, networks, storage picker |
+| `images`, `imagedetail`, `updates`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images and the image page, image updates (newer version tags, pull, switch a stack's tag), volumes and their files and backups, networks, storage picker |
 | `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
 | `templates`, `arcane` | App templates and catalogs |
 | `settings`, `registries`, `scans`, `signatures` | Settings pages, registry logins, vulnerability scans, image signatures (fake cosign and registry signatures) |

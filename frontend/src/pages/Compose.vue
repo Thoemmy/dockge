@@ -111,6 +111,7 @@ import StackFiles from "../components/stack/StackFiles.vue";
 import StackGit from "../components/git/StackGit.vue";
 import UpdateDialog from "../components/stack/UpdateDialog.vue";
 import { countChanges, diffLines } from "../components/stack/diff";
+import { normalizeRef, withTag } from "../components/images/images";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import { registerCommands } from "../components/palette/commands";
 import dotenv from "dotenv";
@@ -655,12 +656,26 @@ export default {
                         this.bindTerminal();
                     }
                     this.loadGitStatus();
-                    // Opened with ?edit=1 (Edit in the Stacks table): straight to the editor
-                    if (this.$route.query.edit !== undefined && this.stack.isManagedByHoutama) {
+                    // Opened with ?edit=1 (Edit in the Stacks table): straight to the editor.
+                    // With ?retag=<image>&tag=<tag> (a newer version on the Images page)
+                    // the image's tag is changed there, to review and deploy.
+                    // Opened with ?update=1 (Images page): start the update.
+                    const { edit, retag, tag, update } = this.$route.query;
+                    if ((edit !== undefined || update !== undefined) && this.stack.isManagedByHoutama) {
                         const query = { ...this.$route.query };
                         delete query.edit;
+                        delete query.retag;
+                        delete query.tag;
+                        delete query.update;
                         this.$router.replace({ query });
-                        this.isEditMode = true;
+                        if (edit !== undefined) {
+                            this.isEditMode = true;
+                            if (typeof retag === "string" && typeof tag === "string") {
+                                this.retagImage(retag, tag);
+                            }
+                        } else {
+                            this.updateStack();
+                        }
                     }
                 } else if (!quiet) {
                     this.$root.toastRes(res);
@@ -798,6 +813,46 @@ export default {
                 this.processing = false;
                 this.$root.toastRes(res);
             });
+        },
+
+        /**
+         * Change an image's tag in compose.yaml, in the editor, for the user to
+         * review and deploy. Only images written out are changed, not ones
+         * built from variables.
+         * @param {string} ref The image, as docker names it
+         * @param {string} tag New tag
+         */
+        retagImage(ref, tag) {
+            const wanted = normalizeRef(ref);
+            const found = new Set();
+            try {
+                const services = parseDocument(this.stack.composeYAML).toJS()?.services ?? {};
+                for (const service of Object.values(services)) {
+                    const image = service?.image;
+                    if (typeof image === "string" && !image.includes("$") && normalizeRef(image) === wanted) {
+                        found.add(image);
+                    }
+                }
+            } catch (e) {
+                // An unreadable file: nothing found
+            }
+            let yaml = this.stack.composeYAML;
+            let count = 0;
+            for (const image of found) {
+                const escaped = image.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const line = new RegExp(`^(\\s*-?\\s*image:\\s*["']?)${escaped}(["']?\\s*(?:#.*)?)$`, "gm");
+                yaml = yaml.replace(line, (all, before, after) => {
+                    count++;
+                    return before + withTag(image, tag) + after;
+                });
+            }
+            if (count === 0) {
+                this.$root.toastError(this.$t("updRetagNotFound", [ ref ]));
+                return;
+            }
+            this.stack.composeYAML = yaml;
+            this.yamlCodeChange();
+            this.$root.toastSuccess(this.$tc("updRetagged", count, [ tag, count ]));
         },
 
         /** Update: when the stack has volumes, ask whether to back them up first */

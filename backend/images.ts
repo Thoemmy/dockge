@@ -6,7 +6,7 @@
 import childProcessAsync from "promisify-child-process";
 import { log } from "./log";
 import { parseBytes } from "./stack-details";
-import { ImageUpdateChecker } from "./image-updates";
+import { ImageResult, ImageUpdateChecker } from "./image-updates";
 import { ValidationError } from "./util-server";
 
 export interface ImageUser {
@@ -30,8 +30,15 @@ export interface ImageInfo {
     createdAt: string;
     users: ImageUser[];
     dangling: boolean;
-    /** A newer image is out for one of its tags (only for images of managed stacks) */
+    /** A newer image or version is out for one of its tags */
     update: boolean;
+    /** The update check of its most telling tag; null before a check */
+    updateInfo: ImageUpdateInfo | null;
+}
+
+export interface ImageUpdateInfo extends ImageResult {
+    /** The tag this result is for */
+    ref: string;
 }
 
 export interface ImageList {
@@ -120,20 +127,31 @@ export async function usersByImage(): Promise<Map<string, ImageUser[]>> {
 }
 
 /**
- * Image refs the update checker found outdated
- * @returns Normalized refs
+ * Whether a check result offers something newer: a new image for the tag, or
+ * a newer version in the same major version
+ * @param result Check result
+ * @returns True when there is an update
  */
-function outdatedRefs(): Set<string> {
-    const refs = new Set<string>();
-    const report = ImageUpdateChecker.instance?.report();
-    for (const images of Object.values(report?.stacks ?? {})) {
-        for (const image of images) {
-            if (image.status === "update") {
-                refs.add(normalizeRef(image.image));
-            }
-        }
+function hasUpdate(result: ImageResult | null | undefined): boolean {
+    return result?.status === "update" || Boolean(result?.newerTag);
+}
+
+/**
+ * The update state of an image with several tags: the first tag with an
+ * update, else one with a later major version, else the first checked one
+ * @param tags repo:tag names
+ * @returns Result with its tag, or null when none was checked
+ */
+function updateInfoOf(tags: string[]): ImageUpdateInfo | null {
+    const checker = ImageUpdateChecker.instance;
+    if (!checker) {
+        return null;
     }
-    return refs;
+    const results = tags
+        .map(ref => ({ ref,
+            ...checker.resultFor(ref) }))
+        .filter((item): item is ImageUpdateInfo => "status" in item && item.status !== undefined);
+    return results.find(hasUpdate) ?? results.find(item => item.newerMajor) ?? results[0] ?? null;
 }
 
 /**
@@ -148,8 +166,6 @@ export async function listImages(): Promise<ImageList> {
             return new Map<string, ImageUser[]>();
         }),
     ]);
-    const outdated = outdatedRefs();
-
     // docker image ls prints one line per tag: merge them per image ID
     const byId = new Map<string, ImageInfo>();
     for (const line of lines) {
@@ -170,21 +186,21 @@ export async function listImages(): Promise<ImageList> {
                 users: users.get(id) ?? [],
                 dangling: false,
                 update: false,
+                updateInfo: null,
             };
             byId.set(id, image);
         }
         if (repository !== "<none>" && tag !== "<none>") {
             const name = `${repository}:${tag}`;
             image.tags.push(name);
-            if (outdated.has(normalizeRef(name))) {
-                image.update = true;
-            }
         }
     }
     const images = [ ...byId.values() ];
     for (const image of images) {
         image.dangling = image.tags.length === 0;
         image.tags.sort();
+        image.updateInfo = updateInfoOf(image.tags);
+        image.update = hasUpdate(image.updateInfo);
     }
     images.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return {
@@ -249,6 +265,30 @@ export async function removeImage(ref: string): Promise<string> {
 }
 
 /**
+ * Pull an image (a new image for its tag, or a newer version tag), then
+ * check it again so the Images page shows the new state
+ * @param ref repo:tag
+ * @returns docker pull's last line
+ */
+export async function pullImage(ref: string): Promise<string> {
+    if (!/^[\w.\-/:]+$/.test(ref) || ref.startsWith("-") || ref.length > 255) {
+        throw new ValidationError("Invalid image reference");
+    }
+    let out: string;
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "pull", "--quiet", ref ], {
+            encoding: "utf-8",
+            timeout: 30 * 60 * 1000,
+        });
+        out = res.stdout?.toString().trim().split("\n").pop() ?? "";
+    } catch (e) {
+        throw new ValidationError(dockerError(e));
+    }
+    await ImageUpdateChecker.instance?.recheckImage(ref).catch(e => log.warn("images", `Recheck of ${ref} failed: ${e}`));
+    return out;
+}
+
+/**
  * Remove images no container uses
  * @param all true: every unused image; false: only dangling ones (no tag)
  * @returns Bytes freed
@@ -303,6 +343,7 @@ export interface ImageDetails {
     layerCount: number;
     users: ImageUser[];
     update: boolean;
+    updateInfo: ImageUpdateInfo | null;
 }
 
 /**
@@ -379,7 +420,6 @@ export async function imageDetails(id: string): Promise<ImageDetails> {
     const strings = (value: unknown) => Array.isArray(value) ? value.map(String) : [];
     const keys = (value: unknown) => value && typeof value === "object" ? Object.keys(value).sort() : [];
     const tags = strings(obj.RepoTags).sort();
-    const outdated = outdatedRefs();
     const diffIds = strings((obj.RootFS as { Layers?: unknown } | undefined)?.Layers);
     const layers = history.map(line => ({
         id: String(line.ID ?? ""),
@@ -413,6 +453,7 @@ export async function imageDetails(id: string): Promise<ImageDetails> {
         layers,
         layerCount: diffIds.length,
         users: users.get(imageId) ?? [],
-        update: tags.some(tag => outdated.has(normalizeRef(tag))),
+        update: hasUpdate(updateInfoOf(tags)),
+        updateInfo: updateInfoOf(tags),
     };
 }

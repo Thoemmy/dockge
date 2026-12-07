@@ -12,9 +12,7 @@
                         {{ image.users.length === 0 ? $t("imageUnused") : $tc("imageContainerCount", image.users.length, [ image.users.length ]) }}
                     </span>
                     <span v-if="platform" class="image-page__badge">{{ platform }}</span>
-                    <span v-if="image.update" class="image-page__badge image-page__badge--update">
-                        <font-awesome-icon icon="arrow-up" aria-hidden="true" /> {{ $t("updateAvailable") }}
-                    </span>
+                    <UpdateCell v-if="image.updateInfo && (image.update || image.updateInfo.newerMajor)" :info="image.updateInfo" compact class="image-page__update" />
                     <VulnBadges v-if="scan" :counts="scan.counts" compact />
                     <SignatureBadge v-if="sigOn && (signature || sigChecking)" :signature="signature" :checking="sigChecking" class="image-page__sig" />
                 </div>
@@ -143,6 +141,44 @@
                             <dt>{{ $t("sigCheckedAt") }}</dt>
                             <dd :title="localDateTime(signature.checkedAt)">{{ $t("timeAgo", [ shortDuration(Date.now() - new Date(signature.checkedAt).getTime()) ]) }}</dd>
                         </div>
+                        <template v-if="prov">
+                            <div class="image-facts__wide image-prov">
+                                <dt>{{ $t("provTitle") }}</dt>
+                                <dd class="image-sig__state">
+                                    <span class="image-prov__state" :class="`image-prov__state--${prov.status}`">
+                                        <font-awesome-icon :icon="PROV_ICON[prov.status]" aria-hidden="true" /> {{ $t(`provStatus_${prov.status}`) }}
+                                    </span>
+                                    <span class="image-sig__explain">{{ $t(`provExplain_${prov.status}`) }}</span>
+                                </dd>
+                            </div>
+                            <div v-if="prov.repository" class="image-facts__wide">
+                                <dt>{{ $t("provBuiltFrom") }}</dt>
+                                <dd class="image-page__mono image-prov__repo">
+                                    <a v-if="safeUrl(prov.repository)" :href="prov.repository" target="_blank" rel="noopener noreferrer" class="image-page__link">{{ prov.repository }}</a>
+                                    <template v-else>{{ prov.repository }}</template>
+                                    <template v-if="prov.workflow"> · {{ prov.workflow }}</template>
+                                </dd>
+                            </div>
+                            <div v-if="prov.ref">
+                                <dt>{{ $t("provRef") }}</dt>
+                                <dd class="image-page__mono">{{ prov.ref }}</dd>
+                            </div>
+                            <div v-if="prov.commit">
+                                <dt>{{ $t("provCommit") }}</dt>
+                                <dd class="image-page__mono image-prov__commit">
+                                    <a v-if="commitUrl(prov.repository, prov.commit)" :href="commitUrl(prov.repository, prov.commit)" target="_blank" rel="noopener noreferrer" class="image-page__link">{{ prov.commit.slice(0, 12) }}</a>
+                                    <template v-else>{{ prov.commit.slice(0, 12) }}</template>
+                                </dd>
+                            </div>
+                            <div v-if="safeUrl(prov.runUrl)">
+                                <dt>{{ $t("provRun") }}</dt>
+                                <dd><a :href="prov.runUrl" target="_blank" rel="noopener noreferrer" class="image-page__link image-prov__run">{{ $t("provRunOpen") }}</a></dd>
+                            </div>
+                            <div v-if="prov.message" class="image-facts__wide">
+                                <dt>{{ prov.status === "error" ? $t("sigError") : $t("sigReason") }}</dt>
+                                <dd class="image-sig__message">{{ prov.message }}</dd>
+                            </div>
+                        </template>
                     </dl>
                 </section>
 
@@ -297,7 +333,9 @@ import PageTabs from "../components/PageTabs.vue";
 import { hostFromRoute } from "../components/HostPicker.vue";
 import VulnBadges from "../components/scans/VulnBadges.vue";
 import SignatureBadge from "../components/signatures/SignatureBadge.vue";
+import UpdateCell from "../components/images/UpdateCell.vue";
 import type { ImageSignature, SignatureCheckStatus } from "../components/signatures/signatures";
+import { commitUrl, safeUrl } from "../components/signatures/signatures";
 import ScanFindings from "../components/scans/ScanFindings.vue";
 import ScanPackages from "../components/scans/ScanPackages.vue";
 import SbomMenu from "../components/scans/SbomMenu.vue";
@@ -422,6 +460,15 @@ function checkSignature() {
 }
 
 /** What the signature state means for this image, in a sentence */
+/** Build provenance from the signature check */
+const prov = computed(() => signature.value?.provenance ?? null);
+const PROV_ICON = {
+    verified: "check-circle",
+    present: "circle-info",
+    invalid: "times-circle",
+    error: "triangle-exclamation",
+};
+
 const sigExplain = computed(() => {
     const sig = signature.value;
     if (!sig) {
@@ -823,6 +870,40 @@ async function copy(text: string) {
 
 .image-sig__signer,
 .image-sig__message {
+    overflow-wrap: anywhere;
+}
+
+.image-prov {
+    margin-top: var(--dk-space-2);
+    padding-top: var(--dk-space-3);
+    border-top: 1px solid var(--dk-color-border);
+}
+
+.image-prov__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: var(--dk-font-size-sm);
+    font-weight: 600;
+
+    &--verified {
+        color: var(--dk-color-status-active);
+    }
+
+    &--present {
+        color: var(--dk-color-text);
+    }
+
+    &--invalid {
+        color: var(--dk-color-status-exited);
+    }
+
+    &--error {
+        color: var(--dk-color-maintenance);
+    }
+}
+
+.image-prov__repo {
     overflow-wrap: anywhere;
 }
 

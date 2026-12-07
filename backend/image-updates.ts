@@ -1,8 +1,12 @@
 /**
- * Image update checks for the stacks of this host.
+ * Image update checks for the images of this host.
  *
- * For each image a managed stack uses, the digest the registry serves for
- * its tag now is compared with the digests of the local image. The registry
+ * For each image a managed stack uses, and each tagged image on the host,
+ * the digest the registry serves for its tag now is compared with the
+ * digests of the local image. For tags that are versions (1.5.0, 17-alpine,
+ * v3.1) the registry's tag list also tells whether a newer version is out:
+ * the newest one in the same major version, and the newest of a later
+ * major version. The registry
  * is asked with a HEAD request for the manifest, with a token where the
  * registry wants one: with the host's login for that registry (Settings →
  * Registries), else anonymous. Docker Hub doesn't count those requests
@@ -28,14 +32,15 @@ export interface ImageResult {
     reason?: string;
     /** error: the registry wants a login, or refused the stored one */
     needsLogin?: boolean;
+    /** A newer version tag in the same major version, e.g. 1.6.0 for 1.5.0 */
+    newerTag?: string;
+    /** The newest tag of a later major version, e.g. 18-alpine for 17-alpine */
+    newerMajor?: string;
 }
 
-export interface StackImage {
+export interface StackImage extends ImageResult {
     service: string;
     image: string;
-    status: ImageStatus;
-    reason?: string;
-    needsLogin?: boolean;
 }
 
 export interface ImageUpdateReport {
@@ -73,6 +78,9 @@ export async function imageCheckSettings(): Promise<{ enabled: boolean; hours: n
     };
 }
 const FIRST_CHECK_DELAY = 2 * 60 * 1000;
+/** Tag list pages read at most, and tags asked for per page */
+const TAG_PAGES = 20;
+const TAGS_PER_PAGE = 1000;
 const CONCURRENCY = 3;
 const TIMEOUT = 15_000;
 
@@ -163,6 +171,142 @@ export async function remoteDigest(ref: ImageRef, creds?: RegistryCredentials, f
 }
 
 /**
+ * All tags of a repository, page by page as the registry hands them out
+ * @param ref Image reference
+ * @param creds Login for the registry, or undefined for anonymous access
+ * @param fetchFn fetch, replaceable in tests
+ * @returns Tags
+ */
+export async function remoteTags(ref: ImageRef, creds?: RegistryCredentials, fetchFn: typeof fetch = fetch): Promise<string[]> {
+    const base = registryBase(ref.registry);
+    const headers: Record<string, string> = {
+        Accept: "application/json",
+    };
+    const tags: string[] = [];
+    let url: string | null = `${base}/v2/${ref.repository}/tags/list?n=${TAGS_PER_PAGE}`;
+    for (let page = 0; url && page < TAG_PAGES; page++) {
+        let res: Response = await fetchFn(url, {
+            headers,
+            signal: AbortSignal.timeout(TIMEOUT),
+        });
+        if (res.status === 401 && !headers.Authorization) {
+            headers.Authorization = await authorize(res.headers.get("www-authenticate"), `repository:${ref.repository}:pull`, creds, fetchFn);
+            res = await fetchFn(url, {
+                headers,
+                signal: AbortSignal.timeout(TIMEOUT),
+            });
+        }
+        if (res.status === 401 || res.status === 403) {
+            throw new RegistryLoginError(creds ? "the registry refused the login" : "the registry wants a login");
+        }
+        if (!res.ok) {
+            throw new Error(`the registry answered ${res.status} for the tag list`);
+        }
+        const body = await res.json() as { tags?: unknown };
+        if (Array.isArray(body.tags)) {
+            tags.push(...body.tags.filter((tag): tag is string => typeof tag === "string"));
+        }
+        // Link: </v2/x/tags/list?n=1000&last=abc>; rel="next"
+        const next = /<([^>]+)>\s*;\s*rel="?next"?/.exec(res.headers.get("link") ?? "")?.[1];
+        url = next ? new URL(next, base).toString() : null;
+    }
+    return tags;
+}
+
+interface VersionTag {
+    prefix: string;
+    numbers: number[];
+    suffix: string;
+}
+
+/**
+ * Read a tag as a version: an optional v, up to four numbers, and a suffix
+ * such as -alpine
+ * @param tag e.g. 1.5.0, v3, 17-alpine, 29-apache
+ * @returns Its parts, or null for tags like latest or stable
+ */
+export function parseVersionTag(tag: string): VersionTag | null {
+    const m = /^(v?)(\d+(?:\.\d+){0,3})((?:[-_][0-9A-Za-z][\w.-]*)?)$/.exec(tag);
+    if (!m) {
+        return null;
+    }
+    return {
+        prefix: m[1],
+        numbers: m[2].split(".").map(Number),
+        suffix: m[3],
+    };
+}
+
+/**
+ * Compare two versions with the same number of parts
+ * @param a Numbers
+ * @param b Numbers
+ * @returns Negative when a is older
+ */
+function compareVersions(a: number[], b: number[]): number {
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) {
+            return a[i] - b[i];
+        }
+    }
+    return 0;
+}
+
+/**
+ * Newer versions of a tag among the registry's tags. Only tags written the
+ * same way count: same v, same number of parts, same suffix (so 17-alpine
+ * is followed by 18-alpine, not 18 or 18-bookworm, and 1.5.0 not by 1.6.0-rc1).
+ * Tags like dates (20240101 after 17) are left out.
+ * @param tag Current tag
+ * @param tags The registry's tags
+ * @returns The newest in the same major version and the newest of a later one
+ */
+export function newerVersions(tag: string, tags: string[]): { newerTag?: string; newerMajor?: string } {
+    const current = parseVersionTag(tag);
+    if (!current) {
+        return {};
+    }
+    const majorDigits = String(current.numbers[0]).length;
+    let sameMajor: VersionTag | null = null;
+    let laterMajor: VersionTag | null = null;
+    const names = new Map<VersionTag, string>();
+    for (const name of tags) {
+        const v = parseVersionTag(name);
+        if (!v || v.prefix !== current.prefix || v.suffix !== current.suffix || v.numbers.length !== current.numbers.length) {
+            continue;
+        }
+        if (String(v.numbers[0]).length > majorDigits + 1 || compareVersions(v.numbers, current.numbers) <= 0) {
+            continue;
+        }
+        names.set(v, name);
+        if (v.numbers[0] === current.numbers[0] && current.numbers.length > 1) {
+            if (!sameMajor || compareVersions(v.numbers, sameMajor.numbers) > 0) {
+                sameMajor = v;
+            }
+        } else if (v.numbers[0] > current.numbers[0]) {
+            if (!laterMajor || compareVersions(v.numbers, laterMajor.numbers) > 0) {
+                laterMajor = v;
+            }
+        }
+    }
+    return {
+        ...(sameMajor ? { newerTag: names.get(sameMajor) } : {}),
+        ...(laterMajor ? { newerMajor: names.get(laterMajor) } : {}),
+    };
+}
+
+/**
+ * The key results are kept under: nginx and docker.io/library/nginx:latest
+ * are the same image
+ * @param image Image reference
+ * @returns registry/repository:tag, or the reference itself when pinned
+ */
+export function refKey(image: string): string {
+    const ref = parseImageRef(image);
+    return ref.pinned ? image.trim() : `${ref.registry}/${ref.repository}:${ref.tag}`;
+}
+
+/**
  * Digests the local image was pulled with ("RepoDigests")
  * @param image Image as in compose.yaml
  * @returns Digests, empty for an image that was built here or isn't pulled
@@ -182,9 +326,10 @@ async function localDigests(image: string): Promise<string[]> {
 /**
  * Check one image
  * @param image Image as in compose.yaml
+ * @param tagLists Tag lists already asked for in this check, by repository
  * @returns Result
  */
-async function checkImage(image: string): Promise<ImageResult> {
+async function checkImage(image: string, tagLists = new Map<string, Promise<string[]>>()): Promise<ImageResult> {
     const ref = parseImageRef(image);
     if (ref.pinned) {
         return {
@@ -200,10 +345,26 @@ async function checkImage(image: string): Promise<ImageResult> {
         };
     }
     try {
-        const digest = await remoteDigest(ref, await registryCredentials(ref.registry));
-        return {
+        const creds = await registryCredentials(ref.registry);
+        const digest = await remoteDigest(ref, creds);
+        const result: ImageResult = {
             status: local.includes(digest) ? "current" : "update",
         };
+        if (parseVersionTag(ref.tag)) {
+            const repo = `${ref.registry}/${ref.repository}`;
+            let list = tagLists.get(repo);
+            if (!list) {
+                list = remoteTags(ref, creds);
+                tagLists.set(repo, list);
+            }
+            try {
+                Object.assign(result, newerVersions(ref.tag, await list));
+            } catch (e) {
+                // Without the tag list the image is still up to date or not
+                log.debug("imageUpdates", `No tag list for ${repo}: ${e instanceof Error ? e.message : e}`);
+            }
+        }
+        return result;
     } catch (e) {
         return {
             status: "error",
@@ -231,6 +392,33 @@ export function stackImages(composeYAML: string, composeENV: string): { service:
                 image: String(value.image),
             }));
     } catch (e) {
+        return [];
+    }
+}
+
+/**
+ * The tagged images on this host
+ * @returns repository:tag of each
+ */
+async function localTags(): Promise<string[]> {
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "image", "ls", "--format", "json" ], {
+            encoding: "utf-8",
+            maxBuffer: 16 * 1024 * 1024,
+        });
+        const tags: string[] = [];
+        for (const line of res.stdout?.toString().split("\n") ?? []) {
+            if (!line.trim()) {
+                continue;
+            }
+            const obj = JSON.parse(line);
+            if (obj.Repository && obj.Repository !== "<none>" && obj.Tag && obj.Tag !== "<none>") {
+                tags.push(`${obj.Repository}:${obj.Tag}`);
+            }
+        }
+        return tags;
+    } catch (e) {
+        log.warn("imageUpdates", `Couldn't list the images: ${e instanceof Error ? e.message : e}`);
         return [];
     }
 }
@@ -302,11 +490,19 @@ export class ImageUpdateChecker {
             }
         }
 
-        const queue = [ ...new Set(Object.values(stacks).flat().map(item => item.image)) ];
+        // The stacks' images, then every other tagged image on the host
+        const byKey = new Map<string, string>();
+        for (const image of [ ...Object.values(stacks).flat().map(item => item.image), ...await localTags() ]) {
+            if (!byKey.has(refKey(image))) {
+                byKey.set(refKey(image), image);
+            }
+        }
+        const queue = [ ...byKey ];
         const results = new Map<string, ImageResult>();
+        const tagLists = new Map<string, Promise<string[]>>();
         const worker = async () => {
-            for (let image = queue.shift(); image; image = queue.shift()) {
-                results.set(image, await checkImage(image));
+            for (let item = queue.shift(); item; item = queue.shift()) {
+                results.set(item[0], await checkImage(item[1], tagLists));
             }
         };
         await Promise.all(Array.from({ length: CONCURRENCY }, worker));
@@ -327,8 +523,25 @@ export class ImageUpdateChecker {
         const images = stackImages(stack.composeYAML, stack.composeENV);
         this.stacks[name] = images;
         for (const image of new Set(images.map(item => item.image))) {
-            this.results.set(image, await checkImage(image));
+            this.results.set(refKey(image), await checkImage(image));
         }
+    }
+
+    /**
+     * After an image was pulled: check it again
+     * @param image Image reference
+     */
+    async recheckImage(image: string) {
+        this.results.set(refKey(image), await checkImage(image));
+    }
+
+    /**
+     * The last result for an image
+     * @param image Image reference, as compose or docker writes it
+     * @returns Result, or undefined when it wasn't checked
+     */
+    resultFor(image: string): ImageResult | undefined {
+        return this.results.get(refKey(image));
     }
 
     /** @returns The last results, by stack */
@@ -337,7 +550,7 @@ export class ImageUpdateChecker {
         for (const [ name, images ] of Object.entries(this.stacks)) {
             stacks[name] = images.map(item => ({
                 ...item,
-                ...(this.results.get(item.image) ?? { status: "unknown" as const }),
+                ...(this.results.get(refKey(item.image)) ?? { status: "unknown" as const }),
             }));
         }
         return {

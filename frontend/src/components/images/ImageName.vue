@@ -11,16 +11,13 @@
                 <span v-else class="image-name__repo">{{ repositories }}</span>
                 <span v-for="tag in tags" :key="tag" class="image-tag">{{ tag }}</span>
             </template>
-            <span v-if="image.update" class="image-badge image-badge--update">
-                <font-awesome-icon icon="arrow-up" aria-hidden="true" /> {{ $t("updateAvailable") }}
-            </span>
         </div>
         <div class="image-name__id">{{ shortId(image.id) }}</div>
     </div>
 </template>
 
 <script setup lang="ts">
-/** An image's repository and tags, with its update and dangling state and short ID */
+/** An image's repository and tags, with its dangling state and short ID */
 import { computed } from "vue";
 import { imageLink, shortId } from "./images";
 import type { ImageInfo } from "./images";
