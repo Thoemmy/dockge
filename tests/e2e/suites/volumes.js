@@ -31,6 +31,11 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.waitForTimeout(500);
   await p.screenshot({ path: S + "/vol-backups.png" });
   console.log(await p.innerText(".volume-backups__panel"));
+  // A fresh run has no backups yet: make one to restore
+  if (await p.$$eval(".volume-backup", x => x.length) === 0) {
+    await p.click(".volume-backups__panel button:has-text('Back up now')");
+    await p.waitForSelector(".volume-backup", { timeout: 20000 }); await p.waitForTimeout(500);
+  }
   const before = await p.$$eval(".volume-backup", x => x.length);
   await p.click(".volume-backup >> nth=0 >> button:has-text('Restore')");
   await p.click(".volume-backup >> nth=0 >> .btn-danger:has-text('Restore')");
