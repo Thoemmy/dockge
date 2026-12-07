@@ -6,6 +6,7 @@
 #   --key with a key holding GOODKEY               verified
 #   --key with any other key                       invalid signature
 #   jellyfin (a Sigstore bundle)                   Sigstore unreachable (an error, not a verdict)
+#   ghcrapp, keyless github.com/acme/, bundle      verified, without signer details (cosign 3)
 # Every call goes to cosign-calls.log.
 import json
 import os
@@ -62,6 +63,10 @@ if "--key" in args:
 
 identity = flag("--certificate-identity-regexp") or ""
 issuer = flag("--certificate-oidc-issuer") or ""
+# cosign 3 with a bundle prints no certificate details
+if "/ghcrapp@" in ref and "--new-bundle-format=true" in args and re.search(identity, "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1"):
+    print(payload("", ""))
+    sys.exit(0)
 subject = "https://github.com/nginx/docker-nginx/.github/workflows/build.yml@refs/heads/main"
 if re.search(identity, subject) and issuer == "https://token.actions.githubusercontent.com":
     print(payload(subject, issuer))

@@ -203,6 +203,12 @@ export async function listImages(): Promise<ImageList> {
         image.update = hasUpdate(image.updateInfo);
     }
     images.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    // Pulled since the last check: check those in the background
+    const unchecked = images.filter(image => !image.updateInfo).flatMap(image => image.tags);
+    if (unchecked.length > 0) {
+        ImageUpdateChecker.instance?.checkMissing(unchecked)
+            .catch(e => log.warn("imageUpdates", e));
+    }
     return {
         images,
         checkedAt: ImageUpdateChecker.instance?.report().checkedAt ?? null,

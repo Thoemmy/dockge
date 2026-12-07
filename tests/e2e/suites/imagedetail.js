@@ -34,6 +34,8 @@ const BASE = "http://localhost:5001";
   check("details: bad id refused", !(await agent(p, "imageDetails", "../etc")).ok);
 
   // From the Images list
+  await p.waitForSelector(".images-table tbody tr");
+  if (await p.locator(".images-group:has-text('nextcloud')").count() > 0) await p.locator(".images-group:has-text('nextcloud') .images-group__toggle").click();
   await p.locator(".images-table tbody tr:has-text('29-apache') .image-name__link").first().click();
   await p.waitForSelector(".image-facts", { timeout: 10000 }); await p.waitForTimeout(500);
   check("list link opens the page", p.url().includes("/images/sha256%3Aaaa1") || p.url().includes("/images/sha256:aaa1"), p.url());

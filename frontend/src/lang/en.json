@@ -1162,5 +1162,18 @@
     "provRef": "Ref",
     "provCommit": "Commit",
     "provRun": "Build run",
-    "provRunOpen": "Open the run"
+    "provRunOpen": "Open the run",
+    "sigCheckOne": "Check signature",
+    "imagePullAgain": "Pull tag again",
+    "imageSbomAs": "Download SBOM: {0}",
+    "imageCopyRef": "Copy reference",
+    "imageCopyId": "Copy image ID",
+    "imageVersions": "{0} versions",
+    "imageGroupToggle": "Show or hide the versions of {0}",
+    "imageGroupLatest": "Newest: {0}",
+    "imageGroupUsed": "{0} of {1} in use",
+    "imageGroupUnused": "None in use",
+    "imageRemoveOlder": "Remove older unused versions",
+    "imageRemoveOlderMsg": "Remove {0} older unused versions of {1}? This frees {2}.",
+    "imageRemovedOlder": "Removed {0} versions, freed {1}"
 }

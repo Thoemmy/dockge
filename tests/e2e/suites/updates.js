@@ -39,6 +39,12 @@ fs.rmSync(REG_CALLS, { force: true });
   const p = await login({ viewport: { width: 1440, height: 1000 } }, "/images");
   await p.waitForSelector(".images-table");
 
+  // Pulled since the last check: the list checks them by itself
+  const unchecked = async () => (await agent(p, "imageList")).images.filter(i => i.tags.some(t => /houtama:1\.5\.0|pg:17-alpine/.test(t)) && !i.updateInfo).length;
+  for (let i = 0; i < 40 && await unchecked() > 0; i++) await p.waitForTimeout(250);
+  check("new images checked in the background", await unchecked() === 0);
+  fs.rmSync(REG_CALLS, { force: true });
+
   // Check now
   await agent(p, "checkImageUpdates");
   const list = (await agent(p, "imageList")).images;

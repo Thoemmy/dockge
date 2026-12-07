@@ -432,6 +432,8 @@ export class ImageUpdateChecker {
     protected checkedAt: string | null = null;
     protected running: Promise<void> | null = null;
     protected timer: NodeJS.Timeout | null = null;
+    /** Images being checked because the list found them without a result */
+    protected missing = new Set<string>();
 
     constructor(protected server: HoutamaServer) {
         ImageUpdateChecker.instance = this;
@@ -533,6 +535,32 @@ export class ImageUpdateChecker {
      */
     async recheckImage(image: string) {
         this.results.set(refKey(image), await checkImage(image));
+    }
+
+    /**
+     * Images the list shows without a result (pulled since the last check):
+     * check them in the background, once, if checks are on
+     * @param images Image references
+     */
+    async checkMissing(images: string[]) {
+        const todo = images.filter(image => !this.results.has(refKey(image)) && !this.missing.has(refKey(image)));
+        if (todo.length === 0 || this.running || !(await imageCheckSettings()).enabled) {
+            return;
+        }
+        for (const image of todo) {
+            this.missing.add(refKey(image));
+        }
+        const tagLists = new Map<string, Promise<string[]>>();
+        const worker = async () => {
+            for (let image = todo.shift(); image; image = todo.shift()) {
+                try {
+                    this.results.set(refKey(image), await checkImage(image, tagLists));
+                } finally {
+                    this.missing.delete(refKey(image));
+                }
+            }
+        };
+        await Promise.all(Array.from({ length: CONCURRENCY }, worker));
     }
 
     /**

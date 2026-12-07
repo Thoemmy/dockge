@@ -59,78 +59,144 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="img in shown" :key="img.id">
-                        <th scope="row" class="images-table__name">
-                            <ImageName :image="img" :endpoint="endpoint" />
-                        </th>
-                        <td class="num">{{ formatBytes(img.sizeBytes) }}</td>
-                        <td :title="img.createdAt ? localDateTime(img.createdAt) : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
-                        <td v-if="scansOn"><ScanCell :state="stateOf(img)" :summary="scans[img.id]" :error="scanStatus?.errors[img.id]" :name="displayName(img)" @open="findings = img" /></td>
-                        <td v-if="sigOn" class="images-table__sig">
-                            <router-link :to="imageLink(img.id, endpoint)" class="images-table__sig-link"><SignatureBadge :signature="signatures[img.id]" :checking="sigQueued(img)" /></router-link>
-                        </td>
-                        <td class="images-table__update"><UpdateCell v-if="!img.dangling" :info="img.updateInfo" /><span v-else class="images-muted">–</span></td>
-                        <td><ImageUsers :image="img" :endpoint="endpoint" /></td>
-                        <td class="images-table__actions">
-                            <UpdateMenu :image="img" :endpoint="endpoint" :name="displayName(img)" :busy="pulling !== null" @pull="pull" />
-                            <DkButton
-                                v-if="scansOn"
-                                size="sm"
-                                variant="outline-neutral"
-                                icon="shield-halved"
-                                class="image-scan"
-                                :disabled="isQueued(img)"
-                                :title="$t('scanImage')"
-                                :aria-label="`${$t('scanImage')}: ${displayName(img)}`"
-                                @click="scan([ img.id ])"
-                            />
-                            <DkButton
-                                v-if="img.users.length === 0"
-                                size="sm"
-                                variant="outline-neutral"
-                                icon="trash"
-                                :disabled="busy"
-                                :title="$t('removeImage')"
-                                :aria-label="`${$t('removeImage')}: ${displayName(img)}`"
-                                @click="removeTarget = img"
-                            />
-                        </td>
-                    </tr>
+                    <template v-for="row in rows" :key="row.key">
+                        <tr v-if="row.kind === 'group'" class="images-group" :class="{ 'images-group--open': isOpen(row.group) }">
+                            <th scope="row" class="images-table__name">
+                                <div class="images-group__name">
+                                    <button
+                                        type="button"
+                                        class="images-group__toggle"
+                                        :aria-expanded="isOpen(row.group) ? 'true' : 'false'"
+                                        :aria-label="$t('imageGroupToggle', [ row.group.repo ])"
+                                        @click="toggle(row.group)"
+                                    >
+                                        <font-awesome-icon :icon="isOpen(row.group) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+                                    </button>
+                                    <div>
+                                        <div class="images-group__line">
+                                            <button type="button" class="images-group__repo" @click="toggle(row.group)">{{ row.group.repo }}</button>
+                                            <span class="images-group__count">{{ $t("imageVersions", [ row.group.images.length ]) }}</span>
+                                        </div>
+                                        <div class="images-group__tags">
+                                            <span v-for="tag in groupTags(row.group).slice(0, 6)" :key="tag" class="images-group__tag">{{ tag }}</span>
+                                            <span v-if="groupTags(row.group).length > 6" class="images-muted">+{{ groupTags(row.group).length - 6 }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </th>
+                            <td class="num">{{ formatBytes(sum(row.group.images)) }}</td>
+                            <td :title="localDateTime(newest(row.group).createdAt)">{{ newest(row.group).createdAt ? ago(newest(row.group).createdAt) : "—" }}</td>
+                            <td v-if="scansOn"><ScanCell :state="stateOf(newest(row.group))" :summary="scans[newest(row.group).id]" :error="scanStatus?.errors[newest(row.group).id]" :name="displayName(newest(row.group))" @open="findings = newest(row.group)" /></td>
+                            <td v-if="sigOn" class="images-table__sig"><SignatureBadge :signature="signatures[newest(row.group).id]" :checking="sigQueued(newest(row.group))" /></td>
+                            <td class="images-table__update"><UpdateCell :info="newest(row.group).updateInfo" /></td>
+                            <td class="images-group__users">{{ groupUsage(row.group) }}</td>
+                            <td class="images-table__actions">
+                                <DkMenu class="images-group__menu" size="sm" variant="outline-neutral" icon="ellipsis" align="end" :aria-label="`${$t('actions')}: ${row.group.repo}`">
+                                    <DkMenuItem icon="trash" danger class="images-group__remove-older" :disabled="olderUnused(row.group).length === 0 || busy" @click="removeOlderTarget = row.group">
+                                        {{ $t("imageRemoveOlder") }}<template v-if="olderUnused(row.group).length > 0"> · {{ formatBytes(sum(olderUnused(row.group))) }}</template>
+                                    </DkMenuItem>
+                                </DkMenu>
+                            </td>
+                        </tr>
+                        <tr v-else :class="{ 'images-table__child': row.child }">
+                            <th scope="row" class="images-table__name">
+                                <ImageName :image="row.image" :endpoint="endpoint" />
+                            </th>
+                            <td class="num">{{ formatBytes(row.image.sizeBytes) }}</td>
+                            <td :title="row.image.createdAt ? localDateTime(row.image.createdAt) : ''">{{ row.image.createdAt ? ago(row.image.createdAt) : "—" }}</td>
+                            <td v-if="scansOn"><ScanCell :state="stateOf(row.image)" :summary="scans[row.image.id]" :error="scanStatus?.errors[row.image.id]" :name="displayName(row.image)" @open="findings = row.image" /></td>
+                            <td v-if="sigOn" class="images-table__sig">
+                                <router-link :to="imageLink(row.image.id, endpoint)" class="images-table__sig-link"><SignatureBadge :signature="signatures[row.image.id]" :checking="sigQueued(row.image)" /></router-link>
+                            </td>
+                            <td class="images-table__update"><UpdateCell v-if="!row.image.dangling" :info="row.image.updateInfo" /><span v-else class="images-muted">–</span></td>
+                            <td><ImageUsers :image="row.image" :endpoint="endpoint" /></td>
+                            <td class="images-table__actions">
+                                <ImageActions
+                                    :image="row.image"
+                                    :endpoint="endpoint"
+                                    :name="displayName(row.image)"
+                                    :scans-on="scansOn"
+                                    :sig-on="sigOn"
+                                    :scan-queued="isQueued(row.image)"
+                                    :sig-queued="sigQueued(row.image)"
+                                    :pulling="pulling !== null"
+                                    :busy="busy"
+                                    @pull="pull"
+                                    @scan="scan([ row.image.id ])"
+                                    @sign="checkSignatures([ row.image.id ])"
+                                    @remove="removeTarget = row.image"
+                                />
+                            </td>
+                        </tr>
+                    </template>
                 </tbody>
             </table>
 
             <!-- Phones: cards -->
             <ul v-else class="image-cards">
-                <li v-for="img in shown" :key="img.id" class="image-card">
-                    <div class="image-card__top">
-                        <ImageName :image="img" :endpoint="endpoint" />
-                        <DkButton
-                            v-if="img.users.length === 0"
-                            size="sm"
-                            variant="outline-neutral"
-                            icon="trash"
-                            :disabled="busy"
-                            :aria-label="`${$t('removeImage')}: ${displayName(img)}`"
-                            @click="removeTarget = img"
-                        />
-                    </div>
-                    <div class="image-card__meta">
-                        <span>{{ formatBytes(img.sizeBytes) }}</span>
-                        <span>{{ img.createdAt ? ago(img.createdAt) : "—" }}</span>
-                    </div>
-                    <div v-if="img.updateInfo" class="image-card__update">
-                        <UpdateCell :info="img.updateInfo" />
-                        <UpdateMenu :image="img" :endpoint="endpoint" :name="displayName(img)" :busy="pulling !== null" compact @pull="pull" />
-                    </div>
-                    <div v-if="sigOn" class="image-card__sig">
-                        <SignatureBadge :signature="signatures[img.id]" :checking="sigQueued(img)" />
-                    </div>
-                    <div v-if="scansOn" class="image-card__scan">
-                        <ScanCell :state="stateOf(img)" :summary="scans[img.id]" :error="scanStatus?.errors[img.id]" :name="displayName(img)" compact @open="findings = img" />
-                        <button v-if="!isQueued(img)" type="button" class="images-toolbar__link image-scan" @click="scan([ img.id ])">{{ $t("scanImage") }}</button>
-                    </div>
-                    <ImageUsers :image="img" :endpoint="endpoint" />
-                </li>
+                <template v-for="row in rows" :key="row.key">
+                    <li v-if="row.kind === 'group'" class="image-card image-card--group" :class="{ 'image-card--open': isOpen(row.group) }">
+                        <div class="image-card__top">
+                            <button
+                                type="button"
+                                class="images-group__head"
+                                :aria-expanded="isOpen(row.group) ? 'true' : 'false'"
+                                :aria-label="$t('imageGroupToggle', [ row.group.repo ])"
+                                @click="toggle(row.group)"
+                            >
+                                <font-awesome-icon :icon="isOpen(row.group) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
+                                <span class="images-group__repo">{{ row.group.repo }}</span>
+                            </button>
+                            <DkMenu class="images-group__menu" size="sm" variant="outline-neutral" icon="ellipsis" align="end" :aria-label="`${$t('actions')}: ${row.group.repo}`">
+                                <DkMenuItem icon="trash" danger class="images-group__remove-older" :disabled="olderUnused(row.group).length === 0 || busy" @click="removeOlderTarget = row.group">
+                                    {{ $t("imageRemoveOlder") }}
+                                </DkMenuItem>
+                            </DkMenu>
+                        </div>
+                        <div class="image-card__meta">
+                            <span>{{ $t("imageVersions", [ row.group.images.length ]) }}</span>
+                            <span>{{ formatBytes(sum(row.group.images)) }}</span>
+                            <span>{{ groupUsage(row.group) }}</span>
+                        </div>
+                        <div v-if="!isOpen(row.group) && newest(row.group).updateInfo" class="image-card__update">
+                            <UpdateCell :info="newest(row.group).updateInfo" compact />
+                        </div>
+                    </li>
+                    <li v-else class="image-card" :class="{ 'image-card--child': row.child }">
+                        <div class="image-card__top">
+                            <ImageName :image="row.image" :endpoint="endpoint" />
+                            <ImageActions
+                                :image="row.image"
+                                :endpoint="endpoint"
+                                :name="displayName(row.image)"
+                                :scans-on="scansOn"
+                                :sig-on="sigOn"
+                                :scan-queued="isQueued(row.image)"
+                                :sig-queued="sigQueued(row.image)"
+                                :pulling="pulling !== null"
+                                :busy="busy"
+                                @pull="pull"
+                                @scan="scan([ row.image.id ])"
+                                @sign="checkSignatures([ row.image.id ])"
+                                @remove="removeTarget = row.image"
+                            />
+                        </div>
+                        <div class="image-card__meta">
+                            <span>{{ formatBytes(row.image.sizeBytes) }}</span>
+                            <span>{{ row.image.createdAt ? ago(row.image.createdAt) : "—" }}</span>
+                        </div>
+                        <div v-if="row.image.updateInfo" class="image-card__update">
+                            <UpdateCell :info="row.image.updateInfo" />
+                        </div>
+                        <div v-if="sigOn" class="image-card__sig">
+                            <SignatureBadge :signature="signatures[row.image.id]" :checking="sigQueued(row.image)" />
+                        </div>
+                        <div v-if="scansOn" class="image-card__scan">
+                            <ScanCell :state="stateOf(row.image)" :summary="scans[row.image.id]" :error="scanStatus?.errors[row.image.id]" :name="displayName(row.image)" compact @open="findings = row.image" />
+                        </div>
+                        <ImageUsers :image="row.image" :endpoint="endpoint" />
+                    </li>
+                </template>
             </ul>
         </section>
 
@@ -161,6 +227,28 @@
             <p class="mb-0">{{ $t("removeImageMsg", [ formatBytes(removeTarget?.sizeBytes ?? 0) ]) }}</p>
         </DkModal>
 
+        <!-- Remove the older unused versions of a repository -->
+        <DkModal
+            :model-value="!!removeOlderTarget"
+            :title="$t('imageRemoveOlder')"
+            :ok-title="$t('remove')"
+            ok-variant="danger"
+            keep-open-on-ok
+            :busy="busy"
+            @update:model-value="removeOlderTarget = $event ? removeOlderTarget : null"
+            @ok="removeOlder"
+        >
+            <template v-if="removeOlderTarget">
+                <p>{{ $t("imageRemoveOlderMsg", [ olderUnused(removeOlderTarget).length, removeOlderTarget.repo, formatBytes(sum(olderUnused(removeOlderTarget))) ]) }}</p>
+                <ul class="prune-list">
+                    <li v-for="img in olderUnused(removeOlderTarget)" :key="img.id">
+                        <span class="images-mono">{{ displayName(img) }}</span>
+                        <span>{{ formatBytes(img.sizeBytes) }}</span>
+                    </li>
+                </ul>
+            </template>
+        </DkModal>
+
         <!-- Prune -->
         <DkModal
             :model-value="pruneAll !== null"
@@ -188,8 +276,8 @@
 <script setup lang="ts">
 /**
  * The images of a host: size, age, which stacks use them and whether a
- * newer one is out; removing an unused image, or all dangling or unused
- * ones at once. Pulling stays with the stacks (Update).
+ * newer one is out. Versions of one repository are grouped. Each row has
+ * the same actions: Update when there is one, the rest in its ⋯ menu.
  */
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -211,7 +299,7 @@ import type { ScanStatus, ScanSummary } from "../components/scans/scans";
 import { displayName, imageLink } from "../components/images/images";
 import type { ImageInfo } from "../components/images/images";
 import UpdateCell from "../components/images/UpdateCell.vue";
-import UpdateMenu from "../components/images/UpdateMenu.vue";
+import ImageActions from "../components/images/ImageActions.vue";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
 
 type Filter = "all" | "used" | "unused" | "dangling" | "update";
@@ -445,23 +533,132 @@ const shown = computed(() => {
         }
         return true;
     });
-    const direction = sortDesc.value ? -1 : 1;
-    return list.sort((a, b) => {
-        let order = 0;
-        if (sortKey.value === "size") {
-            order = a.sizeBytes - b.sizeBytes;
-        } else if (sortKey.value === "vulns") {
-            order = severityWeight(scans.value[a.id]?.counts) - severityWeight(scans.value[b.id]?.counts);
-        } else if (sortKey.value === "created") {
-            order = a.createdAt.localeCompare(b.createdAt);
-        } else {
-            // Untagged ones last
-            order = (a.dangling ? 1 : 0) - (b.dangling ? 1 : 0) || displayName(a).localeCompare(displayName(b));
-            return order;
+    return list;
+});
+
+/** The versions of one repository; an untagged image is a group of its own */
+interface Group {
+    key: string;
+    repo: string;
+    /** Newest first */
+    images: ImageInfo[];
+}
+
+type Row = { kind: "group"; key: string; group: Group } | { kind: "image"; key: string; image: ImageInfo; child: boolean };
+
+const repoOf = (image: ImageInfo) => image.tags[0] ? image.tags[0].slice(0, image.tags[0].lastIndexOf(":")) : "";
+const newest = (group: Group) => group.images[0];
+
+const groups = computed<Group[]>(() => {
+    const byRepo = new Map<string, Group>();
+    for (const image of shown.value) {
+        const repo = repoOf(image);
+        const key = repo ? `repo:${repo}` : `id:${image.id}`;
+        let group = byRepo.get(key);
+        if (!group) {
+            group = { key,
+                repo,
+                images: [] };
+            byRepo.set(key, group);
         }
-        return order * direction;
+        group.images.push(image);
+    }
+    const list = [ ...byRepo.values() ];
+    for (const group of list) {
+        group.images.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+    const direction = sortDesc.value ? -1 : 1;
+    const worst = (group: Group) => Math.max(...group.images.map(image => severityWeight(scans.value[image.id]?.counts)));
+    return list.sort((a, b) => {
+        if (sortKey.value === "size") {
+            return (sum(a.images) - sum(b.images)) * direction;
+        }
+        if (sortKey.value === "vulns") {
+            return (worst(a) - worst(b)) * direction;
+        }
+        if (sortKey.value === "created") {
+            return newest(a).createdAt.localeCompare(newest(b).createdAt) * direction;
+        }
+        // Untagged ones last
+        return (a.repo ? 0 : 1) - (b.repo ? 0 : 1) || displayName(newest(a)).localeCompare(displayName(newest(b)));
     });
 });
+
+/** Groups the user opened or closed */
+const toggled = ref<Record<string, boolean>>({});
+
+/**
+ * Whether a group shows its versions: when the user said so; else while
+ * searching, or when a version needs attention (an update, a critical
+ * vulnerability)
+ * @param group Group
+ * @returns Open
+ */
+function isOpen(group: Group): boolean {
+    const own = toggled.value[group.key];
+    if (own !== undefined) {
+        return own;
+    }
+    return search.value.trim() !== "" || group.images.some(image => image.update || (scans.value[image.id]?.counts.critical ?? 0) > 0);
+}
+
+// A new search opens the groups it finds again
+watch(search, () => {
+    toggled.value = {};
+});
+
+/**
+ * Open or close a group
+ * @param group Group
+ */
+function toggle(group: Group) {
+    toggled.value = { ...toggled.value,
+        [group.key]: !isOpen(group) };
+}
+
+const rows = computed<Row[]>(() => groups.value.flatMap((group): Row[] => {
+    if (group.images.length === 1) {
+        return [{ kind: "image",
+            key: group.images[0].id,
+            image: group.images[0],
+            child: false }];
+    }
+    return [
+        { kind: "group",
+            key: group.key,
+            group },
+        ...(isOpen(group) ? group.images.map(image => ({ kind: "image" as const,
+            key: image.id,
+            image,
+            child: true })) : []),
+    ];
+}));
+
+/**
+ * The tags of a group's versions, newest first
+ * @param group Group
+ * @returns Tags
+ */
+const groupTags = (group: Group) => group.images.flatMap(image => image.tags
+    .filter(tag => tag.slice(0, tag.lastIndexOf(":")) === group.repo)
+    .map(tag => tag.slice(tag.lastIndexOf(":") + 1)));
+
+/**
+ * How many versions are in use
+ * @param group Group
+ * @returns e.g. "1 of 3 in use"
+ */
+function groupUsage(group: Group): string {
+    const used = group.images.filter(image => image.users.length > 0).length;
+    return used === 0 ? t("imageGroupUnused") : t("imageGroupUsed", [ used, group.images.length ]);
+}
+
+/**
+ * The versions that can go: older than the newest, and unused
+ * @param group Group
+ * @returns Images
+ */
+const olderUnused = (group: Group) => group.images.slice(1).filter(image => image.users.length === 0);
 
 /**
  * Sort by a column; again to turn the order around
@@ -506,14 +703,10 @@ const removeTarget = ref<ImageInfo | null>(null);
 
 /**
  * Remove an image: each of its tags, or by ID when it has none
- * @returns Promise
+ * @param image Image
+ * @returns The last answer
  */
-async function removeImage() {
-    const image = removeTarget.value;
-    if (!image) {
-        return;
-    }
-    busy.value = true;
+async function removeOne(image: ImageInfo): Promise<{ ok: boolean; msg?: string }> {
     const refs = image.tags.length > 0 ? image.tags : [ image.id ];
     let last: { ok: boolean; msg?: string } = { ok: true };
     for (const ref of refs) {
@@ -522,10 +715,58 @@ async function removeImage() {
             break;
         }
     }
+    return last;
+}
+
+/**
+ * Remove the image of the confirm dialog
+ * @returns Promise
+ */
+async function removeImage() {
+    const image = removeTarget.value;
+    if (!image) {
+        return;
+    }
+    busy.value = true;
+    const last = await removeOne(image);
     busy.value = false;
     if (last.ok) {
         root.toastSuccess(t("imageRemovedFreed", [ displayName(image), formatBytes(image.sizeBytes) ]));
         removeTarget.value = null;
+    } else {
+        root.toastRes(last);
+    }
+    load();
+}
+
+// Remove the older unused versions of a repository
+const removeOlderTarget = ref<Group | null>(null);
+
+/**
+ * Remove them one by one; stop at the first error
+ * @returns Promise
+ */
+async function removeOlder() {
+    const group = removeOlderTarget.value;
+    if (!group) {
+        return;
+    }
+    busy.value = true;
+    let removed = 0;
+    let freed = 0;
+    let last: { ok: boolean; msg?: string } = { ok: true };
+    for (const image of olderUnused(group)) {
+        last = await removeOne(image);
+        if (!last.ok) {
+            break;
+        }
+        removed++;
+        freed += image.sizeBytes;
+    }
+    busy.value = false;
+    if (last.ok) {
+        root.toastSuccess(t("imageRemovedOlder", [ removed, formatBytes(freed) ]));
+        removeOlderTarget.value = null;
     } else {
         root.toastRes(last);
     }
@@ -686,17 +927,93 @@ function prune() {
 
 .images-table__actions {
     width: 1%;
+    min-width: 8.5rem;
     text-align: right;
     white-space: nowrap;
+}
 
-    > * + * {
-        margin-left: var(--dk-space-1);
-    }
+.images-group {
+    background: var(--dk-color-surface-header, transparent);
+}
 
-    .image-update-menu {
-        display: inline-block;
-        vertical-align: middle;
+.images-group__name {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--dk-space-2);
+}
+
+.images-group__toggle,
+.images-group__head {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    padding: 2px 4px;
+    border: 0;
+    background: none;
+    color: var(--dk-color-text-muted);
+    font: inherit;
+    text-align: left;
+
+    &:hover {
+        color: var(--dk-color-text-strong);
     }
+}
+
+.images-group__toggle svg {
+    width: 0.75rem;
+}
+
+.images-group__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dk-space-1) var(--dk-space-2);
+}
+
+.images-group__repo {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--dk-color-text-strong);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    word-break: break-all;
+}
+
+.images-group__count {
+    padding: 0 6px;
+    border-radius: var(--dk-radius-pill);
+    background: var(--dk-color-hover);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.images-group__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+}
+
+.images-group__tag {
+    padding: 0 6px;
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-xs);
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-xs);
+}
+
+.images-group__users {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+}
+
+.images-table__child > th:first-child {
+    padding-left: calc(var(--dk-space-4) + 1.75rem);
+    box-shadow: inset 2px 0 0 var(--dk-color-border);
 }
 
 .images-table__update {
@@ -728,6 +1045,15 @@ function prune() {
     & + & {
         margin-top: var(--dk-space-2);
     }
+}
+
+.image-card--group {
+    background: var(--dk-color-surface-header, transparent);
+}
+
+.image-card--child {
+    margin-left: var(--dk-space-3);
+    border-left-width: 2px;
 }
 
 .image-card__top {

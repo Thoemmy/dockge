@@ -132,6 +132,12 @@ const GH = "https://token.actions.githubusercontent.com";
   await checkNow(p, [ "sha256:gha1" ]);
   const gh = (await sigs(p))["sha256:gha1"];
   check("fallback tag: signature bundle found and verified", gh?.format === "bundle" && gh.status === "verified" && !gh.provenance, gh);
+  // Keyless: cosign 3 prints no signer for a bundle; it's read from the bundle's certificate
+  const acme = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/ghcrapp", kind: "keyless", identity: "^https://github.com/acme/", issuer: GH });
+  await checkNow(p, [ "sha256:gha1" ]);
+  const gk = (await sigs(p))["sha256:gha1"];
+  check("bundle: signer and issuer from its certificate", gk?.status === "verified" && gk.signer === "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1" && gk.issuer === GH, gk);
+  await agent(p, "deleteSignatureRule", acme.status.rules.find(x => x.pattern === "localhost:5055/ghcrapp").id);
   fs.writeFileSync(IMAGES, before);
 
   // Settings page
