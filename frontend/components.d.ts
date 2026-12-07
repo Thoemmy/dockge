@@ -62,6 +62,9 @@ declare module 'vue' {
     ResourceChart: typeof import('./src/components/stack/ResourceChart.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ScanCell: typeof import('./src/components/scans/ScanCell.vue')['default']
+    ScanDialog: typeof import('./src/components/scans/ScanDialog.vue')['default']
+    Scans: typeof import('./src/components/settings/Scans.vue')['default']
     Security: typeof import('./src/components/settings/Security.vue')['default']
     ServiceInspector: typeof import('./src/components/stack/ServiceInspector.vue')['default']
     SettingsCard: typeof import('./src/components/settings/SettingsCard.vue')['default']
@@ -97,5 +100,6 @@ declare module 'vue' {
     VolumeFiles: typeof import('./src/components/volumes/VolumeFiles.vue')['default']
     VolumeName: typeof import('./src/components/volumes/VolumeName.vue')['default']
     VolumePicker: typeof import('./src/components/stack/VolumePicker.vue')['default']
+    VulnBadges: typeof import('./src/components/scans/VulnBadges.vue')['default']
   }
 }

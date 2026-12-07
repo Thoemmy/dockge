@@ -24,6 +24,7 @@ const GlobalEnv = () => import("./components/settings/GlobalEnv.vue");
 const Hosts = () => import("./components/settings/Hosts.vue");
 const TemplateCatalogs = () => import("./components/settings/Templates.vue");
 const Registries = () => import("./components/settings/Registries.vue");
+const Scans = () => import("./components/settings/Scans.vue");
 const ImageUpdates = () => import("./components/settings/ImageUpdates.vue");
 import About from "./components/settings/About.vue";
 
@@ -140,6 +141,10 @@ const routes = [
                             {
                                 path: "imageUpdates",
                                 component: ImageUpdates,
+                            },
+                            {
+                                path: "scans",
+                                component: Scans,
                             },
                             {
                                 path: "globalEnv",

@@ -47,6 +47,8 @@ import { NetworkSocketHandler } from "./agent-socket-handlers/network-socket-han
 import { FilesSocketHandler } from "./agent-socket-handlers/files-socket-handler";
 import { GitSocketHandler } from "./agent-socket-handlers/git-socket-handler";
 import { RegistrySocketHandler } from "./agent-socket-handlers/registry-socket-handler";
+import { ScanSocketHandler } from "./agent-socket-handlers/scan-socket-handler";
+import { VulnScanner } from "./scans";
 import { initDockerConfig } from "./registries";
 import { GitSync } from "./git-sync";
 import { ImageUpdateChecker } from "./image-updates";
@@ -93,6 +95,7 @@ export class HoutamaServer {
         new FilesSocketHandler(),
         new GitSocketHandler(),
         new RegistrySocketHandler(),
+        new ScanSocketHandler(),
     ];
 
     /**
@@ -434,6 +437,9 @@ export class HoutamaServer {
 
             // Image update checks, every 6 hours
             new ImageUpdateChecker(this).start();
+
+            // Vulnerability scans with Trivy (off by default)
+            new VulnScanner(this).start();
 
             // Stacks loaded from Git: fetch every 5 minutes
             new GitSync(this).start();

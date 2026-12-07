@@ -40,7 +40,7 @@ The output of each suite (`<suite>.log`), the screenshots and the server log (`s
 | `images`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images, volumes and their files and backups, networks, storage picker |
 | `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
 | `templates`, `arcane` | App templates and catalogs |
-| `settings`, `registries` | Settings pages, registry logins |
+| `settings`, `registries`, `scans` | Settings pages, registry logins, vulnerability scans |
 | `bugs`, `fixes16`, `rowactions`, `history` | Regressions, stack row actions, metric history |
 
 ## Adding a suite

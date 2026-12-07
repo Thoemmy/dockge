@@ -267,7 +267,7 @@ function statusText(item: TestState): string {
     }
 
     &--ok {
-        color: var(--dk-color-status-running);
+        color: var(--dk-color-status-active);
     }
 
     &--failed {

@@ -49,6 +49,10 @@
                             <span v-if="row.updates > 0" class="stacks-table__updates">{{ $t("imageUpdateCount", [ row.updates ], row.updates) }}</span>
                             <span v-else class="stacks-table__none">—</span>
                         </td>
+                        <td v-if="scansShown" class="stacks-table__vulns">
+                            <VulnBadges v-if="row.vulns && row.vulns.scanned > 0" :counts="row.vulns.counts" compact />
+                            <span v-else class="stacks-table__none">—</span>
+                        </td>
                         <td v-if="$root && $root.agentCount > 1">{{ row.host }}</td>
                         <td class="stacks-table__actions">
                             <StackRowActions v-if="row.stack.isManagedByHoutama" :stack="row.stack" :url="row.url" />
@@ -67,13 +71,16 @@
  * search and sorting. A row opens the stack; its last cell has the stack's
  * actions (start, stop, restart, update, …).
  */
-import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import DkStatus from "./ui/DkStatus.vue";
 import FilterTiles from "./FilterTiles.vue";
 import GitStatePill from "./git/GitStatePill.vue";
 import StackRowActions from "./StackRowActions.vue";
+import VulnBadges from "./scans/VulnBadges.vue";
+import { severityWeight } from "./scans/scans";
+import type { ScanCounts } from "./scans/scans";
 import { gitState } from "./git/git";
 import type { GitSummary } from "./git/git";
 import { onlineEndpoints, releaseHosts, requestAgent, stackSummary, useHosts } from "./hostData";
@@ -100,9 +107,17 @@ interface Row {
     cpu: number | undefined;
     memory: number | undefined;
     updates: number;
+    /** Findings of its images, from the host's stored scans */
+    vulns?: StackScan;
 }
 
-type SortKey = "name" | "status" | "containers" | "cpu" | "memory" | "git" | "updates" | "host";
+interface StackScan {
+    counts: ScanCounts;
+    images: number;
+    scanned: number;
+}
+
+type SortKey = "name" | "status" | "containers" | "cpu" | "memory" | "git" | "updates" | "vulns" | "host";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -116,21 +131,36 @@ onBeforeUnmount(releaseHosts);
 const reports = ref<Record<string, ImageUpdateReport>>({});
 let timer: ReturnType<typeof setInterval> | undefined;
 
-/** Load each host's image update report */
+// Vulnerability findings per stack, for hosts with scans on
+const stackScans = ref<Record<string, Record<string, StackScan>>>({});
+const scansShown = computed(() => Object.keys(stackScans.value).length > 0);
+
+/** Load each host's image update report and scan findings */
 async function loadReports() {
     const next: Record<string, ImageUpdateReport> = {};
+    const scans: Record<string, Record<string, StackScan>> = {};
     await Promise.all(onlineEndpoints().map(async (endpoint) => {
-        const res = await requestAgent(endpoint, "imageUpdates");
+        const [ res, scanRes ] = await Promise.all([
+            requestAgent(endpoint, "imageUpdates"),
+            requestAgent(endpoint, "stackScans"),
+        ]);
         if (res.ok) {
             next[endpoint] = res.report as ImageUpdateReport;
         }
+        if (scanRes.ok && scanRes.enabled) {
+            scans[endpoint] = scanRes.stacks as Record<string, StackScan>;
+        }
     }));
     reports.value = next;
+    stackScans.value = scans;
 }
 onMounted(() => {
     loadReports();
     timer = setInterval(loadReports, 5 * 60_000);
 });
+// After a page load the hosts come online only after mounting: load again then
+// (JSON, not join: this host is the endpoint "", so [] and [""] join alike)
+watch(() => JSON.stringify(onlineEndpoints()), () => loadReports());
 onBeforeUnmount(() => clearInterval(timer));
 
 const all = computed<Row[]>(() => (Object.values(root.completeStackList ?? {}) as ListStack[]).map((stack) => {
@@ -147,6 +177,7 @@ const all = computed<Row[]>(() => (Object.values(root.completeStackList ?? {}) a
         cpu: stack.status === RUNNING ? summary?.cpu : undefined,
         memory: stack.status === RUNNING ? summary?.memoryBytes : undefined,
         updates: images.filter(image => image.status === "update").length,
+        vulns: stackScans.value[endpoint]?.[stack.name],
     };
 }));
 
@@ -205,7 +236,7 @@ function sortBy(key: SortKey) {
     } else {
         sortKey.value = key;
         // Numbers: biggest first
-        sortDesc.value = [ "cpu", "memory", "containers", "updates" ].includes(key);
+        sortDesc.value = [ "cpu", "memory", "containers", "updates", "vulns" ].includes(key);
     }
 }
 
@@ -221,6 +252,7 @@ const sortValue = (row: Row): string | number => {
         case "memory": return row.memory ?? -1;
         case "git": return row.stack.git ? [ "error", "both", "behind", "drift", "synced" ].indexOf(gitState(row.stack.git)) : 9;
         case "updates": return row.updates;
+        case "vulns": return row.vulns && row.vulns.scanned > 0 ? severityWeight(row.vulns.counts) : -1;
         case "host": return row.host;
     }
 };
@@ -259,6 +291,7 @@ const columns = computed(() => {
         [ "memory", "memory" ],
         [ "git", "git" ],
         [ "updates", "imageUpdates" ],
+        ...(scansShown.value ? [ [ "vulns", "vulnerabilities" ] as [SortKey, string] ] : []),
         ...(root.agentCount > 1 ? [ [ "host", "host" ] as [SortKey, string] ] : []),
     ];
     return keys.map(([ key, label ]) => ({
