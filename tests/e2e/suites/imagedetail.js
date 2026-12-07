@@ -51,6 +51,7 @@ const BASE = "http://localhost:5001";
   check("layers: all steps", await p.locator(".image-layer").count() === 7);
   check("layers: tab in the address", p.url().includes("tab=layers"));
   check("layers: base first", (await p.locator(".image-layer__step").first().innerText()).startsWith("ADD file:"));
+  check("layers: size hint", (await p.innerText(".image-layers__hint")).includes("compressed download size"));
   check("layers: unknown step named", (await p.innerText("#image-panel-layers")).includes("(no build step recorded)"));
   await p.check(".image-layers__toggle input"); await p.waitForTimeout(200);
   check("layers: only with files", await p.locator(".image-layer").count() === 3);
@@ -122,7 +123,7 @@ const BASE = "http://localhost:5001";
 
   // German
   await p.evaluate(() => { localStorage.locale = "de"; }); await p.goto(BASE + "/images/" + encodeURIComponent("sha256:aaa1") + "?tab=layers"); await p.waitForSelector(".image-layer"); await p.waitForTimeout(500);
-  check("german", (await p.innerText("#image-panel-layers")).includes("Nur Layer mit Dateien") && (await p.innerText("[role=tablist]")).includes("Übersicht"), await p.innerText("[role=tablist]"));
+  check("german", (await p.innerText("#image-panel-layers")).includes("Nur Layer mit Dateien") && (await p.innerText(".image-layers__hint")).includes("komprimierte Download-Größe") && (await p.innerText("[role=tablist]")).includes("Übersicht"), await p.innerText("[role=tablist]"));
   await p.evaluate(() => { localStorage.locale = "en"; });
 
   // Phone

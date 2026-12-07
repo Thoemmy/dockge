@@ -155,6 +155,9 @@
                         <span class="form-check-label">{{ $t("imageLayersWithFiles") }}</span>
                     </label>
                 </header>
+                <p v-if="image.layers.length > 0" class="image-layers__hint">
+                    <font-awesome-icon icon="info-circle" aria-hidden="true" /> {{ $t("imageLayersSizeHint") }}
+                </p>
                 <p v-if="image.layers.length === 0" class="dk-panel__empty">{{ $t("imageNoHistory") }}</p>
                 <ol v-else class="image-layers">
                     <li
@@ -698,6 +701,16 @@ async function copy(text: string) {
 
 .image-layers__head {
     flex-wrap: wrap;
+}
+
+.image-layers__hint {
+    display: flex;
+    align-items: baseline;
+    gap: var(--dk-space-2);
+    margin: 0;
+    padding: var(--dk-space-2) var(--dk-space-4);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
 }
 
 .image-layers__toggle {

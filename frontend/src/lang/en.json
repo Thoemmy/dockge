@@ -1035,5 +1035,6 @@
     "scanLayer": "Layer {0}",
     "scanLayerOnly": "Only layer {0}",
     "scanLayerClear": "Show all layers",
-    "imageLayerFindings": "{0} vulnerability | {0} vulnerabilities"
+    "imageLayerFindings": "{0} vulnerability | {0} vulnerabilities",
+    "imageLayersSizeHint": "Sizes are as unpacked on this host's disk. Registries such as Docker Hub show the compressed download size, which is usually about half as big."
 }

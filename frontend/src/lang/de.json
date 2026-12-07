@@ -1035,5 +1035,6 @@
     "scanLayer": "Layer {0}",
     "scanLayerOnly": "Nur Layer {0}",
     "scanLayerClear": "Alle Layer zeigen",
-    "imageLayerFindings": "{0} Schwachstelle | {0} Schwachstellen"
+    "imageLayerFindings": "{0} Schwachstelle | {0} Schwachstellen",
+    "imageLayersSizeHint": "Die Größen gelten entpackt auf der Festplatte dieses Hosts. Registries wie Docker Hub zeigen die komprimierte Download-Größe, die meist etwa halb so groß ist."
 }
