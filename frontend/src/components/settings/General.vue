@@ -123,7 +123,9 @@ function saveHostname() {
 }
 
 // Phones: the field on its own line, the buttons below it
-:global(body.mobile) .settings-inline-form .form-control {
-    flex-basis: 100%;
+@media (max-width: 767.98px) {
+    .settings-inline-form .form-control {
+        flex-basis: 100%;
+    }
 }
 </style>
