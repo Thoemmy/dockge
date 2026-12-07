@@ -4,13 +4,15 @@
  * - Every vulnerability scan also lists the image's packages (Trivy's
  *   --list-all-pkgs); they are kept in the table image_package, so packages
  *   can be searched across images (and, by the frontend, across hosts).
- * - An SBOM file, CycloneDX or SPDX, is made by Trivy when it is downloaded:
+ * - An SBOM file, CycloneDX or SPDX, is made by Trivy when asked for over
+ *   the logged-in socket (the agent that has the image makes it; that can
+ *   take a minute). The answer is a ticket for the finished file:
  *
  *     GET /api/sbom/download/<ticket>?endpoint=<agent>
  *
- *   The browser gets the ticket over its logged-in socket from the agent
- *   that has the image; the Houtama it talks to relays the download to that
- *   agent, as with volume backups (backup-transfer.ts).
+ *   The Houtama the browser talks to relays the download to that agent, as
+ *   with volume backups (backup-transfer.ts). Making the file first keeps
+ *   the HTTP request short, so reverse proxies don't cut it off.
  */
 import crypto from "crypto";
 import childProcessAsync from "promisify-child-process";
@@ -21,6 +23,7 @@ import { Router } from "./router";
 import { HoutamaServer } from "./houtama-server";
 import { log } from "./log";
 import { relayDownload } from "./backup-transfer";
+import { ValidationError } from "./util-server";
 
 const TICKET_MS = 5 * 60 * 1000;
 const SBOM_TIMEOUT = 20 * 60_000;
@@ -191,25 +194,35 @@ export async function packageCounts(): Promise<Map<string, number>> {
 // Downloads
 
 interface SbomTicket {
-    imageId: string;
-    /** Name for the file */
-    name: string;
-    format: SbomFormat;
-    trivyImage: string;
+    /** File name */
+    file: string;
+    /** The SBOM document */
+    doc: string;
     expires: number;
 }
 
 const tickets = new Map<string, SbomTicket>();
 
 /**
- * A ticket to download an image's SBOM
+ * Make an image's SBOM and a ticket to download it
  * @param imageId Image ID
  * @param name Image name, for the file name
  * @param format cyclonedx or spdx
  * @param trivyImage Trivy image to run
- * @returns Ticket
+ * @returns Ticket and file name
  */
-export function createSbomTicket(imageId: string, name: string, format: SbomFormat, trivyImage: string): string {
+export async function createSbomTicket(imageId: string, name: string, format: SbomFormat, trivyImage: string): Promise<{ ticket: string; file: string }> {
+    const started = Date.now();
+    let doc: string;
+    try {
+        doc = await makeSbom(imageId, format, trivyImage);
+        JSON.parse(doc);
+    } catch (e) {
+        const msg = trivyError(e);
+        log.warn("sbom", `SBOM of ${name} failed: ${msg}`);
+        throw new ValidationError(msg);
+    }
+    log.info("sbom", `SBOM of ${name} (${format}) in ${Math.round((Date.now() - started) / 1000)} s`);
     const now = Date.now();
     for (const [ key, ticket ] of tickets) {
         if (ticket.expires < now) {
@@ -217,12 +230,27 @@ export function createSbomTicket(imageId: string, name: string, format: SbomForm
         }
     }
     const key = crypto.randomBytes(24).toString("base64url");
-    tickets.set(key, { imageId,
-        name,
-        format,
-        trivyImage,
+    const file = sbomFileName(name, format);
+    tickets.set(key, { file,
+        doc,
         expires: now + TICKET_MS });
-    return key;
+    return { ticket: key,
+        file };
+}
+
+/**
+ * Why Trivy failed, in one line
+ * @param e Error from the child process
+ * @returns Message
+ */
+function trivyError(e: unknown): string {
+    const err = e as { stderr?: unknown; message?: string; killed?: boolean };
+    if (err.killed) {
+        return "Trivy took too long";
+    }
+    const lines = typeof err.stderr === "string" ? err.stderr.trim().split("\n").filter(Boolean) : [];
+    const last = (lines.pop() ?? "").replace(/^.*?\b(FATAL|Fatal error)\s*/, "").replace(/^(Fatal error|run error:)\s*/i, "").trim();
+    return last || (e instanceof SyntaxError ? "Trivy's output isn't JSON" : err.message || String(e));
 }
 
 // One SBOM at a time: each runs a Trivy container
@@ -230,19 +258,21 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /**
  * Let Trivy make the SBOM of an image
- * @param ticket What to make
+ * @param imageId Image ID
+ * @param format Format
+ * @param trivyImage Trivy image to run
  * @returns The SBOM document
  */
-function makeSbom(ticket: SbomTicket): Promise<string> {
+function makeSbom(imageId: string, format: SbomFormat, trivyImage: string): Promise<string> {
     const run = queue.then(async () => {
         const res = await childProcessAsync.spawn("docker", [
             "run", "--rm",
             "-v", "/var/run/docker.sock:/var/run/docker.sock",
             "-v", `${CACHE_VOLUME}:/root/.cache/`,
             "-e", "TRIVY_NO_PROGRESS=true",
-            ticket.trivyImage,
-            "image", "--quiet", "--format", SBOM_FORMATS[ticket.format].trivy, "--image-src", "docker",
-            ticket.imageId,
+            trivyImage,
+            "image", "--quiet", "--format", SBOM_FORMATS[format].trivy, "--image-src", "docker",
+            imageId,
         ], {
             encoding: "utf-8",
             maxBuffer: 256 * 1024 * 1024,
@@ -281,22 +311,14 @@ export class SbomRouter extends Router {
                         msg: "The download link has expired, please try again" });
                     return;
                 }
-                const started = Date.now();
-                const doc = await makeSbom(ticket);
-                JSON.parse(doc);
-                log.info("sbom", `SBOM of ${ticket.name} (${ticket.format}) in ${Math.round((Date.now() - started) / 1000)} s`);
-                const file = sbomFileName(ticket.name, ticket.format);
                 res.setHeader("Content-Type", "application/json");
-                res.setHeader("Content-Disposition", `attachment; filename="${file}"`);
-                res.send(doc);
+                res.setHeader("Content-Disposition", `attachment; filename="${ticket.file}"`);
+                res.send(ticket.doc);
             } catch (e) {
-                const err = e as { stderr?: unknown; message?: string; killed?: boolean };
-                const stderr = typeof err.stderr === "string" ? err.stderr.trim().split("\n").pop() ?? "" : "";
-                const msg = err.killed ? "Trivy took too long" : (stderr.replace(/^.*?(FATAL|Fatal error)\s*/, "") || err.message || String(e));
-                log.warn("sbom", "SBOM failed: " + msg);
+                log.warn("sbom", "SBOM download failed: " + (e instanceof Error ? e.message : e));
                 if (!res.headersSent) {
                     res.status(500).json({ ok: false,
-                        msg });
+                        msg: e instanceof Error ? e.message : String(e) });
                 }
             }
         });

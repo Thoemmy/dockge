@@ -1,0 +1,119 @@
+// Image page: /images/:id with overview, layers, vulnerabilities and
+// packages; reached from the Images list and from the findings dialog
+const { chromium, devices } = require("playwright");
+let fails = 0;
+const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
+const S = process.env.E2E_WORK;
+const BASE = "http://localhost:5001";
+
+(async () => {
+  const b = await chromium.launch(); const errors = []; global.pageErrors = errors;
+  const login = async (opts, url) => { const ctx = await b.newContext({ acceptDownloads: true, ...opts }); const p = await ctx.newPage();
+    p.on("pageerror", e => errors.push(e.message));
+    p.on("console", m => m.type() === "error" && (m.location().url ?? "").startsWith(BASE) && errors.push(`${m.text()} ${m.location().url}`));
+    await p.goto(BASE + url);
+    await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
+    return p; };
+  const agent = (p, ...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
+  const waitIdle = async (p, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = (await agent(p, "scanStatus")).status; if (!s.scanning && s.queued.length === 0) return true; await p.waitForTimeout(500); } return false; };
+
+  const p = await login({ viewport: { width: 1440, height: 1000 } }, "/images");
+  await p.waitForSelector(".images-table", { timeout: 15000 }); await p.waitForTimeout(600);
+  await agent(p, "setScanSetting", "enabled", false);
+
+  // Backend
+  const d = await agent(p, "imageDetails", "sha256:aaa1");
+  check("details: ok", d.ok && d.image.id === "sha256:aaa1", d);
+  check("details: inspect fields", d.image.tags.includes("nextcloud:29-apache") && d.image.architecture === "amd64" && d.image.ports.includes("80/tcp") && d.image.layerCount === 3, d.image);
+  check("details: history base first, steps cleaned", d.image.layers.length === 7 && d.image.layers[0].createdBy.startsWith("ADD file:") && d.image.layers[2].createdBy.startsWith("RUN apt-get"), d.image.layers.map(l => l.createdBy));
+  check("details: layer sizes", d.image.layers[2].sizeBytes > 500e6 && d.image.layers[1].sizeBytes === 0, d.image.layers.map(l => l.sizeBytes));
+  check("details: users", d.image.users.length > 0, d.image.users);
+  check("details: unknown image", !(await agent(p, "imageDetails", "sha256:nope")).ok);
+  check("details: bad id refused", !(await agent(p, "imageDetails", "../etc")).ok);
+
+  // From the Images list
+  await p.locator(".images-table tbody tr:has-text('29-apache') .image-name__link").first().click();
+  await p.waitForSelector(".image-facts", { timeout: 10000 }); await p.waitForTimeout(500);
+  check("list link opens the page", p.url().includes("/images/sha256%3Aaaa1") || p.url().includes("/images/sha256:aaa1"), p.url());
+  check("title: first tag", (await p.innerText(".image-page__title")) === "nextcloud:28-apache" || (await p.innerText(".image-page__title")).startsWith("nextcloud:"), await p.innerText(".image-page__title"));
+  const facts = await p.innerText("#image-panel-overview");
+  check("overview: id, size, platform", facts.includes("sha256:aaa1") && facts.includes("linux/amd64") && /1\.\d+ GB|1\.\d+ GiB|GB/.test(facts), facts.slice(0, 400));
+  check("overview: config", facts.includes("/entrypoint.sh apache2-foreground") && facts.includes("www-data") && facts.includes("80/tcp") && facts.includes("APP_HOME"), facts);
+  check("overview: used by with stack link", await p.locator(".image-users li").count() > 0 && await p.locator(".image-users__stack").count() > 0);
+  check("breadcrumb: Images › image", (await p.innerText("body")).includes("Images"));
+  check("no scan button while scans are off", await p.locator("#image-scan").count() === 0);
+  await p.screenshot({ path: S + "/imagedetail-overview.png", fullPage: true });
+
+  // Layers
+  await p.click("#image-tab-layers"); await p.waitForSelector(".image-layer");
+  check("layers: all steps", await p.locator(".image-layer").count() === 7);
+  check("layers: tab in the address", p.url().includes("tab=layers"));
+  check("layers: base first", (await p.locator(".image-layer__step").first().innerText()).startsWith("ADD file:"));
+  check("layers: unknown step named", (await p.innerText("#image-panel-layers")).includes("(no build step recorded)"));
+  await p.check(".image-layers__toggle input"); await p.waitForTimeout(200);
+  check("layers: only with files", await p.locator(".image-layer").count() === 3);
+  await p.uncheck(".image-layers__toggle input");
+  await p.screenshot({ path: S + "/imagedetail-layers.png", fullPage: true });
+
+  // Vulnerabilities with scans off
+  await p.click("#image-tab-vulns"); await p.waitForSelector(".image-noscan");
+  check("scans off: hint and link", (await p.innerText(".image-noscan")).includes("Turn on vulnerability scans") && await p.locator(".image-noscan a").count() === 1);
+
+  // Scan from the page
+  await agent(p, "setScanSetting", "enabled", true);
+  await p.reload(); await p.waitForSelector("#image-scan", { timeout: 10000 }); await p.waitForTimeout(400);
+  await p.click("#image-scan");
+  check("scan finishes", await waitIdle(p));
+  await p.waitForSelector(".scan-finding", { timeout: 15000 });
+  check("vulns: findings shown", await p.locator(".scan-finding").count() > 0);
+  check("vulns: badges in the header", await p.locator(".image-page__badges .vuln-badges, .image-page__badges [class*=vuln]").count() > 0);
+  await p.fill(".scan-search", "nothing-like-this"); await p.waitForTimeout(200);
+  check("vulns: search filters", await p.locator(".scan-finding").count() === 0);
+  await p.fill(".scan-search", "");
+  await p.screenshot({ path: S + "/imagedetail-vulns.png", fullPage: true });
+
+  // Packages and SBOM
+  await p.click("#image-tab-packages"); await p.waitForSelector(".scan-package", { timeout: 10000 });
+  check("packages: listed", await p.locator(".scan-package").count() > 0);
+  await p.click(".sbom-menu__menu button");
+  const [ dl ] = await Promise.all([ p.waitForEvent("download", { timeout: 20000 }), p.click(".sbom-cyclonedx") ]);
+  check("SBOM download from the page", /\.cdx\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  await p.screenshot({ path: S + "/imagedetail-packages.png", fullPage: true });
+
+  // A failing scan
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:fff6") + "?tab=vulns"); await p.waitForSelector("#image-scan", { timeout: 10000 });
+  await p.click("#image-scan"); await waitIdle(p); await p.waitForTimeout(3500);
+  check("failed scan: reason shown", (await p.innerText(".image-noscan")).includes("no space left"), await p.innerText(".image-noscan"));
+
+  // Unknown image
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:gone")); await p.waitForTimeout(1500);
+  check("unknown image: message", (await p.innerText(".image-page")).includes("doesn't exist"));
+
+  // From the findings dialog
+  await agent(p, "scanImages", [ "sha256:ddd4" ]); await waitIdle(p);
+  await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
+  await p.locator(".images-table tbody tr:has-text('localhost:5055/nginx') .scan-cell__open").click(); await p.waitForSelector(".scan-finding");
+  await p.click(".scan-dialog__details"); await p.waitForSelector(".image-facts", { timeout: 10000 });
+  check("dialog link opens the page, dialog closed", p.url().includes("ddd4") && await p.locator(".modal.show, .modal:visible").count() === 0, p.url());
+
+  // German
+  await p.evaluate(() => { localStorage.locale = "de"; }); await p.goto(BASE + "/images/" + encodeURIComponent("sha256:aaa1") + "?tab=layers"); await p.waitForSelector(".image-layer"); await p.waitForTimeout(500);
+  check("german", (await p.innerText("#image-panel-layers")).includes("Nur Layer mit Dateien") && (await p.innerText("[role=tablist]")).includes("Übersicht"), await p.innerText("[role=tablist]"));
+  await p.evaluate(() => { localStorage.locale = "en"; });
+
+  // Phone
+  const m = await login({ ...devices["iPhone 13"] }, "/images/" + encodeURIComponent("sha256:aaa1"));
+  await m.waitForSelector(".image-facts", { timeout: 15000 }); await m.waitForTimeout(800);
+  check("phone: back link", await m.locator(".image-page__back").count() === 1);
+  check("phone: no sideways scroll", !(await m.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+  await m.screenshot({ path: S + "/imagedetail-phone.png", fullPage: true });
+  await m.goto(BASE + "/images/" + encodeURIComponent("sha256:aaa1") + "?tab=layers"); await m.waitForSelector(".image-layer"); await m.waitForTimeout(500);
+  check("phone layers: no sideways scroll", !(await m.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+  await m.screenshot({ path: S + "/imagedetail-phone-layers.png", fullPage: true });
+
+  await agent(p, "setScanSetting", "enabled", false);
+  check("no page errors", errors.length === 0, errors.slice(0, 3));
+  await b.close();
+  console.log(fails ? `${fails} FAILED` : "PASS all");
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.log("FAIL crashed", e.message, JSON.stringify((global.pageErrors ?? []).slice(0, 3))); process.exit(1); });

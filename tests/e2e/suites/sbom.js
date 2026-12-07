@@ -59,9 +59,12 @@ const CALLS = path.join(S, "scan-calls.log");
   check("ticket: bad image refused", !(await agent(p, "sbomTicket", "../etc", "spdx")).ok);
   const expired = await p.evaluate(u => fetch(u).then(r => r.status), BASE + "/api/sbom/download/nope");
   check("unknown ticket: 403", expired === 403, expired);
-  const bad = (await agent(p, "sbomTicket", "sha256:fff6", "cyclonedx")).ticket;
-  const failed = await p.evaluate(u => fetch(u).then(async r => [ r.status, (await r.json()).msg ]), BASE + "/api/sbom/download/" + bad);
-  check("failing SBOM: 500 with Trivy's reason", failed[0] === 500 && failed[1].includes("no space left"), failed);
+  const failed = await agent(p, "sbomTicket", "sha256:fff6", "cyclonedx");
+  check("failing SBOM: refused with Trivy's reason, no ticket", !failed.ok && !failed.ticket && (failed.msg ?? "").includes("no space left"), failed);
+  const good = await agent(p, "sbomTicket", "sha256:ddd4", "spdx");
+  check("ticket comes with the file name", good.ok && good.ticket && /\.spdx\.json$/.test(good.file ?? ""), good);
+  const fetched = await p.evaluate(u => fetch(u).then(async r => [ r.status, r.headers.get("content-disposition"), (await r.json()).spdxVersion ]), BASE + "/api/sbom/download/" + good.ticket);
+  check("ticket download: the made file", fetched[0] === 200 && (fetched[1] ?? "").includes(good.file) && !!fetched[2], fetched);
 
   // Findings dialog: Packages tab and downloads
   await p.reload(); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
@@ -69,17 +72,17 @@ const CALLS = path.join(S, "scan-calls.log");
   check("dialog: packages tab with count", (await p.innerText("#scan-dialog-tab-packages")).includes("Packages (8)"));
   await p.click("#scan-dialog-tab-packages"); await p.waitForSelector(".scan-package");
   check("dialog: packages listed", await p.locator(".scan-package").count() === 8);
-  await p.fill(".modal .scan-dialog__search", "mit"); await p.waitForTimeout(300);
+  await p.fill(".modal .scan-search", "mit"); await p.waitForTimeout(300);
   check("dialog: search by license", await p.locator(".scan-package").count() === 2);
-  await p.fill(".modal .scan-dialog__search", "");
+  await p.fill(".modal .scan-search", "");
   await p.screenshot({ path: S + "/sbom-dialog.png" });
 
-  await p.click(".scan-dialog__sbom button");
+  await p.click(".sbom-menu__menu button");
   const [ dl ] = await Promise.all([ p.waitForEvent("download", { timeout: 20000 }), p.click(".sbom-cyclonedx") ]);
   const cdx = JSON.parse(fs.readFileSync(await dl.path(), "utf-8"));
   check("CycloneDX file name", dl.suggestedFilename() === "localhost_5055_nginx_alpine.cdx.json", dl.suggestedFilename());
   check("CycloneDX content", cdx.bomFormat === "CycloneDX" && cdx.components.length > 0, cdx.bomFormat);
-  await p.click(".scan-dialog__sbom button");
+  await p.click(".sbom-menu__menu button");
   const [ dl2 ] = await Promise.all([ p.waitForEvent("download", { timeout: 20000 }), p.click(".sbom-spdx") ]);
   const spdx = JSON.parse(fs.readFileSync(await dl2.path(), "utf-8"));
   check("SPDX file", dl2.suggestedFilename().endsWith(".spdx.json") && spdx.spdxVersion === "SPDX-2.3", [ dl2.suggestedFilename(), spdx.spdxVersion ]);

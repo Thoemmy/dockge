@@ -123,7 +123,7 @@ export class ScanSocketHandler extends AgentSocketHandler {
             }
         });
 
-        // A ticket to download an image's SBOM over HTTP (sbom.ts)
+        // Make an image's SBOM; answers with a ticket to download it over HTTP (sbom.ts)
         agentSocket.on("sbomTicket", async (id : unknown, format : unknown, callback) => {
             try {
                 checkLogin(socket);
@@ -140,7 +140,7 @@ export class ScanSocketHandler extends AgentSocketHandler {
                 const scan = await VulnScanner.instance.imageScan(id);
                 callbackResult({
                     ok: true,
-                    ticket: createSbomTicket(id, scan?.ref ?? id, format as SbomFormat, settings.image),
+                    ...await createSbomTicket(id, scan?.ref ?? id, format as SbomFormat, settings.image),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

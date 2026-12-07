@@ -110,6 +110,17 @@ export default {
                     ...(params.endpoint ? [{ label: host(params.endpoint) }] : []),
                 ];
             }
+            // An image's page: under Images, on its host
+            if (path.startsWith("/images/") && params.id) {
+                const hostQuery = typeof route.query.host === "string" ? route.query.host : "";
+                const id = String(params.id);
+                return [
+                    { label: this.$t("images"),
+                        to: hostQuery ? `/images?host=${encodeURIComponent(hostQuery)}` : "/images" },
+                    ...(this.$root.agentCount > 1 ? [{ label: host(hostQuery) }] : []),
+                    { label: id.startsWith("sha256:") ? id.slice(7, 19) : id },
+                ];
+            }
             // A volume's page: under Volumes, on its host
             if (path.startsWith("/volumes/") && params.name) {
                 const hostQuery = typeof route.query.host === "string" ? route.query.host : "";

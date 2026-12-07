@@ -145,6 +145,10 @@ elif [[ "$1" == "image" && "$2" == "rm" ]]; then
   python3 $E2E_WORK/fakeimg.py rm "$3"; exit $?
 elif [[ "$1" == "image" && "$2" == "prune" ]]; then
   python3 $E2E_WORK/fakeimg.py prune "$@"
+elif [[ "$1" == "image" && "$2" == "history" ]]; then
+  python3 $E2E_WORK/fakeimg.py history "${@: -1}"; exit $?
+elif [[ "$1" == "image" && "$2" == "inspect" && "$3" != "--format" ]]; then
+  python3 $E2E_WORK/fakeimg.py inspect "${@: -1}"; exit $?
 elif [[ "$1" == "image" && "$2" == "inspect" ]]; then
   case "${@: -1}" in
     localhost:5055/nginx:alpine) echo '["localhost:5055/nginx@sha256:same"]' ;;
