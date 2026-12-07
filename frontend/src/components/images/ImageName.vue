@@ -2,11 +2,13 @@
     <div class="image-name">
         <div class="image-name__line">
             <template v-if="image.dangling">
-                <span class="image-name__repo image-name__repo--none">{{ $t("untagged") }}</span>
+                <router-link v-if="endpoint !== undefined" :to="imageLink(image.id, endpoint)" class="image-name__repo image-name__repo--none image-name__link">{{ $t("untagged") }}</router-link>
+                <span v-else class="image-name__repo image-name__repo--none">{{ $t("untagged") }}</span>
                 <span class="image-badge">{{ $t("dangling") }}</span>
             </template>
             <template v-else>
-                <span class="image-name__repo">{{ repositories }}</span>
+                <router-link v-if="endpoint !== undefined" :to="imageLink(image.id, endpoint)" class="image-name__repo image-name__link">{{ repositories }}</router-link>
+                <span v-else class="image-name__repo">{{ repositories }}</span>
                 <span v-for="tag in tags" :key="tag" class="image-tag">{{ tag }}</span>
             </template>
             <span v-if="image.update" class="image-badge image-badge--update">
@@ -20,11 +22,13 @@
 <script setup lang="ts">
 /** An image's repository and tags, with its update and dangling state and short ID */
 import { computed } from "vue";
-import { shortId } from "./images";
+import { imageLink, shortId } from "./images";
 import type { ImageInfo } from "./images";
 
 const props = defineProps<{
     image: ImageInfo;
+    /** Host: makes the name a link to the image's page */
+    endpoint?: string;
 }>();
 
 const repositories = computed(() => [ ...new Set(props.image.tags.map(tag => tag.slice(0, tag.lastIndexOf(":")))) ].join(", "));
@@ -32,6 +36,16 @@ const tags = computed(() => props.image.tags.map(tag => tag.slice(tag.lastIndexO
 </script>
 
 <style scoped lang="scss">
+.image-name__link {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+        color: var(--dk-color-accent-text);
+        text-decoration: underline;
+    }
+}
+
 .image-name__line {
     display: flex;
     flex-wrap: wrap;

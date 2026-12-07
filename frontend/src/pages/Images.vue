@@ -58,7 +58,7 @@
                 <tbody>
                     <tr v-for="img in shown" :key="img.id">
                         <th scope="row" class="images-table__name">
-                            <ImageName :image="img" />
+                            <ImageName :image="img" :endpoint="endpoint" />
                         </th>
                         <td class="num">{{ formatBytes(img.sizeBytes) }}</td>
                         <td :title="img.createdAt ? localDateTime(img.createdAt) : ''">{{ img.createdAt ? ago(img.createdAt) : "—" }}</td>
@@ -95,7 +95,7 @@
             <ul v-else class="image-cards">
                 <li v-for="img in shown" :key="img.id" class="image-card">
                     <div class="image-card__top">
-                        <ImageName :image="img" />
+                        <ImageName :image="img" :endpoint="endpoint" />
                         <DkButton
                             v-if="img.users.length === 0"
                             size="sm"

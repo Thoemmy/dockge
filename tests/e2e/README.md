@@ -37,11 +37,11 @@ The output of each suite (`<suite>.log`), the screenshots and the server log (`s
 | `dash` | Home dashboard |
 | `stack`, `details`, `editor`, `logs8`, `update` | Stack page: services, details and charts, editor, logs, update |
 | `area`, `mobile5`, `interact`, `palette`, `theme` | Layout, phone layout, menus and dialogs, command palette, themes |
-| `images`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images, volumes and their files and backups, networks, storage picker |
+| `images`, `imagedetail`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images and the image page, volumes and their files and backups, networks, storage picker |
 | `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
 | `templates`, `arcane` | App templates and catalogs |
 | `settings`, `registries`, `scans` | Settings pages, registry logins, vulnerability scans |
-| `security` | Security page: KEV and EPSS feeds (fake, served on port 5055), priority, filters |
+| `security`, `sbom` | Security page: KEV and EPSS feeds (fake, served on port 5055), priority, filters; package lists, SBOM downloads, package search |
 | `bugs`, `fixes16`, `rowactions`, `history` | Regressions, stack row actions, metric history |
 
 ## Adding a suite

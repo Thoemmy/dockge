@@ -2,7 +2,7 @@ import { AgentSocketHandler } from "../agent-socket-handler";
 import { HoutamaServer } from "../houtama-server";
 import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
-import { listImages, pruneImages, removeImage } from "../images";
+import { imageDetails, listImages, pruneImages, removeImage } from "../images";
 import { log } from "../log";
 import { VulnScanner } from "../scans";
 
@@ -20,6 +20,26 @@ export class ImageSocketHandler extends AgentSocketHandler {
                     ...(await listImages()),
                     // Latest vulnerability scan of each image, and the scan queue
                     scans: scanner ? Object.fromEntries(await scanner.summaries()) : {},
+                    scanStatus: scanner ? await scanner.status() : null,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // One image: config, layers, containers, its latest scan
+        agentSocket.on("imageDetails", async (id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof id !== "string" || id === "") {
+                    throw new ValidationError("Image must be a string");
+                }
+                const image = await imageDetails(id);
+                const scanner = VulnScanner.instance;
+                callbackResult({
+                    ok: true,
+                    image,
+                    scan: scanner ? (await scanner.summaries()).get(image.id) ?? null : null,
                     scanStatus: scanner ? await scanner.status() : null,
                 }, callback);
             } catch (e) {

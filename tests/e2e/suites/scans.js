@@ -79,14 +79,17 @@ const CALLS = path.join(S, "scan-calls.log");
   check("filter critical", await p.locator(".scan-finding").count() === 1);
   await p.click(".scan-chip:has-text('High')"); await p.waitForTimeout(200);
   check("filter critical + high", await p.locator(".scan-finding").count() === 3);
-  await p.check(".scan-dialog__fixable input"); await p.waitForTimeout(200);
+  await p.check(".scan-fixable input"); await p.waitForTimeout(200);
   check("only fixable", await p.locator(".scan-finding").count() === 2);
-  await p.click(".scan-chip:has-text('Critical')"); await p.click(".scan-chip:has-text('High')"); await p.uncheck(".scan-dialog__fixable input");
-  await p.fill(".scan-dialog__search", "zlib"); await p.waitForTimeout(200);
+  await p.click(".scan-chip:has-text('Critical')"); await p.click(".scan-chip:has-text('High')"); await p.uncheck(".scan-fixable input");
+  await p.fill(".scan-search", "zlib"); await p.waitForTimeout(200);
   check("search", await p.locator(".scan-finding").count() === 1);
-  await p.fill(".scan-dialog__search", "nothing-like-this"); await p.waitForTimeout(200);
+  await p.fill(".scan-search", "nothing-like-this"); await p.waitForTimeout(200);
   check("no match message", (await p.innerText(".modal-body")).includes("No findings match"));
-  await p.fill(".scan-dialog__search", "");
+  await p.fill(".scan-search", "");
+  const sources = await p.locator(".modal .scan-source").allInnerTexts();
+  check("dialog: sources", sources.length === 3 && sources[1].includes("Alpine 3.20.3") && sources[1].includes("base image") && sources[2].includes("Go · 1"), sources);
+  check("dialog: source column, no layer links", (await p.locator(".modal .scan-source-tag").allInnerTexts()).includes("Go") && await p.locator(".modal .scan-layer-link").count() === 0);
   await p.screenshot({ path: S + "/scan-dialog.png" });
   await p.click(".modal-footer button:has-text('Close')"); await p.waitForTimeout(300);
 
@@ -106,7 +109,7 @@ const CALLS = path.join(S, "scan-calls.log");
   // Many findings: paged
   await row(p, "29-apache").locator(".scan-cell__open").click(); await p.waitForSelector(".scan-finding");
   check("first 200 findings", await p.locator(".scan-finding").count() === 200);
-  await p.click(".scan-dialog__more"); await p.waitForTimeout(300);
+  await p.click(".scan-more"); await p.waitForTimeout(300);
   check("show more", await p.locator(".scan-finding").count() === 300);
   await p.click(".modal-footer button:has-text('Close')"); await p.waitForTimeout(300);
 

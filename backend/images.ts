@@ -263,3 +263,156 @@ export async function pruneImages(all: boolean): Promise<number> {
         throw new ValidationError(dockerError(e));
     }
 }
+
+/** One layer of an image, from docker image history */
+export interface ImageLayer {
+    /** Layer image ID, "<missing>" for layers built elsewhere */
+    id: string;
+    /** The Dockerfile step that made it */
+    createdBy: string;
+    /** ISO time */
+    createdAt: string;
+    sizeBytes: number;
+    comment: string;
+    /** DiffID of the file layer this step made (as in Trivy's findings), "" for steps without files or when unknown */
+    diffId: string;
+}
+
+export interface ImageDetails {
+    id: string;
+    tags: string[];
+    /** repo@sha256:… of the registry it came from */
+    digests: string[];
+    createdAt: string;
+    architecture: string;
+    os: string;
+    variant: string;
+    sizeBytes: number;
+    author: string;
+    entrypoint: string[];
+    cmd: string[];
+    workingDir: string;
+    user: string;
+    env: string[];
+    ports: string[];
+    volumes: string[];
+    labels: Record<string, string>;
+    /** Base first */
+    layers: ImageLayer[];
+    /** Filesystem layers (RootFS) */
+    layerCount: number;
+    users: ImageUser[];
+    update: boolean;
+}
+
+/**
+ * A Dockerfile step as docker history shows it, without the shell noise
+ * @param text CreatedBy
+ * @returns Step
+ */
+export function cleanStep(text: string): string {
+    return text
+        .replace(/^\/bin\/sh -c #\(nop\)\s*/, "")
+        .replace(/^\/bin\/sh -c\s+/, "RUN ")
+        .replace(/^\|\d+ (\S+=\S* )+\/bin\/sh -c\s+/, "RUN ")
+        .trim();
+}
+
+/** Steps that only change the config and make no file layer (WORKDIR sometimes does) */
+const CONFIG_ONLY = new Set([ "ENV", "CMD", "ENTRYPOINT", "LABEL", "EXPOSE", "USER", "ARG", "VOLUME", "STOPSIGNAL", "HEALTHCHECK", "SHELL", "ONBUILD", "MAINTAINER" ]);
+
+/**
+ * Which build steps made the image's file layers. docker image history
+ * doesn't say, so this guesses from the steps and keeps the guess only
+ * when it gives exactly as many layers as the image has.
+ * @param steps Build steps, base first: cleaned step and size
+ * @param diffIds The image's layers, base first (RootFS.Layers)
+ * @returns DiffID per step, "" for steps without one (all "" when no guess fits)
+ */
+export function layerDiffIds(steps: { createdBy: string; sizeBytes: number }[], diffIds: string[]): string[] {
+    const word = (step: string) => step.split(/\s/, 1)[0].toUpperCase();
+    const guesses = [
+        // Every step but config-only ones and unknown empty ones
+        steps.map(s => !CONFIG_ONLY.has(word(s.createdBy)) && word(s.createdBy) !== "WORKDIR" && (s.createdBy !== "" || s.sizeBytes > 0)),
+        // ... with WORKDIR
+        steps.map(s => !CONFIG_ONLY.has(word(s.createdBy)) && (s.createdBy !== "" || s.sizeBytes > 0)),
+        // Only steps with files
+        steps.map(s => s.sizeBytes > 0),
+    ];
+    const fit = guesses.find(guess => guess.filter(Boolean).length === diffIds.length);
+    if (!fit || diffIds.length === 0) {
+        return steps.map(() => "");
+    }
+    let next = 0;
+    return fit.map(made => made ? diffIds[next++] : "");
+}
+
+/**
+ * Everything about one image: config, layers, containers using it
+ * @param id Image ID or name
+ * @returns Details
+ */
+export async function imageDetails(id: string): Promise<ImageDetails> {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:/@-]*$/.test(id) || id.length > 512) {
+        throw new ValidationError("Not an image ID");
+    }
+    let inspect: Record<string, unknown>[];
+    try {
+        const res = await childProcessAsync.spawn("docker", [ "image", "inspect", id ], {
+            encoding: "utf-8",
+            maxBuffer: 32 * 1024 * 1024,
+        });
+        inspect = JSON.parse(res.stdout?.toString() || "[]");
+    } catch (e) {
+        inspect = [];
+    }
+    const obj = Array.isArray(inspect) ? inspect[0] : undefined;
+    if (!obj) {
+        throw new ValidationError("imageNotFound");
+    }
+    const imageId = String(obj.Id ?? id);
+    const [ history, users ] = await Promise.all([
+        dockerJSONLines([ "image", "history", "--no-trunc", "--format", "json", imageId ]).catch(() => []),
+        usersByImage().catch(() => new Map<string, ImageUser[]>()),
+    ]);
+    const config = (obj.Config ?? {}) as Record<string, unknown>;
+    const strings = (value: unknown) => Array.isArray(value) ? value.map(String) : [];
+    const keys = (value: unknown) => value && typeof value === "object" ? Object.keys(value).sort() : [];
+    const tags = strings(obj.RepoTags).sort();
+    const outdated = outdatedRefs();
+    const diffIds = strings((obj.RootFS as { Layers?: unknown } | undefined)?.Layers);
+    const layers = history.map(line => ({
+        id: String(line.ID ?? ""),
+        createdBy: cleanStep(String(line.CreatedBy ?? "")),
+        createdAt: dockerTime(String(line.CreatedAt ?? "")) || String(line.CreatedAt ?? ""),
+        sizeBytes: parseBytes(String(line.Size ?? "")),
+        comment: String(line.Comment ?? ""),
+        diffId: "",
+    })).reverse();
+    layerDiffIds(layers, diffIds).forEach((diffId, i) => {
+        layers[i].diffId = diffId;
+    });
+    return {
+        id: imageId,
+        tags,
+        digests: strings(obj.RepoDigests),
+        createdAt: String(obj.Created ?? ""),
+        architecture: String(obj.Architecture ?? ""),
+        os: String(obj.Os ?? ""),
+        variant: String(obj.Variant ?? ""),
+        sizeBytes: Number(obj.Size ?? 0),
+        author: String(obj.Author ?? ""),
+        entrypoint: strings(config.Entrypoint),
+        cmd: strings(config.Cmd),
+        workingDir: String(config.WorkingDir ?? ""),
+        user: String(config.User ?? ""),
+        env: strings(config.Env),
+        ports: keys(config.ExposedPorts),
+        volumes: keys(config.Volumes),
+        labels: Object.fromEntries(Object.entries((config.Labels ?? {}) as Record<string, unknown>).map(([ k, v ]) => [ k, String(v) ])),
+        layers,
+        layerCount: diffIds.length,
+        users: users.get(imageId) ?? [],
+        update: tags.some(tag => outdated.has(normalizeRef(tag))),
+    };
+}

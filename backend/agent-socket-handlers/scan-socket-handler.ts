@@ -2,7 +2,9 @@ import { AgentSocketHandler } from "../agent-socket-handler";
 import { HoutamaServer } from "../houtama-server";
 import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
-import { setScanSetting, VulnScanner } from "../scans";
+import { scanSettings, setScanSetting, VulnScanner } from "../scans";
+import { createSbomTicket, imagePackages, SBOM_FORMATS, searchPackages } from "../sbom";
+import type { SbomFormat } from "../sbom";
 
 /**
  * Vulnerability scans, per host (each agent scans its own images and keeps
@@ -83,6 +85,62 @@ export class ScanSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     overview: await VulnScanner.instance.securityOverview(),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // The packages of one image (from its latest scan)
+        agentSocket.on("imagePackages", async (id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof id !== "string" || id === "") {
+                    throw new ValidationError("Image ID must be a string");
+                }
+                callbackResult({
+                    ok: true,
+                    packages: await imagePackages(id),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Packages of all scanned images by name or purl ("name@version")
+        agentSocket.on("searchPackages", async (query : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof query !== "string" || query.length > 200) {
+                    throw new ValidationError("Search must be a string");
+                }
+                callbackResult({
+                    ok: true,
+                    ...await searchPackages(query),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Make an image's SBOM; answers with a ticket to download it over HTTP (sbom.ts)
+        agentSocket.on("sbomTicket", async (id : unknown, format : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof id !== "string" || !/^sha256:[A-Za-z0-9]+$/.test(id)) {
+                    throw new ValidationError("Image ID must be sha256:...");
+                }
+                if (typeof format !== "string" || !Object.hasOwn(SBOM_FORMATS, format)) {
+                    throw new ValidationError("Unknown SBOM format");
+                }
+                const settings = await scanSettings();
+                if (!settings.enabled) {
+                    throw new ValidationError("scansOff");
+                }
+                const scan = await VulnScanner.instance.imageScan(id);
+                callbackResult({
+                    ok: true,
+                    ...await createSbomTicket(id, scan?.ref ?? id, format as SbomFormat, settings.image),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

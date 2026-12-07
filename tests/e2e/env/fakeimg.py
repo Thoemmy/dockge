@@ -23,3 +23,45 @@ elif cmd == "prune":
         save([r for r in rows if r["ID"] in USED]); print("Total reclaimed space: 2.124GB")
     else:
         save([r for r in rows if r["Repository"] != "<none>"]); print("Total reclaimed space: 533.5MB")
+elif cmd in ("inspect", "history"):
+    ref = sys.argv[2]
+    match = [r for r in rows if r["ID"] == ref or f'{r["Repository"]}:{r["Tag"]}' == ref]
+    if not match:
+        if cmd == "inspect":
+            print("[]")
+        sys.stderr.write(f"Error response from daemon: No such image: {ref}\n"); sys.exit(1)
+    iid = match[0]["ID"]
+    tags = [f'{r["Repository"]}:{r["Tag"]}' for r in rows if r["ID"] == iid and r["Repository"] != "<none>"]
+    units = {"B": 1, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9}
+    num = "".join(c for c in match[0]["Size"] if c in "0123456789.")
+    size = int(float(num) * units[match[0]["Size"][len(num):]])
+    created = match[0]["CreatedAt"][:10] + "T" + match[0]["CreatedAt"][11:19] + "Z"
+    steps = [
+        ("/bin/sh -c #(nop) ADD file:6a1b2c3d in / ", size * 0.3),
+        ("/bin/sh -c #(nop)  CMD [\"bash\"]", 0),
+        ("/bin/sh -c apt-get update && apt-get install -y --no-install-recommends ca-certificates curl", size * 0.5),
+        ("ENV APP_HOME=/var/www/html", 0),
+        ("COPY entrypoint.sh /entrypoint.sh # buildkit", size * 0.2),
+        ("", 0),
+        ("ENTRYPOINT [\"/entrypoint.sh\"]", 0),
+    ]
+    if cmd == "history":
+        def human(n):
+            for u, f in (("GB", 1e9), ("MB", 1e6), ("kB", 1e3)):
+                if n >= f:
+                    return f"{n / f:.3g}{u}"
+            return f"{int(n)}B"
+        for i, (step, n) in reversed(list(enumerate(steps))):
+            print(json.dumps({"ID": iid if i == len(steps) - 1 else "<missing>", "CreatedBy": step, "CreatedAt": created,
+                              "Size": human(n), "Comment": "buildkit.dockerfile.v0" if i > 2 else ""}))
+    else:
+        print(json.dumps([{
+            "Id": iid, "RepoTags": tags,
+            "RepoDigests": [t.rsplit(":", 1)[0] + "@sha256:0123abcd" for t in tags[:1]],
+            "Created": created, "Author": "", "Architecture": "amd64", "Os": "linux", "Size": size,
+            "Config": {"User": "www-data", "WorkingDir": "/var/www/html", "Entrypoint": ["/entrypoint.sh"], "Cmd": ["apache2-foreground"],
+                       "Env": ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin", "APP_HOME=/var/www/html"],
+                       "ExposedPorts": {"80/tcp": {}}, "Volumes": {"/var/www/html": {}},
+                       "Labels": {"org.opencontainers.image.source": "https://example.com/app", "maintainer": "Example"}},
+            "RootFS": {"Type": "layers", "Layers": ["sha256:" + c * 64 for c in "123"]},
+        }]))

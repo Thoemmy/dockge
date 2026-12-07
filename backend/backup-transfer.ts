@@ -225,7 +225,7 @@ export class BackupTransferRouter extends Router {
  * @param res Response to the browser
  * @param route Route on the agent
  */
-async function relayDownload(endpoint: string, ticket: string, res: Response, route = "/api/volume-backups/download/") {
+export async function relayDownload(endpoint: string, ticket: string, res: Response, route = "/api/volume-backups/download/") {
     const base = await agentURL(endpoint);
     if (!base) {
         fail(res, 404, "Unknown agent");
