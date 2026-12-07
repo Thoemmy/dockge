@@ -89,6 +89,8 @@ for t in $SUITES; do
     [ "$t" = gitint ] && ./gitreset.sh > /dev/null 2>&1
     [ "$t" = auto ] && ./gitreset.sh > /dev/null 2>&1
     [ "$t" = networks ] && cp networks.seed networks.jsonl
+    # images removes the dangling images, signatures checks one
+    [ "$t" = signatures ] && cp images.seed images.jsonl
     out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "$E2E/suites/$t.js" 2>&1)
     code=$?
     echo "$out" > "$W/$t.log"
