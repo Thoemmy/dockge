@@ -42,6 +42,7 @@ import { compareVersions } from "compare-versions";
 import StackList from "../components/StackList.vue";
 import DkButton from "../components/ui/DkButton.vue";
 import { ALL_ENDPOINTS } from "../../../common/util-common";
+import { SETTINGS_PAGES } from "../components/settings/context";
 
 export default {
     components: {
@@ -123,7 +124,6 @@ export default {
                 "/images": "images",
                 "/volumes": "volumes",
                 "/networks": "networks",
-                "/git": "gitRepositories",
             };
             const page = Object.keys(titles).find(prefix => path.startsWith(prefix));
             if (page) {
@@ -143,7 +143,13 @@ export default {
                 ];
             }
             if (path.startsWith("/settings")) {
-                return [{ label: this.$t("Settings") }];
+                const key = path.split("/")[2];
+                const settingsPage = SETTINGS_PAGES.flatMap(group => group.pages).find(item => item.key === key);
+                return [
+                    { label: this.$t("Settings"),
+                        to: settingsPage ? "/settings" : undefined },
+                    ...(settingsPage ? [{ label: this.$t(settingsPage.title) }] : []),
+                ];
             }
             return [{ label: this.$t("home") }];
         },

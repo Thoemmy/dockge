@@ -21,7 +21,8 @@ export type ButtonVariant =
     | "warning"
     | "info"
     | "outline-primary"
-    | "outline-neutral";
+    | "outline-neutral"
+    | "outline-danger";
 </script>
 
 <script setup lang="ts">
@@ -76,6 +77,7 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
     "info": "btn-info",
     "outline-primary": "btn-outline-primary",
     "outline-neutral": "btn-outline-normal",
+    "outline-danger": "btn-outline-danger",
 };
 
 const isDisabled = computed(() => props.disabled || props.loading);

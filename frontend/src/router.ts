@@ -18,10 +18,12 @@ const Git = () => import("./pages/Git.vue");
 const Templates = () => import("./pages/Templates.vue");
 
 // Settings - Sub Pages
-import Appearance from "./components/settings/Appearance.vue";
 import General from "./components/settings/General.vue";
 const Security = () => import("./components/settings/Security.vue");
 const GlobalEnv = () => import("./components/settings/GlobalEnv.vue");
+const Hosts = () => import("./components/settings/Hosts.vue");
+const TemplateCatalogs = () => import("./components/settings/Templates.vue");
+const ImageUpdates = () => import("./components/settings/ImageUpdates.vue");
 import About from "./components/settings/About.vue";
 
 const routes = [
@@ -88,8 +90,10 @@ const routes = [
                         component: Templates,
                     },
                     {
+                        // Moved into the settings
                         path: "/git",
-                        component: Git,
+                        redirect: (to: { query: Record<string, unknown> }) => ({ path: "/settings/git",
+                            query: to.query }),
                     },
                     {
                         path: "/console",
@@ -108,12 +112,29 @@ const routes = [
                                 component: General,
                             },
                             {
+                                // Language and theme are on the general page now
                                 path: "appearance",
-                                component: Appearance,
+                                redirect: "/settings/general",
                             },
                             {
                                 path: "security",
                                 component: Security,
+                            },
+                            {
+                                path: "hosts",
+                                component: Hosts,
+                            },
+                            {
+                                path: "git",
+                                component: Git,
+                            },
+                            {
+                                path: "templates",
+                                component: TemplateCatalogs,
+                            },
+                            {
+                                path: "imageUpdates",
+                                component: ImageUpdates,
                             },
                             {
                                 path: "globalEnv",

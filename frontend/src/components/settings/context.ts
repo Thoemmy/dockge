@@ -10,8 +10,59 @@ export interface SettingsContext {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     readonly settings: Record<string, any>;
     readonly settingsLoaded: boolean;
-    /** Save the settings; `currentPassword` is only needed to disable auth */
+    /** Save all settings; `currentPassword` is only needed to disable auth */
     saveSettings(callback?: () => void, currentPassword?: string): void;
+    /**
+     * Save one setting at once (switches, choices), with a short "Saved"
+     * toast; on failure the old value comes back
+     * @returns Whether it was saved
+     */
+    saveSetting(key: string, value: boolean | number | string): Promise<boolean>;
 }
 
 export const SETTINGS_CONTEXT: InjectionKey<SettingsContext> = Symbol("dk-settings-context");
+
+/** The settings pages, in menu order, by group */
+export const SETTINGS_PAGES = [
+    { group: "settingsGroupPreferences",
+        pages: [
+            { key: "general",
+                title: "general",
+                icon: "sliders",
+                desc: "settingsGeneralDesc" },
+            { key: "security",
+                title: "Security",
+                icon: "key",
+                desc: "settingsSecurityDesc" },
+        ] },
+    { group: "settingsGroupServer",
+        pages: [
+            { key: "hosts",
+                title: "hostsAndAgents",
+                icon: "server",
+                desc: "settingsHostsDesc" },
+            { key: "git",
+                title: "gitRepositories",
+                icon: "code-branch",
+                desc: "gitIntro" },
+            { key: "templates",
+                title: "templateCatalogs",
+                icon: "shapes",
+                desc: "settingsTemplatesDesc" },
+            { key: "imageUpdates",
+                title: "imageUpdateChecks",
+                icon: "cloud-arrow-down",
+                desc: "settingsImageUpdatesDesc" },
+            { key: "globalEnv",
+                title: "GlobalEnv",
+                icon: "file-lines",
+                desc: "settingsGlobalEnvDesc" },
+        ] },
+    { group: "",
+        pages: [
+            { key: "about",
+                title: "About",
+                icon: "circle-info",
+                desc: "" },
+        ] },
+] as const;

@@ -1,5 +1,5 @@
 <template>
-    <DashPanel :title="$t('hostsAndAgents')">
+    <component :is="settings ? SettingsCard : DashPanel" v-bind="settings ? { flush: true, description: $t('hostsListDesc') } : {}" :title="settings ? $t('connectedHosts') : $t('hostsAndAgents')">
         <template #actions>
             <button type="button" class="hosts__add" @click="openAddDialog">
                 <font-awesome-icon icon="plus" aria-hidden="true" /> {{ $t("addAgent") }}
@@ -24,7 +24,7 @@
                 </template>
             </li>
         </ul>
-    </DashPanel>
+    </component>
 
     <!-- Add an agent -->
     <DkModal v-model="showAddDialog" :title="$t('addAgent')" :ok-title="$t('connect')" keep-open-on-ok :busy="connecting" @ok="addAgent">
@@ -72,6 +72,7 @@ import { computed, getCurrentInstance, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import DashPanel from "./DashPanel.vue";
 import DkModal from "../ui/DkModal.vue";
+import SettingsCard from "../settings/SettingsCard.vue";
 
 interface HostRow {
     endpoint: string;
@@ -84,8 +85,10 @@ interface HostRow {
 }
 
 const props = defineProps<{
-    /** Stacks per endpoint */
-    stackCounts: Record<string, number>;
+    /** Stacks per endpoint; counted from the stack lists when left out */
+    stackCounts?: Record<string, number>;
+    /** Shown as a card of the settings pages instead of the dashboard */
+    settings?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -95,7 +98,9 @@ const root = getCurrentInstance()?.proxy?.$root as any;
 const hostRows = computed<HostRow[]>(() => Object.entries(root.agentList as Record<string, { url: string; name: string }>)
     .map(([ endpoint, agent ]) => {
         const status = root.agentStatusList[endpoint] ?? "connecting";
-        const count = props.stackCounts[endpoint] ?? 0;
+        const count = props.stackCounts
+            ? props.stackCounts[endpoint] ?? 0
+            : Object.keys((endpoint === "" ? root.stackList : root.allAgentStackList[endpoint]?.stackList) ?? {}).length;
         return {
             endpoint,
             url: agent.url,
