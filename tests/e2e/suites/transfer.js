@@ -15,7 +15,12 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
   await p.waitForSelector(".volumes-table tbody tr");
   await p.locator("tr", { hasText: "old-wiki_data" }).locator(".volumes-table__backups").click();
-  await p.waitForSelector(".volume-backup"); await p.waitForTimeout(300);
+  await p.waitForSelector(".volume-backups__panel"); await p.waitForTimeout(800);
+  // A fresh run has no backups yet: make one to download
+  if (await p.$$eval(".volume-backup", x => x.length) === 0) {
+    await p.click(".volume-backups__panel button:has-text('Back up now')");
+  }
+  await p.waitForSelector(".volume-backup", { timeout: 20000 }); await p.waitForTimeout(300);
   const before = await p.$$eval(".volume-backup", x => x.length);
 
   // download the newest backup

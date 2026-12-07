@@ -1,0 +1,24 @@
+services:
+  app:
+    image: nextcloud:29-apache
+    restart: unless-stopped
+    ports:
+      - 8081:80
+    volumes:
+      - ./data:/var/www/html
+    environment:
+      - MYSQL_HOST=db
+    depends_on:
+      - db
+      - redis
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      - MARIADB_DATABASE=${DB_NAME}
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+x-dockge:
+  urls:
+    - http://cloud.home.lan

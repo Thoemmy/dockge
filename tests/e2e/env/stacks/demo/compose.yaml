@@ -1,0 +1,5 @@
+services:
+  web:
+    image: localhost:5055/nginx:alpine
+    ports:
+      - 8080:80

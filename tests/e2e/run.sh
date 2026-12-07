@@ -24,6 +24,10 @@ done
 for cmd in node python3 git; do
     command -v "$cmd" > /dev/null || { echo "$cmd is needed"; exit 2; }
 done
+if ! (cd "$E2E_REPO" && node -e 'process.exit(require("fs").existsSync(require("playwright").chromium.executablePath()) ? 0 : 1)') 2> /dev/null; then
+    echo "The Playwright browser is missing. Install it once with: npx playwright install chromium"
+    exit 2
+fi
 if (exec 3<> /dev/tcp/127.0.0.1/5001) 2> /dev/null; then
     echo "Port 5001 is in use. Stop the dev server (npm run dev) first."
     exit 2
@@ -47,7 +51,7 @@ sleep 1
 rm -rf "$W"
 mkdir -p "$W/dk-data"
 cp -r "$E2E/env/." "$W/"
-mv "$W/stacks" "$W/dk-stacks"
+mv "$W/stacks" "$W/dk-stacks" || { echo "The fixture stacks are missing from tests/e2e/env/stacks"; exit 1; }
 chmod +x "$W/fakebin/docker" "$W/gitreset.sh"
 cp "$W/images.seed" "$W/images.jsonl"
 cp "$W/networks.seed" "$W/networks.jsonl"

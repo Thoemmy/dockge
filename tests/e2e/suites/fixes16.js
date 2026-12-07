@@ -29,7 +29,12 @@ volumes:
 
   // 1. restore toast
   await p.locator("tr", { hasText: "old-wiki_data" }).locator(".volumes-table__backups").click();
-  await p.waitForSelector(".volume-backup"); await p.waitForTimeout(300);
+  await p.waitForSelector(".volume-backups__panel"); await p.waitForTimeout(800);
+  // A fresh run has no backups yet: make one to restore
+  if (await p.$$eval(".volume-backup", x => x.length) === 0) {
+    await p.click(".volume-backups__panel button:has-text('Back up now')");
+  }
+  await p.waitForSelector(".volume-backup", { timeout: 20000 }); await p.waitForTimeout(300);
   await p.click(".volume-backup >> nth=0 >> button:has-text('Restore')");
   await p.click(".volume-backup >> nth=0 >> .btn-danger:has-text('Restore')");
   await p.waitForSelector(".toast-success, .Vue-Toastification__toast--success", { timeout: 10000 });

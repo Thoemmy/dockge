@@ -19,10 +19,10 @@
                     <DkButton v-if="!mount.long" size="sm" variant="outline-neutral" icon="pen" :aria-label="$t('editMount', [ mount.target ])" :title="$t('edit')" @click="startEdit(index)" />
                     <DkButton size="sm" variant="outline-neutral" icon="times" :aria-label="$t('removeMount', [ mount.target ])" :title="$t('remove')" @click="remove(index)" />
                 </template>
-                <MountForm v-else v-model="draft" :volume-options="volumeOptions" :folder-options="folderOptions" @save="save" @cancel="editing = null" />
+                <MountForm v-else :model-value="draft" :volume-options="volumeOptions" :folder-options="folderOptions" @save="save" @cancel="editing = null" />
             </li>
         </ul>
-        <MountForm v-if="editing === -1" v-model="draft" :volume-options="volumeOptions" :folder-options="folderOptions" class="volume-picker__new" @save="save" @cancel="editing = null" />
+        <MountForm v-if="editing === -1" :model-value="draft" :volume-options="volumeOptions" :folder-options="folderOptions" class="volume-picker__new" @save="save" @cancel="editing = null" />
         <DkButton v-else size="sm" variant="outline-neutral" icon="plus" class="mt-2" @click="startAdd">{{ $t("addStorage") }}</DkButton>
     </div>
 </template>
