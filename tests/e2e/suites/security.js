@@ -20,7 +20,8 @@ const FEEDS = path.join(S, "feed-calls.log");
   const agent = (p, ...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
   const feedCalls = () => { try { return fs.readFileSync(FEEDS, "utf-8").trim().split("\n").filter(Boolean); } catch (e) { return []; } };
   const waitFor = async (fn, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise(r => setTimeout(r, 500)); } return false; };
-  fs.rmSync(FEEDS, { force: true });
+  // run.sh clears the log once per run: earlier suites may have loaded the feeds
+  const atStart = feedCalls().length;
 
   // Off: an empty state that leads to the settings
   const p = await login({ viewport: { width: 1440, height: 1000 } }, "/security");
@@ -29,7 +30,7 @@ const FEEDS = path.join(S, "feed-calls.log");
   await p.reload(); await p.waitForSelector(".security-empty"); await p.waitForTimeout(500);
   check("rail item active", (await p.getAttribute(".rail__item[href='/security']", "class")).includes("active"));
   check("off: empty state", (await p.innerText(".security-empty")).includes("Vulnerability scans are off"));
-  check("off: no feeds downloaded", feedCalls().length === 0, feedCalls());
+  check("off: no feeds downloaded", feedCalls().length === atStart, feedCalls().slice(atStart));
   await p.screenshot({ path: S + "/security-off.png" });
   await p.click(".security-empty a"); await p.waitForURL(/\/settings\/scans/);
   check("off: link opens the scan settings", p.url().includes("/settings/scans"));
@@ -41,7 +42,7 @@ const FEEDS = path.join(S, "feed-calls.log");
   check("scans finish", await waitFor(async () => { const s = (await agent(p, "scanStatus")).status; return !s.scanning && s.queued.length === 0; }));
   check("feeds loaded", await waitFor(async () => { const o = (await agent(p, "securityOverview")).overview; return !!o.feeds.kevUpdated && !!o.feeds.epssUpdated; }, 20000));
   const calls = feedCalls();
-  check("KEV downloaded once", calls.filter(c => c === "kev").length === 1, calls);
+  check("KEV downloaded once per run", calls.filter(c => c === "kev").length === 1, calls);
   const epss = calls.filter(c => c.startsWith("epss")).map(c => Number(c.split(" ")[1]));
   check("EPSS asked in batches of 50 at most", epss.length >= 7 && epss.every(n => n <= 50), epss);
   check("EPSS asked once per CVE", epss.reduce((a, n) => a + n, 0) === 305, epss);

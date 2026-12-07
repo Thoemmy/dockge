@@ -60,6 +60,7 @@ mv "$W/stacks" "$W/dk-stacks" || { echo "The fixture stacks are missing from tes
 chmod +x "$W/fakebin/docker" "$W/gitreset.sh"
 cp "$W/images.seed" "$W/images.jsonl"
 cp "$W/networks.seed" "$W/networks.jsonl"
+rm -f "$W/feed-calls.log"
 cp "$W/volumes.seed" "$W/volumes.jsonl"
 cp -r "$W/fakevols.seed" "$W/fakevols"
 if [[ " $SUITES " == *" arcane "* ]]; then
