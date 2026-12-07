@@ -64,6 +64,19 @@ export class TemplateSocketHandler extends SocketHandler {
                 }
             });
         };
+        // The list of catalogs, without loading one (Settings → Templates)
+        socket.on("templateCatalogs", async (callback : unknown) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    ...await catalogState(),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
         catalogEvent("addTemplateCatalog", url => addCatalog(server, url));
         catalogEvent("removeTemplateCatalog", removeCatalog);
         catalogEvent("selectTemplateCatalog", selectCatalog);

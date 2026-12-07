@@ -1,7 +1,7 @@
 <template>
     <div class="git-page">
         <header class="git-page__head">
-            <h1 class="dk-page-title git-page__title">{{ $t("gitRepositories") }}</h1>
+            <h1 v-if="!inSettings" class="dk-page-title git-page__title">{{ $t("gitRepositories") }}</h1>
             <HostPicker />
             <div class="git-page__actions">
                 <DkButton size="sm" variant="outline-neutral" icon="rotate" :loading="refreshing === 'all'" :disabled="!!refreshing || repos.length === 0" @click="refresh()">{{ $t("checkForChanges") }}</DkButton>
@@ -9,7 +9,7 @@
             </div>
         </header>
 
-        <p class="git-page__intro">{{ $t("gitIntro") }}</p>
+        <p v-if="!inSettings" class="git-page__intro">{{ $t("gitIntro") }}</p>
 
         <p v-if="loading && repos.length === 0" class="dk-panel dk-panel__empty">{{ $t("loading") }}</p>
         <p v-else-if="error" class="dk-panel dk-panel__empty">{{ error }}</p>
@@ -97,6 +97,8 @@ const route = useRoute();
 const root = getCurrentInstance()?.proxy?.$root as any;
 
 const endpoint = computed(() => hostFromRoute(route.query.host));
+/** Shown in Settings → Git repositories, under the settings page's own title */
+const inSettings = computed(() => route.path.startsWith("/settings"));
 const repos = ref<GitRepo[]>([]);
 const loading = ref(false);
 const error = ref("");

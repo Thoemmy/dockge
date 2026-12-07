@@ -26,7 +26,7 @@ export interface FilterTile {
     key: string;
     label: string;
     count: number | string;
-    sub: string;
+    sub?: string;
     /** Colours the figure when it needs a look */
     tone?: "" | "warning" | "accent";
 }

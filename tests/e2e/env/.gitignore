@@ -1,0 +1,4 @@
+# The root .gitignore leaves out folders named stacks and data; these are test fixtures
+!stacks/
+!data/
+!.env

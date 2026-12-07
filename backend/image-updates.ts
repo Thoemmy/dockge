@@ -5,7 +5,8 @@
  * its tag now is compared with the digests of the local image. The registry
  * is asked with a HEAD request for the manifest, with an anonymous token
  * where the registry wants one; Docker Hub doesn't count those requests
- * towards its pull limit. Runs every 6 hours, and on request.
+ * towards its pull limit. Runs every few hours (Settings → Image updates:
+ * on or off, 1, 6, 12 or 24 hours; default every 6), and on request.
  */
 import childProcessAsync from "promisify-child-process";
 import { parse as parseYAML } from "yaml";
@@ -14,6 +15,7 @@ import { log } from "./log";
 import { Stack } from "./stack";
 import { HoutamaServer } from "./houtama-server";
 import { envsubstYAML } from "../common/util-common";
+import { Settings } from "./settings";
 
 /** update: a newer image is out; current: up to date; unknown: can't tell (local build, pinned digest, no registry digest); error: the registry didn't answer */
 export type ImageStatus = "update" | "current" | "unknown" | "error";
@@ -49,7 +51,22 @@ export interface ImageRef {
     pinned: boolean;
 }
 
-const INTERVAL = 6 * 60 * 60 * 1000;
+/** How often the image check may run, in hours; the default */
+export const IMAGE_CHECK_HOURS = [ 1, 6, 12, 24 ];
+const DEFAULT_CHECK_HOURS = 6;
+
+/**
+ * The image check settings of this host
+ * @returns Whether the check runs on its own, and every how many hours
+ */
+export async function imageCheckSettings(): Promise<{ enabled: boolean; hours: number }> {
+    const enabled = await Settings.get("imageUpdateCheck");
+    const hours = Number(await Settings.get("imageUpdateHours"));
+    return {
+        enabled: enabled !== false,
+        hours: IMAGE_CHECK_HOURS.includes(hours) ? hours : DEFAULT_CHECK_HOURS,
+    };
+}
 const FIRST_CHECK_DELAY = 2 * 60 * 1000;
 const CONCURRENCY = 3;
 const TIMEOUT = 15_000;
@@ -266,17 +283,41 @@ export class ImageUpdateChecker {
     protected stacks: Record<string, { service: string; image: string }[]> = {};
     protected checkedAt: string | null = null;
     protected running: Promise<void> | null = null;
+    protected timer: NodeJS.Timeout | null = null;
 
     constructor(protected server: HoutamaServer) {
         ImageUpdateChecker.instance = this;
     }
 
-    /** Check now and then every 6 hours */
+    /** Check soon after start, then as often as the settings say */
     start() {
-        setTimeout(() => {
-            this.check().catch(e => log.warn("imageUpdates", e));
-            setInterval(() => this.check().catch(e => log.warn("imageUpdates", e)), INTERVAL);
-        }, FIRST_CHECK_DELAY);
+        this.schedule(FIRST_CHECK_DELAY);
+    }
+
+    /**
+     * Plan the next check; after the settings changed, call without a delay
+     * to plan it from the last check
+     * @param delay Milliseconds until the check, instead of the interval
+     */
+    async schedule(delay?: number) {
+        if (this.timer) {
+            clearTimeout(this.timer);
+            this.timer = null;
+        }
+        const { enabled, hours } = await imageCheckSettings();
+        if (!enabled) {
+            return;
+        }
+        if (delay === undefined) {
+            const last = this.checkedAt ? Date.parse(this.checkedAt) : Date.now();
+            delay = Math.max(FIRST_CHECK_DELAY, last + hours * 3600000 - Date.now());
+        }
+        this.timer = setTimeout(() => {
+            this.timer = null;
+            this.check()
+                .catch(e => log.warn("imageUpdates", e))
+                .finally(() => this.schedule(hours * 3600000));
+        }, delay);
     }
 
     /**

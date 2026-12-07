@@ -9,13 +9,13 @@
                         <option v-for="item in catalogs" :key="item.url" :value="item.url">{{ item.name }}</option>
                     </select>
                     <span v-if="catalog">{{ $t("timeAgo", [ ago(catalog.fetchedAt) ]) }}</span>
-                    <button type="button" class="templates-page__link" @click="openCatalog">{{ $t("manageCatalogs") }}</button>
+                    <router-link to="/settings/templates" class="templates-page__link">{{ $t("manageCatalogs") }}</router-link>
                 </div>
             </div>
             <HostPicker />
         </header>
 
-        <FilterTiles v-model="group" :tiles="tiles" :aria-label="$t('filterTemplates')" />
+        <FilterTiles v-model="group" :tiles="tiles" :ariaLabel="$t('filterTemplates')" />
 
         <section class="dk-panel" aria-labelledby="templates-title">
             <header class="dk-panel__head templates-toolbar">
@@ -35,7 +35,7 @@
             <p v-if="loading && !catalog" class="dk-panel__empty">{{ $t("loadingTemplates") }}</p>
             <div v-else-if="error && !catalog" class="dk-panel__empty templates-error">
                 <p class="mb-2">{{ error }}</p>
-                <DkButton size="sm" variant="outline-neutral" @click="openCatalog">{{ $t("manageCatalogs") }}</DkButton>
+                <DkButton size="sm" variant="outline-neutral" to="/settings/templates">{{ $t("manageCatalogs") }}</DkButton>
                 <DkButton v-if="active !== DEFAULT_CATALOG" size="sm" variant="outline-neutral" :disabled="switching" @click="active = DEFAULT_CATALOG; switchCatalog()">{{ $t("useDefaultCatalog") }}</DkButton>
             </div>
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ $t("noMatchingTemplates") }}</p>
@@ -62,33 +62,6 @@
         </section>
 
         <TemplateDialog v-if="selected" :summary="selected" :endpoint="endpoint" @close="selected = null" />
-
-        <DkModal v-model="showCatalog" :title="$t('templateCatalogs')" size="lg">
-            <ul class="catalog-list">
-                <li v-for="item in catalogs" :key="item.url" class="catalog-list__item" :data-catalog="item.url">
-                    <span class="catalog-list__text">
-                        <span class="catalog-list__name">{{ item.name }}</span>
-                        <span class="catalog-list__url">{{ item.url }}</span>
-                    </span>
-                    <span v-if="item.url === active" class="catalog-list__tag">{{ $t("catalogShown") }}</span>
-                    <DkButton v-else size="sm" variant="outline-neutral" :disabled="switching" @click="active = item.url; switchCatalog()">{{ $t("showCatalog") }}</DkButton>
-                    <span v-if="item.isDefault" class="catalog-list__tag">{{ $t("catalogDefault") }}</span>
-                    <DkButton v-else size="sm" variant="outline-neutral" icon="trash" :title="$t('removeCatalog')" :aria-label="$t('removeCatalogNamed', [ item.name ])" @click="removeCatalog(item.url)" />
-                </li>
-            </ul>
-            <form class="catalog-add" @submit.prevent="addCatalog">
-                <label for="catalog-url" class="form-label">{{ $t("addCatalog") }}</label>
-                <div class="catalog-add__row">
-                    <input id="catalog-url" v-model="catalogInput" type="url" class="form-control" placeholder="https://…/templates.json" autocomplete="off" spellcheck="false" required>
-                    <DkButton type="submit" class="catalog-add__submit" :disabled="!catalogInput.trim()" :loading="savingCatalog">{{ $t("add") }}</DkButton>
-                </div>
-                <p v-if="catalogError" class="catalog-add__error" role="alert">{{ catalogError }}</p>
-                <p class="form-text mb-0">{{ $t("catalogURLHint") }}</p>
-            </form>
-            <template #footer>
-                <DkButton variant="outline-neutral" @click="showCatalog = false">{{ $t("Close") }}</DkButton>
-            </template>
-        </DkModal>
     </div>
 </template>
 
@@ -101,7 +74,6 @@ import { computed, getCurrentInstance, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import DkButton from "../components/ui/DkButton.vue";
-import DkModal from "../components/ui/DkModal.vue";
 import HostPicker, { hostFromRoute } from "../components/HostPicker.vue";
 import FilterTiles from "../components/FilterTiles.vue";
 import TemplateLogo from "../components/templates/TemplateLogo.vue";
@@ -222,19 +194,6 @@ const shown = computed(() => {
 
 const visible = computed(() => shown.value.slice(0, limit.value));
 
-// Catalogs
-const showCatalog = ref(false);
-const catalogInput = ref("");
-const catalogError = ref("");
-const savingCatalog = ref(false);
-
-/** Open the catalogs dialog */
-function openCatalog() {
-    catalogInput.value = "";
-    catalogError.value = "";
-    showCatalog.value = true;
-}
-
 /** Show the catalog chosen in `active` */
 function switchCatalog() {
     switching.value = true;
@@ -248,44 +207,6 @@ function switchCatalog() {
         catalog.value = null;
         error.value = "";
         load();
-    });
-}
-
-/** Add the URL of the dialog: the server loads it once, then shows it */
-function addCatalog() {
-    savingCatalog.value = true;
-    catalogError.value = "";
-    root.getSocket().emit("addTemplateCatalog", catalogInput.value.trim(), (res: CatalogState & { ok: boolean; msg?: string }) => {
-        savingCatalog.value = false;
-        if (!res.ok) {
-            catalogError.value = res.msg ?? t("loadFailed");
-            return;
-        }
-        takeState(res);
-        catalogInput.value = "";
-        catalog.value = null;
-        error.value = "";
-        load();
-    });
-}
-
-/**
- * Take a catalog off the list
- * @param url Catalog URL
- */
-function removeCatalog(url: string) {
-    const wasShown = url === active.value;
-    root.getSocket().emit("removeTemplateCatalog", url, (res: CatalogState & { ok: boolean; msg?: string }) => {
-        if (!res.ok) {
-            root.toastRes(res);
-            return;
-        }
-        takeState(res);
-        if (wasShown) {
-            catalog.value = null;
-            error.value = "";
-            load();
-        }
     });
 }
 </script>
@@ -437,69 +358,6 @@ function removeCatalog(url: string) {
     padding: 0 5px;
     border: 1px solid var(--dk-color-border);
     border-radius: var(--dk-radius-xs);
-}
-
-.catalog-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--dk-space-2);
-    margin: 0 0 var(--dk-space-4);
-    padding: 0;
-    list-style: none;
-}
-
-.catalog-list__item {
-    display: flex;
-    align-items: center;
-    gap: var(--dk-space-2);
-    padding: var(--dk-space-2) var(--dk-space-3);
-    border: 1px solid var(--dk-color-border);
-    border-radius: var(--dk-radius-sm);
-}
-
-.catalog-list__text {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.catalog-list__name {
-    color: var(--dk-color-text-strong);
-    font-weight: 600;
-}
-
-.catalog-list__url {
-    overflow: hidden;
-    color: var(--dk-color-text-muted);
-    font-size: var(--dk-font-size-xs);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.catalog-list__tag {
-    flex: none;
-    padding: 1px 6px;
-    border: 1px solid var(--dk-color-border);
-    border-radius: var(--dk-radius-xs);
-    color: var(--dk-color-text-muted);
-    font-size: var(--dk-font-size-xs);
-}
-
-.catalog-add__row {
-    display: flex;
-    gap: var(--dk-space-2);
-}
-
-.catalog-add__submit {
-    flex: none;
-    white-space: nowrap;
-}
-
-.catalog-add__error {
-    margin: var(--dk-space-2) 0 0;
-    color: var(--dk-color-status-exited);
-    font-size: var(--dk-font-size-sm);
 }
 
 .templates-error {

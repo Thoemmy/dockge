@@ -1,0 +1,5 @@
+services:
+  jellyfin:
+    image: ${REG}/jellyfin:latest
+  worker:
+    image: ${REG}/jellyfin:latest

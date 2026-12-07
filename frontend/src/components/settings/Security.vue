@@ -1,95 +1,48 @@
 <template>
     <div>
-        <div v-if="settingsLoaded" class="my-4">
-            <!-- Change Password -->
-            <template v-if="!settings.disableAuth">
-                <p>
-                    {{ $t("Current User") }}: <strong>{{ $root.username }}</strong>
-                    <button v-if="! settings.disableAuth" id="logout-btn" class="btn btn-danger ms-4 me-2 mb-2" @click="$root.logout">{{ $t("Logout") }}</button>
-                </p>
+        <SettingsCard v-if="!settings.disableAuth" :title="$t('settingsAccount')">
+            <SettingsRow :label="$t('Current User')">
+                <span class="security-user"><font-awesome-icon icon="user" aria-hidden="true" /> {{ $root.username }}</span>
+                <DkButton id="logout-btn" variant="outline-neutral" icon="sign-out-alt" @click="$root.logout">{{ $t("Logout") }}</DkButton>
+            </SettingsRow>
+        </SettingsCard>
 
-                <h5 class="my-4 settings-subheading">{{ $t("Change Password") }}</h5>
-                <form class="mb-3" @submit.prevent="savePassword">
-                    <div class="mb-3">
-                        <label for="current-password" class="form-label">
-                            {{ $t("Current Password") }}
-                        </label>
-                        <input
-                            id="current-password"
-                            v-model="password.currentPassword"
-                            type="password"
-                            class="form-control"
-                            autocomplete="current-password"
-                            required
-                        />
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="new-password" class="form-label">
-                            {{ $t("New Password") }}
-                        </label>
-                        <input
-                            id="new-password"
-                            v-model="password.newPassword"
-                            type="password"
-                            class="form-control"
-                            autocomplete="new-password"
-                            required
-                        />
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="repeat-new-password" class="form-label">
-                            {{ $t("Repeat New Password") }}
-                        </label>
+        <SettingsCard v-if="settingsLoaded && !settings.disableAuth" :title="$t('Change Password')" :description="$t('changePasswordDesc')">
+            <form class="security-password" autocomplete="off" @submit.prevent="savePassword">
+                <SettingsRow :label="$t('Current Password')" html-for="current-password">
+                    <input id="current-password" v-model="password.currentPassword" type="password" class="form-control security-input" autocomplete="current-password" required>
+                </SettingsRow>
+                <SettingsRow :label="$t('New Password')" html-for="new-password">
+                    <input id="new-password" v-model="password.newPassword" type="password" class="form-control security-input" autocomplete="new-password" required>
+                </SettingsRow>
+                <SettingsRow :label="$t('Repeat New Password')" html-for="repeat-new-password">
+                    <div class="security-field">
                         <input
                             id="repeat-new-password"
                             v-model="password.repeatNewPassword"
                             type="password"
-                            class="form-control"
+                            class="form-control security-input"
                             :class="{ 'is-invalid': invalidPassword }"
                             autocomplete="new-password"
+                            :aria-invalid="invalidPassword"
+                            aria-describedby="password-mismatch"
                             required
-                        />
-                        <div class="invalid-feedback">
-                            {{ $t("passwordNotMatchMsg") }}
-                        </div>
+                        >
+                        <div v-if="invalidPassword" id="password-mismatch" class="invalid-feedback d-block">{{ $t("passwordNotMatchMsg") }}</div>
                     </div>
-
-                    <div>
-                        <button class="btn btn-primary" type="submit">
-                            {{ $t("Update Password") }}
-                        </button>
-                    </div>
-                </form>
-            </template>
-
-            <!-- TODO: Hidden for now -->
-            <div v-if="! settings.disableAuth && false" class="mt-5 mb-3">
-                <h5 class="my-4 settings-subheading">
-                    {{ $t("Two Factor Authentication") }}
-                </h5>
-                <div class="mb-4">
-                    <button
-                        class="btn btn-primary me-2"
-                        type="button"
-                        @click="$refs.TwoFADialog.show()"
-                    >
-                        {{ $t("2FA Settings") }}
-                    </button>
+                </SettingsRow>
+                <div class="security-actions">
+                    <DkButton type="submit" variant="primary">{{ $t("Update Password") }}</DkButton>
                 </div>
-            </div>
+            </form>
+        </SettingsCard>
 
-            <div class="my-4">
-                <!-- Advanced -->
-                <h5 class="my-4 settings-subheading">{{ $t("Advanced") }}</h5>
-
-                <div class="mb-4">
-                    <button v-if="settings.disableAuth" id="enableAuth-btn" class="btn btn-outline-primary me-2 mb-2" @click="enableAuth">{{ $t("Enable Auth") }}</button>
-                    <button v-if="! settings.disableAuth" id="disableAuth-btn" class="btn btn-primary me-2 mb-2" @click="confirmDisableAuth">{{ $t("Disable Auth") }}</button>
-                </div>
-            </div>
-        </div>
+        <SettingsCard v-if="settingsLoaded" :title="$t('settingsAuthentication')" danger>
+            <SettingsRow :label="settings.disableAuth ? $t('authDisabledTitle') : $t('authEnabledTitle')" :hint="settings.disableAuth ? $t('authDisabledHint') : $t('authEnabledHint')">
+                <DkButton v-if="settings.disableAuth" id="enableAuth-btn" variant="primary" icon="lock" @click="enableAuth">{{ $t("Enable Auth") }}</DkButton>
+                <DkButton v-else id="disableAuth-btn" variant="outline-danger" @click="confirmDisableAuth">{{ $t("Disable Auth") }}</DkButton>
+            </SettingsRow>
+        </SettingsCard>
 
         <TwoFADialog ref="TwoFADialog" />
 
@@ -128,11 +81,17 @@
 import { SETTINGS_CONTEXT } from "./context";
 import Confirm from "../../components/Confirm.vue";
 import TwoFADialog from "../../components/TwoFADialog.vue";
+import SettingsCard from "./SettingsCard.vue";
+import SettingsRow from "./SettingsRow.vue";
+import DkButton from "../ui/DkButton.vue";
 
 export default {
     components: {
         Confirm,
-        TwoFADialog
+        TwoFADialog,
+        SettingsCard,
+        SettingsRow,
+        DkButton,
     },
     inject: {
         settingsContext: { from: SETTINGS_CONTEXT },
@@ -215,3 +174,26 @@ export default {
     },
 };
 </script>
+
+<style scoped lang="scss">
+.security-user {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    margin-right: var(--dk-space-2);
+    color: var(--dk-color-text-strong);
+    font-weight: 500;
+}
+
+.security-input,
+.security-field {
+    width: 260px;
+    max-width: 100%;
+}
+
+.security-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 0 var(--dk-space-3);
+}
+</style>

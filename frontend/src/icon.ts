@@ -77,9 +77,15 @@ import {
     faSort, faSortUp, faSortDown, faBroom, faCubes,
     faCodeBranch, faFileImport, faKey, faLinkSlash, faShapes,
     faFolderPlus, faFileCirclePlus, faFloppyDisk, faICursor,
+    faSun, faMoon, faCircleHalfStroke, faLock, faUser,
 } from "@fortawesome/free-solid-svg-icons";
 
 library.add(
+    faSun,
+    faMoon,
+    faCircleHalfStroke,
+    faLock,
+    faUser,
     faShapes,
     faCodeBranch,
     faFileImport,

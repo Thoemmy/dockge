@@ -9,6 +9,7 @@ import { generatePasswordHash, needRehashPassword, shake256, SHAKE256_LENGTH, ve
 import { User } from "../models/user";
 import {
     callbackError,
+    callbackResult,
     checkLogin,
     HoutamaSocket,
     doubleCheckPassword,
@@ -18,6 +19,7 @@ import {
 import { passwordStrength } from "check-password-strength";
 import jwt from "jsonwebtoken";
 import { Settings } from "../settings";
+import { IMAGE_CHECK_HOURS, ImageUpdateChecker } from "../image-updates";
 import fs, { promises as fsAsync } from "fs";
 import path from "path";
 
@@ -262,6 +264,33 @@ export class MainSocketHandler extends SocketHandler {
                         msg: e.message,
                     });
                 }
+            }
+        });
+
+        // One setting, saved as soon as it changes (Settings pages)
+        socket.on("setSetting", async (key : unknown, value : unknown, callback : unknown) => {
+            try {
+                checkLogin(socket);
+                const valid: Record<string, (v: unknown) => boolean> = {
+                    checkUpdate: v => typeof v === "boolean",
+                    checkBeta: v => typeof v === "boolean",
+                    primaryHostname: v => typeof v === "string" && v.length <= 255,
+                    imageUpdateCheck: v => typeof v === "boolean",
+                    imageUpdateHours: v => typeof v === "number" && IMAGE_CHECK_HOURS.includes(v),
+                };
+                if (typeof key !== "string" || !Object.hasOwn(valid, key) || !valid[key](value)) {
+                    throw new ValidationError("Invalid setting");
+                }
+                await Settings.set(key, typeof value === "string" ? value.trim() : value as boolean | number, "general");
+                if (key === "imageUpdateCheck" || key === "imageUpdateHours") {
+                    await ImageUpdateChecker.instance?.schedule();
+                }
+                if (key === "checkUpdate" || key === "checkBeta") {
+                    server.sendInfo(socket);
+                }
+                callbackResult({ ok: true }, callback);
+            } catch (e) {
+                callbackError(e, callback);
             }
         });
 

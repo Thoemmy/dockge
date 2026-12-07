@@ -1,54 +1,42 @@
 <template>
-    <div>
-        <router-link v-if="$root.isMobile && currentPage" to="/settings" class="mobile-back">
-            <font-awesome-icon icon="chevron-left" /> {{ $t("Settings") }}
-        </router-link>
-        <header v-show="show" class="dk-page-head">
+    <div class="settings">
+        <header v-if="!$root.isMobile || !page" class="dk-page-head">
             <h1 class="dk-page-title">{{ $t("Settings") }}</h1>
         </header>
+        <router-link v-else to="/settings" class="settings__back">
+            <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("Settings") }}
+        </router-link>
 
-        <div class="shadow-box shadow-box-settings">
-            <div class="row">
-                <div v-if="showSubMenu" class="settings-menu col-lg-3 col-md-5">
-                    <router-link
-                        v-for="(item, key) in subMenus"
-                        :key="key"
-                        :to="`/settings/${key}`"
-                    >
-                        <div class="menu-item">
-                            {{ item.title }}
-                        </div>
+        <div class="settings__layout">
+            <nav v-if="!$root.isMobile || !page" class="settings__nav" :aria-label="$t('Settings')">
+                <div v-for="group in SETTINGS_PAGES" :key="group.group" class="settings__group">
+                    <h2 v-if="group.group" class="settings__group-title">{{ $t(group.group) }}</h2>
+                    <router-link v-for="item in group.pages" :key="item.key" :to="`/settings/${item.key}`" class="settings__link">
+                        <font-awesome-icon :icon="item.icon" fixed-width aria-hidden="true" class="settings__icon" />
+                        <span>{{ $t(item.title) }}</span>
+                        <font-awesome-icon v-if="$root.isMobile" icon="chevron-right" aria-hidden="true" class="settings__chevron" />
                     </router-link>
+                </div>
+                <button v-if="$root.isMobile && $root.loggedIn && $root.socketIO.token !== 'autoLogin'" type="button" class="settings__link settings__logout" @click="$root.logout">
+                    <font-awesome-icon icon="sign-out-alt" fixed-width aria-hidden="true" class="settings__icon" />
+                    <span>{{ $t("Logout") }}</span>
+                </button>
+            </nav>
 
-                    <!-- Logout Button -->
-                    <a v-if="$root.isMobile && $root.loggedIn && $root.socketIO.token !== 'autoLogin'" class="logout" @click.prevent="$root.logout">
-                        <div class="menu-item">
-                            <font-awesome-icon icon="sign-out-alt" />
-                            {{ $t("Logout") }}
-                        </div>
-                    </a>
-                </div>
-                <div class="settings-content col-lg-9 col-md-7">
-                    <div v-if="currentPage" class="settings-content-header">
-                        {{ subMenus[currentPage].title }}
-                    </div>
-                    <div class="mx-3">
-                        <router-view v-slot="{ Component }">
-                            <transition name="slide-fade" appear>
-                                <component :is="Component" />
-                            </transition>
-                        </router-view>
-                    </div>
-                </div>
-            </div>
+            <main v-if="page" class="settings__content">
+                <header class="settings__page-head">
+                    <h2 class="settings__page-title">{{ $t(page.title) }}</h2>
+                    <p v-if="page.desc" class="settings__page-desc">{{ $t(page.desc) }}</p>
+                </header>
+                <router-view />
+            </main>
         </div>
     </div>
 </template>
 
 <script>
 import { computed, reactive } from "vue";
-import { useRoute } from "vue-router";
-import { SETTINGS_CONTEXT } from "../components/settings/context";
+import { SETTINGS_CONTEXT, SETTINGS_PAGES } from "../components/settings/context";
 
 export default {
 
@@ -59,76 +47,45 @@ export default {
                 settings: computed(() => this.settings),
                 settingsLoaded: computed(() => this.settingsLoaded),
                 saveSettings: (callback, currentPassword) => this.saveSettings(callback, currentPassword),
+                saveSetting: (key, value) => this.saveSetting(key, value),
             }),
         };
     },
     data() {
         return {
-            show: true,
+            SETTINGS_PAGES,
             settings: {},
             settingsLoaded: false,
         };
     },
 
     computed: {
-        currentPage() {
-            let pathSplit = useRoute().path.split("/");
-            let pathEnd = pathSplit[pathSplit.length - 1];
-            if (!pathEnd || pathEnd === "settings") {
-                return null;
-            }
-            return pathEnd;
-        },
-
-        showSubMenu() {
-            if (this.$root.isMobile) {
-                return !this.currentPage;
-            } else {
-                return true;
-            }
-        },
-
-        subMenus() {
-            return {
-                general: {
-                    title: this.$t("general"),
-                },
-                appearance: {
-                    title: this.$t("Appearance"),
-                },
-                security: {
-                    title: this.$t("Security"),
-                },
-                globalEnv: {
-                    title: this.$t("GlobalEnv"),
-                },
-                about: {
-                    title: this.$t("About"),
-                },
-            };
+        /** The page shown, from the route */
+        page() {
+            const key = this.$route.path.split("/")[2];
+            return SETTINGS_PAGES.flatMap(group => group.pages).find(item => item.key === key) ?? null;
         },
     },
 
     watch: {
         "$root.isMobile"() {
-            this.loadGeneralPage();
-        }
+            this.openFirstPage();
+        },
+        "$route.path"() {
+            this.openFirstPage();
+        },
     },
 
     mounted() {
         this.loadSettings();
-        this.loadGeneralPage();
+        this.openFirstPage();
     },
 
     methods: {
-
-        /**
-         * Load the general settings page
-         * For desktop only, on mobile do nothing
-         */
-        loadGeneralPage() {
-            if (!this.currentPage && !this.$root.isMobile) {
-                this.$router.push("/settings/appearance");
+        /** On a computer /settings opens the first page; on a phone it shows the list */
+        openFirstPage() {
+            if (!this.page && !this.$root.isMobile && this.$route.path.replace(/\/$/, "") === "/settings") {
+                this.$router.replace("/settings/general");
             }
         },
 
@@ -139,124 +96,173 @@ export default {
                 if (this.settings.checkUpdate === undefined) {
                     this.settings.checkUpdate = true;
                 }
+                if (this.settings.imageUpdateCheck === undefined) {
+                    this.settings.imageUpdateCheck = true;
+                }
+                if (!this.settings.imageUpdateHours) {
+                    this.settings.imageUpdateHours = 6;
+                }
                 this.settingsLoaded = true;
             });
         },
 
         /**
-         * Callback for saving settings
-         * @callback saveSettingsCB
-         * @param {Object} res Result of operation
-         */
-
-        /**
-         * Save Settings
-         * @param {saveSettingsCB} [callback]
-         * @param {string} [currentPassword] Only need for disableAuth to true
+         * Save all settings
+         * @param {Function} [callback] After saving
+         * @param {string} [currentPassword] Only needed to disable auth
          */
         saveSettings(callback, currentPassword) {
-            let valid = this.validateSettings();
-            if (valid.success) {
-                this.$root.getSocket().emit("setSettings", this.settings, currentPassword, (res) => {
-                    this.$root.toastRes(res);
-                    this.loadSettings();
-
-                    if (callback) {
-                        callback();
-                    }
-                });
-            } else {
-                this.$root.toastError(valid.msg);
-            }
+            this.$root.getSocket().emit("setSettings", this.settings, currentPassword, (res) => {
+                this.$root.toastRes(res);
+                this.loadSettings();
+                if (callback) {
+                    callback();
+                }
+            });
         },
 
         /**
-         * Ensure settings are valid
-         * @returns {Object} Contains success state and error msg
+         * Save one setting at once
+         * @param {string} key Setting
+         * @param {boolean|number|string} value New value
+         * @returns {Promise<boolean>} Whether it was saved
          */
-        validateSettings() {
-            if (this.settings.keepDataPeriodDays < 0) {
-                return {
-                    success: false,
-                    msg: this.$t("dataRetentionTimeError"),
-                };
-            }
-            return {
-                success: true,
-                msg: "",
-            };
+        saveSetting(key, value) {
+            const old = this.settings[key];
+            this.settings[key] = value;
+            return new Promise((resolve) => {
+                this.$root.getSocket().emit("setSetting", key, value, (res) => {
+                    if (res.ok) {
+                        this.$root.toastSuccess("Saved");
+                    } else {
+                        this.settings[key] = old;
+                        this.$root.toastRes(res);
+                    }
+                    resolve(res.ok);
+                });
+            });
         },
     }
 };
 </script>
 
 <style lang="scss" scoped>
-.mobile-back {
+.settings__back {
     display: inline-flex;
     align-items: center;
     gap: var(--dk-space-1);
-    margin-bottom: var(--dk-space-2);
+    margin-bottom: var(--dk-space-3);
     text-decoration: none;
 }
 
-.shadow-box-settings {
-    padding: 20px;
-    min-height: calc(100vh - 155px);
+.settings__layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--dk-space-6, 32px);
+    align-items: start;
 }
 
-footer {
-    color: #aaa;
-    font-size: 13px;
-    margin-top: 20px;
-    padding-bottom: 30px;
-    text-align: center;
+.settings__nav {
+    position: sticky;
+    top: var(--dk-space-4);
 }
 
-.settings-menu {
-    a {
-        text-decoration: none !important;
-    }
+.settings__group + .settings__group {
+    margin-top: var(--dk-space-4);
+}
 
-    .menu-item {
-        border-radius: var(--dk-radius-md);
-        margin: 0.5em;
-        padding: 0.7em 1em;
-        cursor: pointer;
-        border-left-width: 0;
-        transition: all ease-in-out 0.1s;
-    }
+.settings__group-title {
+    margin: 0 0 var(--dk-space-1);
+    padding: 0 var(--dk-space-3);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
 
-    .menu-item:hover {
+.settings__link {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    width: 100%;
+    padding: 7px var(--dk-space-3);
+    border: 0;
+    border-radius: var(--dk-radius-sm);
+    background: transparent;
+    color: var(--dk-color-text);
+    text-align: left;
+    text-decoration: none;
+
+    &:hover {
         background: var(--dk-color-menu-active);
+        color: var(--dk-color-text-strong);
     }
 
-    .active .menu-item {
+    &.active {
         background: var(--dk-color-menu-active);
-        border-left: 4px solid var(--dk-color-accent);
-        border-top-left-radius: 0;
-        border-bottom-left-radius: 0;
-    }
-}
+        color: var(--dk-color-text-strong);
+        font-weight: 500;
 
-.settings-content {
-    .settings-content-header {
-        width: calc(100% + 20px);
-        background: var(--dk-color-surface-header);
-        border-bottom: var(--dk-border-width-header) solid var(--dk-color-header-border);
-        border-radius: 0 var(--dk-radius-md) 0 0;
-        margin-top: -20px;
-        margin-right: -20px;
-        padding: 12.5px 1em;
-        font-size: var(--dk-font-size-h2);
-
-        .mobile & {
-            padding: 15px 0 0 0;
-            background-color: transparent;
+        .settings__icon {
+            color: var(--dk-color-accent);
         }
     }
 }
 
-.logout {
-    color: var(--dk-color-danger) !important;
+.settings__icon {
+    color: var(--dk-color-text-muted);
+}
+
+.settings__chevron {
+    margin-left: auto;
+    color: var(--dk-color-text-muted);
+}
+
+.settings__logout {
+    margin-top: var(--dk-space-4);
+    color: var(--dk-color-danger);
+
+    .settings__icon {
+        color: inherit;
+    }
+}
+
+.settings__content {
+    min-width: 0;
+    max-width: 880px;
+}
+
+.settings__page-head {
+    margin-bottom: var(--dk-space-4);
+}
+
+.settings__page-title {
+    margin: 0;
+    color: var(--dk-color-text-strong);
+    font-size: var(--dk-font-size-lg, 18px);
+    font-weight: 600;
+}
+
+.settings__page-desc {
+    margin: var(--dk-space-1) 0 0;
+    color: var(--dk-color-text-muted);
+}
+
+// Phones: the list, then a page on its own
+.mobile .settings__layout {
+    display: block;
+}
+
+.mobile .settings__nav {
+    position: static;
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-md);
+    background: var(--dk-color-surface);
+    padding: var(--dk-space-2);
+}
+
+.mobile .settings__link {
+    padding: 11px var(--dk-space-3);
 }
 </style>

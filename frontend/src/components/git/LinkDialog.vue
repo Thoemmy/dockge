@@ -65,8 +65,8 @@ const scanError = ref("");
 const busy = ref(false);
 const error = ref("");
 
-const gitPage = computed(() => props.endpoint ? { path: "/git",
-    query: { host: props.endpoint } } : "/git");
+const gitPage = computed(() => props.endpoint ? { path: "/settings/git",
+    query: { host: props.endpoint } } : "/settings/git");
 
 root.emitAgent(props.endpoint, "gitRepoList", (res: { ok: boolean; repos?: GitRepo[] }) => {
     loading.value = false;

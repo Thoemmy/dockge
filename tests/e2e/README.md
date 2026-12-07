@@ -1,0 +1,48 @@
+# UI tests
+
+Browser tests for the web interface, written with Playwright. They run against a real Houtama server, with a **fake `docker`**, so no Docker is needed and nothing on your machine is touched.
+
+## Run them
+
+```bash
+npm ci
+npx playwright install chromium   # once
+npm run test:e2e                  # all suites, about 25 minutes
+npm run test:e2e -- settings git  # only these
+```
+
+Stop the dev server first: the tests use port 5001. They also use 5050 (Git server), 5055 (registry) and 8060 (Arcane catalog).
+
+You also need `python3` and `git`. The `templates` suite loads the real Portainer catalog from GitHub, and `arcane` downloads the Arcane registry once into `.cache/`, so those two need internet access.
+
+The frontend is built only when `frontend-dist` is missing. After you change the frontend, run `npm run build:frontend` first.
+
+## What a run does
+
+`run.sh` makes a fresh work folder, `tests/e2e/.work`, and then starts:
+
+- the server, with a new database and the test admin (`admin` / `Sh0tsPassw0rd!x`) and a week of made-up CPU and memory history (`seed-start.mts`);
+- a fake `docker` (`env/fakebin/docker` plus the `fake*.py` scripts) that answers from seed files: `images.seed`, `volumes.seed`, `networks.seed` and the volume contents in `fakevols.seed`;
+- a fake registry for image update checks (`registry.js`);
+- a local Git server with test repositories (`gitsrv/server.js` and `gitreset.sh`).
+
+The fixture stacks are copied from `env/stacks`. The suites in `suites/` then run one after another. Each prints `ok` or `FAIL` per check.
+
+The output of each suite (`<suite>.log`), the screenshots and the server log (`server.log`) stay in `.work` until the next run.
+
+## Suites
+
+| Suite | What it covers |
+|---|---|
+| `dash` | Home dashboard |
+| `stack`, `details`, `editor`, `logs8`, `update` | Stack page: services, details and charts, editor, logs, update |
+| `area`, `mobile5`, `interact`, `palette`, `theme` | Layout, phone layout, menus and dialogs, command palette, themes |
+| `images`, `volumes`, `voldetail`, `files`, `transfer`, `networks`, `picker` | Images, volumes and their files and backups, networks, storage picker |
+| `git`, `gitint`, `auto` | Git sync, its interval, auto-deploy |
+| `templates`, `arcane` | App templates and catalogs |
+| `settings` | Settings pages |
+| `bugs`, `fixes16`, `rowactions`, `history` | Regressions, stack row actions, metric history |
+
+## Adding a suite
+
+Copy one that is close, put it in `suites/`, and add its name to `ALL` in `run.sh`. Use `process.env.E2E_WORK` for paths in the work folder, and log in with the test admin.

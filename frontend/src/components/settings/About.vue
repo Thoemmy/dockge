@@ -1,75 +1,59 @@
 <template>
-    <div class="d-flex justify-content-center align-items-center">
-        <div class="logo d-flex flex-column justify-content-center align-items-center">
-            <object class="my-4" width="200" height="200" data="/icon.svg" />
-            <div class="fs-4 fw-bold">Houtama</div>
-            <i18n-t keypath="basedOnDockge" tag="div" class="about__credit">
-                <a href="https://github.com/louislam/dockge" target="_blank" rel="noopener">Dockge</a>
-            </i18n-t>
-            <div>{{ $t("Version") }}: {{ $root.info.version }}</div>
-            <div class="frontend-version">{{ $t("Frontend Version") }}: {{ $root.frontendVersion }}</div>
-
-            <div v-if="!$root.isFrontendBackendVersionMatched" class="alert alert-warning mt-4" role="alert">
-                ⚠️ {{ $t("Frontend Version do not match backend version!") }}
-            </div>
-
-            <div class="my-3 update-link"><a href="https://github.com/Thoemmy/houtama/releases" target="_blank" rel="noopener">{{ $t("Check Update On GitHub") }}</a></div>
-
-            <div class="mt-1">
-                <div class="form-check">
-                    <label><input v-model="settings.checkUpdate" type="checkbox" @change="saveSettings()" /> {{ $t("Show update if available") }}</label>
-                </div>
-
-                <div class="form-check">
-                    <label><input v-model="settings.checkBeta" type="checkbox" :disabled="!settings.checkUpdate" @change="saveSettings()" /> {{ $t("Also check beta release") }}</label>
-                </div>
+    <SettingsCard title="Houtama">
+        <div class="about">
+            <img class="about__logo" src="/icon.svg" width="72" height="72" alt="">
+            <div class="about__text">
+                <i18n-t keypath="basedOnDockge" tag="p" class="about__credit">
+                    <a href="https://github.com/louislam/dockge" target="_blank" rel="noopener">Dockge</a>
+                </i18n-t>
+                <a class="update-link" href="https://github.com/Thoemmy/houtama/releases" target="_blank" rel="noopener">{{ $t("Check Update On GitHub") }}</a>
             </div>
         </div>
-    </div>
+        <SettingsRow :label="$t('Version')">
+            <span class="about__value">{{ $root && $root?.info.version }}</span>
+        </SettingsRow>
+        <SettingsRow :label="$t('Frontend Version')">
+            <span class="about__value frontend-version">{{ $root?.frontendVersion }}</span>
+        </SettingsRow>
+        <div v-if="!$root?.isFrontendBackendVersionMatched" class="alert alert-warning my-3" role="alert">
+            ⚠️ {{ $t("Frontend Version do not match backend version!") }}
+        </div>
+    </SettingsCard>
 </template>
 
-<script>
-import { SETTINGS_CONTEXT } from "./context";
-export default {
-    inject: {
-        settingsContext: { from: SETTINGS_CONTEXT },
-    },
-    computed: {
-        settings() {
-            return this.settingsContext.settings;
-        },
-        saveSettings() {
-            return this.settingsContext.saveSettings;
-        },
-        settingsLoaded() {
-            return this.settingsContext.settingsLoaded;
-        },
-    },
-
-    watch: {
-
-    }
-};
+<script setup lang="ts">
+/** Settings → About: versions and where Houtama comes from */
+import SettingsCard from "./SettingsCard.vue";
+import SettingsRow from "./SettingsRow.vue";
 </script>
 
-<style lang="scss" scoped>
+<style scoped lang="scss">
+.about {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-4);
+    padding: var(--dk-space-4) 0;
+    border-bottom: 1px solid var(--dk-color-border);
+}
+
+.about__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-1);
+}
+
 .about__credit {
-    margin-bottom: var(--dk-space-2);
+    margin: 0;
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-sm);
 }
 
-.logo {
-    margin: 4em 1em;
-}
-
 .update-link {
-    font-size: 0.8em;
+    font-size: var(--dk-font-size-sm);
 }
 
-.frontend-version {
-    font-size: 0.9em;
-    color: var(--dk-color-text-subtle);
+.about__value {
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-sm);
 }
-
 </style>
