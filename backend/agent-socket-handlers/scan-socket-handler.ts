@@ -76,6 +76,19 @@ export class ScanSocketHandler extends AgentSocketHandler {
             }
         });
 
+        // All vulnerabilities of the host, ranked, for the Security page
+        agentSocket.on("securityOverview", async (callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    overview: await VulnScanner.instance.securityOverview(),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
         // Findings per stack, for the stacks list
         agentSocket.on("stackScans", async (callback) => {
             try {

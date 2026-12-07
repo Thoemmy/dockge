@@ -19,8 +19,10 @@ import { Settings } from "./settings";
 import { Stack } from "./stack";
 import { HoutamaServer } from "./houtama-server";
 import { stackImages } from "./image-updates";
-import { normalizeRef } from "./images";
 import { ValidationError } from "./util-server";
+import { feedStatus, threatInfo, updateThreatData } from "./threat-intel";
+import type { FeedStatus, ThreatInfo } from "./threat-intel";
+import { normalizeRef, usersByImage } from "./images";
 
 export const DEFAULT_TRIVY_IMAGE = "aquasec/trivy:0.77.0";
 export const SCAN_SCHEDULES = [ "off", "daily", "weekly" ] as const;
@@ -65,6 +67,8 @@ export interface Finding {
     url: string;
     /** Where it was found: the OS packages, or a file of a language package */
     target: string;
+    /** CVSS v3 base score, 0 when unknown (scans before this field have none) */
+    cvss?: number;
 }
 
 export interface ImageScan extends ScanSummary {
@@ -84,6 +88,94 @@ export interface ScanStatus {
     lastRun: string | null;
     /** Why the last scan of an image failed, by image ID */
     errors: Record<string, string>;
+}
+
+/** One CVE across the images of a host, for the Security page */
+export interface VulnEntry {
+    id: string;
+    /** Worst severity it has in any image */
+    severity: Severity;
+    cvss: number;
+    title: string;
+    url: string;
+    /** Affected packages: name, installed and fixed version */
+    packages: { pkg: string; installed: string; fixed: string }[];
+    /** Names of the images it is in */
+    images: string[];
+    /** A running container uses one of them */
+    running: boolean;
+    /** A fixed version exists for every affected package */
+    fixable: boolean;
+    kev: boolean;
+    kevDue?: string;
+    ransomware: boolean;
+    epss?: number;
+    /** 0..100, see priorityScore */
+    score: number;
+}
+
+/** One scanned image, for the Security page */
+export interface ImageEntry {
+    id: string;
+    ref: string;
+    counts: ScanCounts;
+    /** Distinct vulnerabilities */
+    total: number;
+    kev: number;
+    /** Running containers that use it */
+    running: number;
+    /** Highest priority of its vulnerabilities */
+    score: number;
+    scannedAt: string;
+}
+
+export interface SecurityOverview {
+    enabled: boolean;
+    imagesScanned: number;
+    imagesTotal: number;
+    /** Distinct vulnerabilities per severity */
+    counts: ScanCounts;
+    /** Distinct vulnerabilities in images that running containers use */
+    runningTotal: number;
+    knownExploited: number;
+    likelyExploited: number;
+    runningCriticalHigh: number;
+    /** On the KEV list and past its due date */
+    overdueKev: number;
+    /** Highest priority score of all, 0 without findings */
+    priority: number;
+    vulns: VulnEntry[];
+    images: ImageEntry[];
+    feeds: FeedStatus;
+    /** Newest scan, ISO time */
+    lastScan: string | null;
+}
+
+/** EPSS probability from which a CVE counts as likely exploited */
+export const LIKELY_EPSS = 0.1;
+const MAX_VULNS = 5000;
+
+/**
+ * Priority of a vulnerability, 0..100: severity (the CVSS score, else the
+ * severity), raised when it is known to be exploited (KEV), likely to be
+ * (EPSS), and when a running container uses the image
+ * @param severity Severity
+ * @param cvss CVSS score, 0 when unknown
+ * @param threat KEV and EPSS data
+ * @param running A running container uses an affected image
+ * @returns Score
+ */
+export function priorityScore(severity: Severity, cvss: number, threat: ThreatInfo | undefined, running: boolean): number {
+    const bySeverity: Record<Severity, number> = {
+        critical: 90,
+        high: 70,
+        medium: 45,
+        low: 20,
+        unknown: 10,
+    };
+    const base = cvss > 0 ? cvss * 10 : bySeverity[severity];
+    const score = 0.55 * base + 25 * (threat?.epss ?? 0) + (threat?.kev ? 30 : 0) + (running ? 10 : 0);
+    return Math.min(100, Math.round(score));
 }
 
 /**
@@ -143,6 +235,23 @@ function severityOf(value: unknown): Severity {
 }
 
 /**
+ * The CVSS v3 base score of a Trivy finding: NVD's, else the highest of the others
+ * @param cvss Trivy's CVSS object, by source
+ * @returns Score 0..10, 0 when none
+ */
+function cvssOf(cvss: unknown): number {
+    if (!cvss || typeof cvss !== "object") {
+        return 0;
+    }
+    const sources = cvss as Record<string, { V3Score?: unknown; V40Score?: unknown }>;
+    const score = (item?: { V3Score?: unknown; V40Score?: unknown }) => Number(item?.V3Score ?? item?.V40Score ?? 0) || 0;
+    if (score(sources.nvd) > 0) {
+        return score(sources.nvd);
+    }
+    return Math.max(0, ...Object.values(sources).map(score));
+}
+
+/**
  * Read Trivy's JSON report
  * @param report JSON from `trivy image --format json`
  * @returns Findings (one per vulnerability and package), counts and Trivy's version
@@ -162,6 +271,7 @@ export function parseTrivyReport(report: string): { findings: Finding[]; counts:
                 title: String(v.Title ?? "").slice(0, 300),
                 url: typeof v.PrimaryURL === "string" && /^https:\/\//.test(v.PrimaryURL) ? v.PrimaryURL : "",
                 target: String(result.Target ?? ""),
+                cvss: cvssOf(v.CVSS),
             };
             const key = `${finding.id} ${finding.pkg} ${finding.installed} ${finding.target}`;
             if (!finding.id || seen.has(key)) {
@@ -286,6 +396,10 @@ export class VulnScanner {
     protected async scheduleTick() {
         try {
             const settings = await scanSettings();
+            if (settings.enabled) {
+                // The KEV list and EPSS scores, once a day
+                await this.refreshThreats();
+            }
             if (settings.enabled && settings.schedule !== "off") {
                 const last = Date.parse(String(await Settings.get("vulnScanLastRun") ?? "")) || 0;
                 const period = (settings.schedule === "daily" ? 1 : 7) * 24 * 3600_000;
@@ -297,6 +411,22 @@ export class VulnScanner {
             log.warn("scans", "Scheduled scan: " + (e instanceof Error ? e.message : e));
         }
         this.timer = setTimeout(() => this.scheduleTick(), SCHEDULE_CHECK);
+    }
+
+    /** Update the KEV and EPSS data for the CVEs of the stored scans */
+    async refreshThreats() {
+        const rows = await R.knex("image_scan").select("findings");
+        const cves = new Set<string>();
+        for (const row of rows) {
+            try {
+                for (const f of JSON.parse(row.findings) as Finding[]) {
+                    cves.add(f.id);
+                }
+            } catch (e) {
+                // Broken row
+            }
+        }
+        await updateThreatData([ ...cves ]);
     }
 
     /** @returns The queue and the settings */
@@ -403,6 +533,7 @@ export class VulnScanner {
                 }
             }
             this.scanning = null;
+            await this.refreshThreats();
         })().finally(() => {
             this.running = null;
         });
@@ -461,6 +592,142 @@ export class VulnScanner {
             ref: String(row.image_ref),
             trivyVersion: String(row.trivy_version ?? ""),
             findings,
+        };
+    }
+
+    /**
+     * All vulnerabilities of this host's scanned images, ranked, with figures
+     * for the Security page
+     * @returns Overview
+     */
+    async securityOverview(): Promise<SecurityOverview> {
+        const [ settings, { images }, users, rows, feeds ] = await Promise.all([
+            scanSettings(),
+            localImages(),
+            usersByImage().catch(() => new Map()),
+            R.knex("image_scan").select("image_id", "image_ref", "scanned_at", "findings"),
+            feedStatus(),
+        ]);
+        const scans = rows.filter((row: { image_id: string }) => images.has(row.image_id));
+        const parsed: { id: string; ref: string; scannedAt: string; findings: Finding[]; running: number }[] = scans.map((row: Record<string, string>) => {
+            let findings: Finding[] = [];
+            try {
+                findings = JSON.parse(row.findings);
+            } catch (e) {
+                // Broken row
+            }
+            const running = ((users.get(row.image_id) ?? []) as { running: boolean }[]).filter(u => u.running).length;
+            return {
+                id: row.image_id,
+                ref: images.get(row.image_id) ?? row.image_ref,
+                scannedAt: row.scanned_at,
+                findings,
+                running,
+            };
+        });
+        const threats = await threatInfo(parsed.flatMap(image => image.findings.map(f => f.id)));
+        const order = (s: Severity) => SEVERITIES.indexOf(s);
+
+        // One entry per CVE
+        const byId = new Map<string, VulnEntry & { pkgKeys: Set<string>; imageSet: Set<string> }>();
+        for (const image of parsed) {
+            for (const f of image.findings) {
+                let entry = byId.get(f.id);
+                if (!entry) {
+                    const threat = threats.get(f.id);
+                    entry = {
+                        id: f.id,
+                        severity: f.severity,
+                        cvss: f.cvss ?? 0,
+                        title: f.title,
+                        url: f.url,
+                        packages: [],
+                        images: [],
+                        running: false,
+                        fixable: true,
+                        kev: threat?.kev ?? false,
+                        kevDue: threat?.kevDue,
+                        ransomware: threat?.ransomware ?? false,
+                        epss: threat?.epss,
+                        score: 0,
+                        pkgKeys: new Set(),
+                        imageSet: new Set(),
+                    };
+                    byId.set(f.id, entry);
+                }
+                if (order(f.severity) < order(entry.severity)) {
+                    entry.severity = f.severity;
+                }
+                entry.cvss = Math.max(entry.cvss, f.cvss ?? 0);
+                entry.title ||= f.title;
+                entry.url ||= f.url;
+                const pkgKey = `${f.pkg} ${f.installed} ${f.fixed}`;
+                if (!entry.pkgKeys.has(pkgKey)) {
+                    entry.pkgKeys.add(pkgKey);
+                    entry.packages.push({
+                        pkg: f.pkg,
+                        installed: f.installed,
+                        fixed: f.fixed,
+                    });
+                }
+                if (!f.fixed) {
+                    entry.fixable = false;
+                }
+                entry.imageSet.add(image.ref);
+                entry.running ||= image.running > 0;
+            }
+        }
+        const vulns: VulnEntry[] = [ ...byId.values() ].map(({ pkgKeys, imageSet, ...entry }) => ({
+            ...entry,
+            images: [ ...imageSet ].sort(),
+            score: priorityScore(entry.severity, entry.cvss, threats.get(entry.id), entry.running),
+        }));
+        vulns.sort((a, b) => b.score - a.score || order(a.severity) - order(b.severity) || b.images.length - a.images.length || a.id.localeCompare(b.id));
+        const scoreOf = new Map(vulns.map(v => [ v.id, v ]));
+
+        const imageEntries: ImageEntry[] = parsed.map((image) => {
+            const ids = new Set(image.findings.map(f => f.id));
+            const counts = Object.fromEntries(SEVERITIES.map(s => [ s, 0 ])) as ScanCounts;
+            let kev = 0;
+            let score = 0;
+            for (const id of ids) {
+                const v = scoreOf.get(id)!;
+                counts[v.severity]++;
+                kev += v.kev ? 1 : 0;
+                score = Math.max(score, v.score);
+            }
+            return {
+                id: image.id,
+                ref: image.ref,
+                counts,
+                total: ids.size,
+                kev,
+                running: image.running,
+                score,
+                scannedAt: image.scannedAt,
+            };
+        }).sort((a, b) => b.score - a.score || b.total - a.total || a.ref.localeCompare(b.ref));
+
+        const counts = Object.fromEntries(SEVERITIES.map(s => [ s, 0 ])) as ScanCounts;
+        for (const v of vulns) {
+            counts[v.severity]++;
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        return {
+            enabled: settings.enabled,
+            imagesScanned: parsed.length,
+            imagesTotal: images.size,
+            counts,
+            runningTotal: vulns.filter(v => v.running).length,
+            knownExploited: vulns.filter(v => v.kev).length,
+            likelyExploited: vulns.filter(v => (v.epss ?? 0) >= LIKELY_EPSS).length,
+            runningCriticalHigh: vulns.filter(v => v.running && (v.severity === "critical" || v.severity === "high")).length,
+            overdueKev: vulns.filter(v => v.kev && v.kevDue && v.kevDue < today).length,
+            priority: vulns[0]?.score ?? 0,
+            vulns: vulns.slice(0, MAX_VULNS),
+            images: imageEntries,
+            feeds,
+            lastScan: parsed.map(image => image.scannedAt).sort().pop() ?? null,
         };
     }
 
