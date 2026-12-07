@@ -148,8 +148,11 @@ elif [[ "$1" == "image" && "$2" == "inspect" ]]; then
   case "${@: -1}" in
     localhost:5055/nginx:alpine) echo '["localhost:5055/nginx@sha256:same"]' ;;
     localhost:5055/jellyfin:latest) echo '["localhost:5055/jellyfin@sha256:old"]' ;;
+    localhost:5055/private/app:1) echo '["localhost:5055/private/app@sha256:old"]' ;;
     *) echo '[]' ;;
   esac
+elif [[ "$1" == "login" || "$1" == "logout" ]]; then
+  python3 $E2E_WORK/fakelogin.py "$@"; exit $?
 elif [[ "$1" == "stats" ]]; then
   echo '{"Name":"nextcloud-app-1","CPUPerc":"8.20%","MemUsage":"842MiB / 15.5GiB","MemPerc":"5.30%","NetIO":"12MB / 3MB","BlockIO":"40MB / 2MB"}'
   echo '{"Name":"nextcloud-db-1","CPUPerc":"3.91%","MemUsage":"1.1GiB / 15.5GiB","MemPerc":"7.10%","NetIO":"1MB / 1MB","BlockIO":"300MB / 90MB"}'

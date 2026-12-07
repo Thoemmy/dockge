@@ -3,8 +3,9 @@
  *
  * For each image a managed stack uses, the digest the registry serves for
  * its tag now is compared with the digests of the local image. The registry
- * is asked with a HEAD request for the manifest, with an anonymous token
- * where the registry wants one; Docker Hub doesn't count those requests
+ * is asked with a HEAD request for the manifest, with a token where the
+ * registry wants one: with the host's login for that registry (Settings →
+ * Registries), else anonymous. Docker Hub doesn't count those requests
  * towards its pull limit. Runs every few hours (Settings → Image updates:
  * on or off, 1, 6, 12 or 24 hours; default every 6), and on request.
  */
@@ -16,6 +17,7 @@ import { Stack } from "./stack";
 import { HoutamaServer } from "./houtama-server";
 import { envsubstYAML } from "../common/util-common";
 import { Settings } from "./settings";
+import { authorize, registryBase, registryCredentials, RegistryCredentials, RegistryLoginError } from "./registries";
 
 /** update: a newer image is out; current: up to date; unknown: can't tell (local build, pinned digest, no registry digest); error: the registry didn't answer */
 export type ImageStatus = "update" | "current" | "unknown" | "error";
@@ -24,6 +26,8 @@ export interface ImageResult {
     status: ImageStatus;
     /** Why, for unknown and error */
     reason?: string;
+    /** error: the registry wants a login, or refused the stored one */
+    needsLogin?: boolean;
 }
 
 export interface StackImage {
@@ -31,6 +35,7 @@ export interface StackImage {
     image: string;
     status: ImageStatus;
     reason?: string;
+    needsLogin?: boolean;
 }
 
 export interface ImageUpdateReport {
@@ -117,42 +122,13 @@ export function parseImageRef(image: string): ImageRef {
 }
 
 /**
- * Base URL of a registry's API. Registries on this machine are often plain HTTP.
- * @param registry Registry host
- * @returns URL without a trailing slash
- */
-function registryBase(registry: string): string {
-    if (registry === "docker.io") {
-        return "https://registry-1.docker.io";
-    }
-    const host = registry.split(":")[0];
-    const local = host === "localhost" || host === "127.0.0.1";
-    return (local ? "http://" : "https://") + registry;
-}
-
-/**
- * Parse a WWW-Authenticate: Bearer realm="...",service="...",scope="..." header
- * @param header Header value
- * @returns Its parameters, or undefined if it isn't a Bearer challenge
- */
-export function parseChallenge(header: string | null): Record<string, string> | undefined {
-    if (!header || !/^bearer\s/i.test(header)) {
-        return undefined;
-    }
-    const params: Record<string, string> = {};
-    for (const match of header.slice(7).matchAll(/(\w+)="([^"]*)"/g)) {
-        params[match[1].toLowerCase()] = match[2];
-    }
-    return params;
-}
-
-/**
  * The digest the registry serves for an image's tag
  * @param ref Image reference
+ * @param creds Login for the registry, or undefined for anonymous access
  * @param fetchFn fetch, replaceable in tests
  * @returns Digest (sha256:...)
  */
-export async function remoteDigest(ref: ImageRef, fetchFn: typeof fetch = fetch): Promise<string> {
+export async function remoteDigest(ref: ImageRef, creds?: RegistryCredentials, fetchFn: typeof fetch = fetch): Promise<string> {
     const url = `${registryBase(ref.registry)}/v2/${ref.repository}/manifests/${encodeURIComponent(ref.tag)}`;
     const headers: Record<string, string> = {
         Accept: MANIFEST_TYPES,
@@ -165,32 +141,15 @@ export async function remoteDigest(ref: ImageRef, fetchFn: typeof fetch = fetch)
     });
 
     if (res.status === 401) {
-        const challenge = parseChallenge(res.headers.get("www-authenticate"));
-        if (!challenge?.realm) {
-            throw new Error("the registry wants a login");
-        }
-        const tokenUrl = new URL(challenge.realm);
-        if (challenge.service) {
-            tokenUrl.searchParams.set("service", challenge.service);
-        }
-        tokenUrl.searchParams.set("scope", challenge.scope ?? `repository:${ref.repository}:pull`);
-        const tokenRes = await fetchFn(tokenUrl, {
-            signal: AbortSignal.timeout(TIMEOUT),
-        });
-        if (!tokenRes.ok) {
-            throw new Error(`no anonymous access (${tokenRes.status})`);
-        }
-        const body = await tokenRes.json() as { token?: string; access_token?: string };
-        const token = body.token ?? body.access_token;
-        if (!token) {
-            throw new Error("no token from the registry");
-        }
-        headers.Authorization = `Bearer ${token}`;
+        headers.Authorization = await authorize(res.headers.get("www-authenticate"), `repository:${ref.repository}:pull`, creds, fetchFn);
         res = await fetchFn(url, {
             method: "HEAD",
             headers,
             signal: AbortSignal.timeout(TIMEOUT),
         });
+        if (res.status === 401 || res.status === 403) {
+            throw new RegistryLoginError(creds ? "the registry refused the login" : "the registry wants a login");
+        }
     }
 
     if (!res.ok) {
@@ -241,7 +200,7 @@ async function checkImage(image: string): Promise<ImageResult> {
         };
     }
     try {
-        const digest = await remoteDigest(ref);
+        const digest = await remoteDigest(ref, await registryCredentials(ref.registry));
         return {
             status: local.includes(digest) ? "current" : "update",
         };
@@ -249,6 +208,7 @@ async function checkImage(image: string): Promise<ImageResult> {
         return {
             status: "error",
             reason: e instanceof Error ? e.message : String(e),
+            ...(e instanceof RegistryLoginError ? { needsLogin: true } : {}),
         };
     }
 }

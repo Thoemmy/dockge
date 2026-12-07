@@ -56,6 +56,8 @@ declare module 'vue' {
     NetworkName: typeof import('./src/components/networks/NetworkName.vue')['default']
     NetworkUsers: typeof import('./src/components/networks/NetworkUsers.vue')['default']
     PageTabs: typeof import('./src/components/PageTabs.vue')['default']
+    Registries: typeof import('./src/components/settings/Registries.vue')['default']
+    RegistryDialog: typeof import('./src/components/settings/RegistryDialog.vue')['default']
     RepoDialog: typeof import('./src/components/git/RepoDialog.vue')['default']
     ResourceChart: typeof import('./src/components/stack/ResourceChart.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

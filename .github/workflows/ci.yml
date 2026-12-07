@@ -18,7 +18,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest is off for now: its jobs often wait for a runner and get cancelled
+        os: [ubuntu-latest, windows-latest]
         node: [22] # Can be changed
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

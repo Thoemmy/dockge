@@ -14,8 +14,10 @@ E2E="$(cd "$(dirname "$0")" && pwd)"
 export E2E_REPO="$(cd "$E2E/../.." && pwd)"
 export E2E_WORK="$E2E/.work"
 W="$E2E_WORK"
+# Registry logins of the test server and the fake docker, never your own
+export DOCKER_CONFIG="$W/docker-config"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings"
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries"
 SUITES="${*:-$ALL}"
 
 for s in $SUITES; do
