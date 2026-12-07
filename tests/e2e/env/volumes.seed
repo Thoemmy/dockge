@@ -1,0 +1,7 @@
+{"Name":"nextcloud_nextcloud-data","Labels":{"com.docker.compose.project":"nextcloud","com.docker.compose.volume":"nextcloud-data"},"CreatedAt":"2026-06-01T10:00:00Z","Size":"23.4GB"}
+{"Name":"nextcloud_db","Labels":{"com.docker.compose.project":"nextcloud","com.docker.compose.volume":"db"},"CreatedAt":"2026-06-01T10:00:00Z","Size":"1.2GB"}
+{"Name":"paperless_data","Labels":{"com.docker.compose.project":"paperless","com.docker.compose.volume":"data"},"CreatedAt":"2026-07-01T10:00:00Z","Size":"3.1GB"}
+{"Name":"jellyfin_config","Labels":{"com.docker.compose.project":"jellyfin","com.docker.compose.volume":"config"},"CreatedAt":"2026-08-01T10:00:00Z","Size":"412MB"}
+{"Name":"portainer_data","Labels":{},"CreatedAt":"2026-05-01T10:00:00Z","Size":"2.3MB"}
+{"Name":"old-wiki_data","Labels":{"com.docker.compose.project":"old-wiki","com.docker.compose.volume":"data"},"CreatedAt":"2025-11-01T10:00:00Z","Size":"640MB"}
+{"Name":"3f1c2a9b8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b","Labels":{},"CreatedAt":"2026-03-01T10:00:00Z","Size":"12kB"}

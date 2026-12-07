@@ -1,0 +1,160 @@
+#!/bin/bash
+# Fake docker CLI for UI testing: compose ls, compose ps and stats return data.
+[[ "$1" == "compose" && ( " $* " == *" up "* || " $* " == *" stop "* ) ]] && echo "$(basename "$PWD") $*" >> $E2E_WORK/docker-calls.log
+if [[ "$1" == "compose" && " $* " == *" ls "* && -f $E2E_WORK/ls.json ]]; then
+  cat $E2E_WORK/ls.json
+elif [[ "$1" == "compose" && " $* " == *" ls "* ]]; then
+  echo '[{"Name":"demo","Status":"running(1)","ConfigFiles":"/x/demo/compose.yaml"},{"Name":"nextcloud","Status":"running(3)","ConfigFiles":"/x/nextcloud/compose.yaml"},{"Name":"jellyfin","Status":"running(2)","ConfigFiles":"/x/jellyfin/compose.yaml"},{"Name":"paperless","Status":"exited(1)","ConfigFiles":"/x/paperless/compose.yaml"},{"Name":"traefik","Status":"running(1)","ConfigFiles":"/elsewhere/traefik/compose.yaml"}]'
+elif [[ "$1" == "compose" && " $* " == *" logs "* ]]; then
+  ts() { date -u +%Y-%m-%dT%H:%M:%S.%NZ; }
+  case "$(basename "$PWD")" in
+    nextcloud)
+      printf 'app-1    | %s 172.18.0.1 - - "GET /status.php HTTP/1.1" 200 1203
+' "$(ts)"
+      printf 'db-1     | %s [Warning] Aborted connection 12 to db: nextcloud
+' "$(ts)"
+      printf 'redis-1  | %s * Ready to accept connections tcp
+' "$(ts)"
+      printf 'app-1    | %s [31mERROR[0m Could not reach https://apps.nextcloud.com: timeout
+' "$(ts)"
+      printf 'db-1     | %s [Note] InnoDB: Buffer pool(s) load completed
+' "$(ts)"
+      n=0; while [[ " $* " == *" -f "* ]]; do sleep 2; n=$((n+1)); printf 'app-1    | %s 172.18.0.1 - - "GET /index.php/apps/files/ HTTP/1.1" 200 %d
+' "$(ts)" $((3000+n)); [ $((n % 3)) = 0 ] && printf 'redis-1  | %s * Background saving started by pid %d
+' "$(ts)" $((100+n)); done ;;
+    paperless)
+      printf 'paperless-1  | %s [INFO] Starting consumer
+' "$(ts)"
+      printf 'paperless-1  | %s [ERROR] Killed: out of memory
+' "$(ts)"
+      printf 'paperless-1 exited with code 137
+' ;;
+    *)
+      printf '%s-1  | %s hello from %s
+' "$(basename "$PWD")" "$(ts)" "$(basename "$PWD")"
+      while [[ " $* " == *" -f "* ]]; do sleep 3; printf '%s-1  | %s still running
+' "$(basename "$PWD")" "$(ts)"; done ;;
+  esac
+elif [[ "$1" == "compose" && " $* " == *" ps "* ]]; then
+  if grep -qE "^  (\./|/)" compose.yaml 2>/dev/null; then echo "validating $PWD/compose.yaml: volumes additional properties not allowed" >&2; exit 15; fi
+  case "$(basename "$PWD")" in
+    nextcloud)
+      echo '{"Service":"app","State":"running","Health":"healthy","Name":"nextcloud-app-1"}'
+      echo '{"Service":"db","State":"running","Health":"unhealthy","Name":"nextcloud-db-1"}'
+      echo '{"Service":"redis","State":"running","Health":"","Name":"nextcloud-redis-1"}' ;;
+    demo)
+      echo '{"Service":"web","State":"running","Health":"","Name":"demo-web-1"}' ;;
+    jellyfin)
+      echo '{"Service":"jellyfin","State":"running","Health":"","Name":"jellyfin-jellyfin-1"}'
+      echo '{"Service":"worker","State":"running","Health":"","Name":"jellyfin-worker-1"}' ;;
+    paperless)
+      echo '{"Service":"paperless","State":"exited","Health":"","Name":"paperless-paperless-1"}' ;;
+  esac
+elif [[ "$1" == "ps" && " $* " == *" -q "* ]]; then
+  case "$*" in
+    *project=nextcloud*) printf 'nextcloud-app-1
+nextcloud-db-1
+nextcloud-redis-1
+' ;;
+    *project=paperless*) echo paperless-paperless-1 ;;
+    *project=demo*) echo demo-web-1 ;;
+    *project=jellyfin*) printf 'jellyfin-jellyfin-1
+jellyfin-worker-1
+' ;;
+    *project=*) ;;
+    *) for c in nextcloud-app-1 nextcloud-db-1 nextcloud-redis-1 demo-web-1 jellyfin-jellyfin-1 jellyfin-worker-1 paperless-paperless-1 traefik portainer; do echo $c; done ;;
+  esac
+elif [[ "$1" == "network" ]]; then
+  python3 $E2E_WORK/fakenet.py "${@:2}"; exit $?
+elif [[ "$1" == "volume" ]]; then
+  python3 $E2E_WORK/fakevol.py "${@:2}"; exit $?
+elif [[ "$1" == "system" && "$2" == "df" ]]; then
+  python3 $E2E_WORK/fakevol.py df; exit $?
+elif [[ "$1" == "run" ]]; then
+  if [[ " $* " == *":/v "* || " $* " == *":/v:ro "* ]]; then python3 $E2E_WORK/fakevolrun.py "$@"; exit $?; fi
+  if [[ " $* " == *" --mount "* ]]; then python3 $E2E_WORK/fakemount.py "$@"; exit $?; fi
+  if [[ " $* " == *" -i "* ]]; then cat > /dev/null; echo "restored" >&2; else sleep 1; t=$(mktemp -d); printf 'fake volume data for %s' "$*" > "$t/data.txt"; tar -czf - -C "$t" .; rm -rf "$t"; fi
+  exit 0
+elif [[ "$1" == "inspect" ]]; then
+  now=$(date -u +%s)
+  iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%S.000000000Z; }
+  out="["; sep=""
+  for n in "${@:2}"; do
+    svc=${n#*-}; svc=${svc%-*}; proj=${n%%-*}
+    case "$n" in
+      nextcloud-app-1) img=aaa1;; nextcloud-db-1) img=bbb2;; nextcloud-redis-1) img=ccc3;; demo-web-1) img=ddd4;;
+      jellyfin-*) img=eee5;; paperless-*) img=fff6;; traefik) img=ggg7;; portainer) img=hhh8;; *) img=zzz;;
+    esac
+    case "$n" in
+      nextcloud-app-1) st=running; start=$((now-200000)); rc=0; health=healthy; ec=0 ;;
+      nextcloud-db-1) st=running; start=$((now-3500)); rc=3; health=unhealthy; ec=0 ;;
+      nextcloud-redis-1) st=running; start=$((now-200000)); rc=0; health=""; ec=0 ;;
+      paperless-paperless-1) st=exited; start=$((now-7200)); rc=5; health=""; ec=137 ;;
+      *) st=running; start=$((now-10800)); rc=0; health=""; ec=0 ;;
+    esac
+    h=""; [ -n "$health" ] && h=',"Health":{"Status":"'$health'"}'
+    fin='0001-01-01T00:00:00Z'; [ "$st" = exited ] && fin=$(iso $((now-720)))
+    run=false; [ "$st" = running ] && run=true
+    V() { printf '{"Type":"volume","Name":"%s","Source":"/var/lib/docker/volumes/%s/_data","Destination":"%s","RW":%s}' "$1" "$1" "$2" "${3:-true}"; }
+    B() { printf '{"Type":"bind","Source":"%s","Destination":"%s","RW":%s}' "$1" "$2" "${3:-true}"; }
+    case "$n" in
+      nextcloud-app-1) mounts="$(V nextcloud_nextcloud-data /var/www/html),$(B /srv/nextcloud/config /var/www/html/config),$(B $E2E_WORK/dk-stacks/nextcloud/old-config /old)" ;;
+      nextcloud-db-1) mounts="$(V nextcloud_db /var/lib/mysql)" ;;
+      paperless-paperless-1) mounts="$(V paperless_data /usr/src/paperless/data)" ;;
+      jellyfin-jellyfin-1) mounts="$(V jellyfin_config /config),$(B /mnt/media /media false)" ;;
+      portainer) mounts="$(V portainer_data /data),$(B /var/run/docker.sock /var/run/docker.sock)" ;;
+      *) mounts="" ;;
+    esac
+    N() { printf '"%s":{"IPAddress":"%s"}' "$1" "$2"; }
+    case "$n" in
+      nextcloud-app-1) nets="$(N nextcloud_default 172.20.0.2),$(N proxy 172.30.0.3)" ;;
+      nextcloud-*) nets="$(N nextcloud_default 172.20.0.${#n})" ;;
+      demo-web-1) nets="$(N demo_default 172.21.0.2)" ;;
+      jellyfin-*) nets="$(N jellyfin_default 172.22.0.2),$(N proxy 172.30.0.4)" ;;
+      paperless-*) nets="$(N paperless_default "")" ;;
+      traefik) nets="$(N proxy 172.30.0.2)" ;;
+      portainer) nets="$(N bridge 172.17.0.2)" ;;
+      *) nets="" ;;
+    esac
+    labels='"com.docker.compose.project":"'$proj'","com.docker.compose.service":"'$svc'"'
+    [ "$n" = portainer ] && labels=""
+    [ "$n" = traefik ] && labels='"com.docker.compose.project":"traefik","com.docker.compose.service":"traefik"'
+    out+="$sep"'{"Name":"/'$n'","Image":"sha256:'$img'","Mounts":['$mounts'],"NetworkSettings":{"Networks":{'$nets'}},"RestartCount":'$rc',"State":{"Running":'$run',"Status":"'$st'","StartedAt":"'$(iso $start)'","FinishedAt":"'$fin'","ExitCode":'$ec$h'},"Config":{"Image":"'$proj':latest","Labels":{'$labels'}}}'
+    sep=","
+  done
+  echo "$out]"
+elif [[ "$1" == "ps" && " $* " == *"--filter label=com.docker.compose.project="* ]]; then
+  proj=$(printf '%s\n' "$@" | sed -n 's/^label=com.docker.compose.project=//p')
+  "$0" ps --format json | grep "com.docker.compose.project=$proj,"
+  exit 0
+elif [[ "$1" == "ps" ]]; then
+  L='com.docker.compose.project'
+  echo '{"Names":"nextcloud-app-1","Image":"nextcloud:29-apache","State":"running","Status":"Up 2 days (healthy)","Labels":"'$L'=nextcloud,com.docker.compose.service=app"}'
+  echo '{"Names":"nextcloud-db-1","Image":"mariadb:11","State":"running","Status":"Up 2 days (unhealthy)","Labels":"'$L'=nextcloud,com.docker.compose.service=db"}'
+  echo '{"Names":"nextcloud-redis-1","Image":"redis:7-alpine","State":"running","Status":"Up 2 days","Labels":"'$L'=nextcloud,com.docker.compose.service=redis"}'
+  echo '{"Names":"demo-web-1","Image":"localhost:5055/nginx:alpine","State":"running","Status":"Up 3 hours","Labels":"'$L'=demo,com.docker.compose.service=web"}'
+  echo '{"Names":"jellyfin-jellyfin-1","Image":"localhost:5055/jellyfin:latest","State":"running","Status":"Up 5 hours","Labels":"'$L'=jellyfin,com.docker.compose.service=jellyfin"}'
+  echo '{"Names":"jellyfin-worker-1","Image":"localhost:5055/jellyfin:latest","State":"running","Status":"Up 5 hours","Labels":"'$L'=jellyfin,com.docker.compose.service=worker"}'
+  echo '{"Names":"paperless-paperless-1","Image":"paperless:latest","State":"exited","Status":"Exited (137) 12 minutes ago","Labels":"'$L'=paperless,com.docker.compose.service=paperless"}'
+  echo '{"Names":"traefik","Image":"traefik:v3","State":"running","Status":"Up 9 days","Labels":"'$L'=traefik,com.docker.compose.service=traefik"}'
+  echo '{"Names":"portainer","Image":"portainer/portainer-ce","State":"running","Status":"Up 9 days","Labels":""}'
+elif [[ "$1" == "image" && "$2" == "ls" ]]; then
+  cat $E2E_WORK/images.jsonl
+elif [[ "$1" == "image" && "$2" == "rm" ]]; then
+  python3 $E2E_WORK/fakeimg.py rm "$3"; exit $?
+elif [[ "$1" == "image" && "$2" == "prune" ]]; then
+  python3 $E2E_WORK/fakeimg.py prune "$@"
+elif [[ "$1" == "image" && "$2" == "inspect" ]]; then
+  case "${@: -1}" in
+    localhost:5055/nginx:alpine) echo '["localhost:5055/nginx@sha256:same"]' ;;
+    localhost:5055/jellyfin:latest) echo '["localhost:5055/jellyfin@sha256:old"]' ;;
+    *) echo '[]' ;;
+  esac
+elif [[ "$1" == "stats" ]]; then
+  echo '{"Name":"nextcloud-app-1","CPUPerc":"8.20%","MemUsage":"842MiB / 15.5GiB","MemPerc":"5.30%","NetIO":"12MB / 3MB","BlockIO":"40MB / 2MB"}'
+  echo '{"Name":"nextcloud-db-1","CPUPerc":"3.91%","MemUsage":"1.1GiB / 15.5GiB","MemPerc":"7.10%","NetIO":"1MB / 1MB","BlockIO":"300MB / 90MB"}'
+  echo '{"Name":"nextcloud-redis-1","CPUPerc":"0.20%","MemUsage":"12MiB / 15.5GiB","MemPerc":"0.08%","NetIO":"200kB / 180kB","BlockIO":"0B / 0B"}'
+  echo '{"Name":"jellyfin-jellyfin-1","CPUPerc":"14.10%","MemUsage":"2.1GiB / 15.5GiB","MemPerc":"13.5%","NetIO":"1kB / 0B","BlockIO":"0B / 0B"}'
+  echo '{"Name":"demo-web-1","CPUPerc":"0.05%","MemUsage":"9MiB / 15.5GiB","MemPerc":"0.06%","NetIO":"1kB / 0B","BlockIO":"0B / 0B"}'
+fi
+exit 0

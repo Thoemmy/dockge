@@ -1,0 +1,102 @@
+#!/bin/bash
+# Run the UI test suites against a test server with a fake docker.
+#
+#   tests/e2e/run.sh              all suites (about 25 minutes)
+#   tests/e2e/run.sh settings git only these
+#
+# Each run starts from a fresh work folder (tests/e2e/.work): fixture stacks,
+# a new database with the test admin, fake images, volumes and networks, a
+# fake registry and a local Git server. Screenshots land there too.
+# Needs port 5001 free: stop `npm run dev` first.
+set -u
+
+E2E="$(cd "$(dirname "$0")" && pwd)"
+export E2E_REPO="$(cd "$E2E/../.." && pwd)"
+export E2E_WORK="$E2E/.work"
+W="$E2E_WORK"
+
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings"
+SUITES="${*:-$ALL}"
+
+for s in $SUITES; do
+    [ -f "$E2E/suites/$s.js" ] || { echo "No suite named $s. Suites: $ALL"; exit 2; }
+done
+for cmd in node python3 git; do
+    command -v "$cmd" > /dev/null || { echo "$cmd is needed"; exit 2; }
+done
+if (exec 3<> /dev/tcp/127.0.0.1/5001) 2> /dev/null; then
+    echo "Port 5001 is in use. Stop the dev server (npm run dev) first."
+    exit 2
+fi
+if [ ! -f "$E2E_REPO/frontend-dist/index.html" ]; then
+    echo "Building the frontend..."
+    (cd "$E2E_REPO" && npm run build:frontend > /dev/null) || exit 1
+fi
+
+stop_all() {
+    pkill -f "$W/seed-start.mts" 2> /dev/null
+    pkill -f "$W/registry.js" 2> /dev/null
+    pkill -f "$W/gitsrv/server.js" 2> /dev/null
+    pkill -f "http.server 8060" 2> /dev/null
+}
+trap stop_all EXIT
+stop_all
+sleep 1
+
+# Fresh work folder
+rm -rf "$W"
+mkdir -p "$W/dk-data"
+cp -r "$E2E/env/." "$W/"
+mv "$W/stacks" "$W/dk-stacks"
+chmod +x "$W/fakebin/docker" "$W/gitreset.sh"
+cp "$W/images.seed" "$W/images.jsonl"
+cp "$W/networks.seed" "$W/networks.jsonl"
+cp "$W/volumes.seed" "$W/volumes.jsonl"
+cp -r "$W/fakevols.seed" "$W/fakevols"
+if [[ " $SUITES " == *" arcane "* ]]; then
+    node "$W/arcane-mirror.js" "$E2E/.cache/arcane"
+    mkdir -p "$W/arcane"
+    [ -d "$E2E/.cache/arcane" ] && cp -r "$E2E/.cache/arcane" "$W/arcane/mirror"
+fi
+
+# Helpers and the server
+node "$W/registry.js" > "$W/registry.log" 2>&1 &
+cd "$E2E_REPO" || exit 1
+PATH="$W/fakebin:$PATH" HOUTAMA_DATA_DIR="$W/dk-data" HOUTAMA_STACKS_DIR="$W/dk-stacks" \
+    nohup npx tsx "$W/seed-start.mts" > "$W/server.log" 2>&1 &
+for _ in $(seq 60); do
+    grep -aq Listening "$W/server.log" && break
+    sleep 1
+done
+grep -aq Listening "$W/server.log" || { echo "The test server didn't start, see $W/server.log"; exit 1; }
+(cd "$W" && NODE_PATH="$E2E_REPO/node_modules" node setup-admin.js) || exit 1
+
+# Suites
+failed=""
+cd "$W" || exit 1
+for t in $SUITES; do
+    [ "$t" = git ] && ./gitreset.sh > /dev/null 2>&1
+    [ "$t" = gitint ] && ./gitreset.sh > /dev/null 2>&1
+    [ "$t" = auto ] && ./gitreset.sh > /dev/null 2>&1
+    [ "$t" = networks ] && cp networks.seed networks.jsonl
+    out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "$E2E/suites/$t.js" 2>&1)
+    code=$?
+    echo "$out" > "$W/$t.log"
+    ok=$(echo "$out" | grep -cE "^(ok|PASS)")
+    fl=$(echo "$out" | grep -c "^FAIL")
+    [ "$code" -ne 0 ] && fl=$((fl + 1))
+    if [ "$fl" -gt 0 ] || [ "$ok" -eq 0 ]; then
+        failed="$failed $t"
+        echo "✗ $t: $ok passed, $fl failed"
+        echo "$out" | grep -E "^FAIL|Error" | head -5 | sed 's/^/    /'
+    else
+        echo "✓ $t: $ok passed"
+    fi
+done
+
+echo
+if [ -n "$failed" ]; then
+    echo "Failed:$failed (logs and screenshots in $W)"
+    exit 1
+fi
+echo "All passed (screenshots in $W)"

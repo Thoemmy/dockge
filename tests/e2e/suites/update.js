@@ -1,0 +1,34 @@
+const { chromium } = require("playwright");
+let fails = 0;
+const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
+(async () => {
+  const b = await chromium.launch(); const errors = [];
+  const login = async (opts, url) => { const ctx = await b.newContext(opts); const p = await ctx.newPage();
+    p.on("pageerror", e => errors.push(e.message)); p.on("console", m => m.type() === "error" && errors.push(m.text()));
+    await p.goto("http://localhost:5001" + url);
+    await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
+    return p; };
+  const p = await login({ viewport: { width: 1440, height: 1000 } }, "/compose/nextcloud");
+  await p.waitForSelector("button:has-text('Update')"); await p.waitForTimeout(800);
+  await p.click("button:has-text('Update') >> nth=0");
+  await p.waitForSelector(".dk-modal .modal-title"); await p.waitForTimeout(400);
+  await p.screenshot({ path: process.env.E2E_WORK + "/update-dialog.png" });
+  const text = await p.innerText(".dk-modal");
+  console.log(text);
+  check("lists volumes", text.includes("nextcloud_db") && text.includes("nextcloud_nextcloud-data"));
+  check("checked by default", await p.isChecked("#update-backup"));
+  await p.click(".dk-modal .modal-footer button:has-text('Update')");
+  await p.waitForTimeout(9000);
+  const out = await p.innerText("#deploy-output");
+  console.log(out.slice(-600));
+  check("backed up in output", out.includes("Backing up volume nextcloud_db"));
+  await p.goto("http://localhost:5001/volumes"); await p.waitForSelector(".volumes-table tbody tr"); await p.waitForTimeout(500);
+  const row = await p.locator("tr", { hasText: "nextcloud_db" }).innerText();
+  check("volume shows backup", /\d+ backups? · \d+ s ago/.test(row), row);
+  // no volumes: demo stack updates directly
+  await p.goto("http://localhost:5001/compose/demo"); await p.waitForSelector("button:has-text('Update')"); await p.waitForTimeout(800);
+  await p.click("button:has-text('Update') >> nth=0"); await p.waitForTimeout(1000);
+  check("no dialog without volumes", await p.$(".dk-modal") === null);
+  check("no errors", errors.length === 0, errors);
+  await b.close(); console.log(fails ? fails + " FAILED" : "ALL OK"); process.exit(fails ? 1 : 0);
+})();
