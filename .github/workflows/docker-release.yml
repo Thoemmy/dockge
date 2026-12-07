@@ -1,9 +1,11 @@
 name: Docker Image - Release
 
 # Publishing a GitHub release (tag v1.6.0) builds the image and pushes it to
-# ghcr.io/thoemmy/houtama as 1.6.0, 1 and latest. A pre-release is pushed
-# as its version and beta instead. The app's update check reads the same
-# releases.
+# ghcr.io/thoemmy/houtama as 1.6.0, and also as 1 and latest when it is the
+# latest release. A pre-release is pushed as its version, and as beta when
+# it is the newest pre-release. GitHub's releases decide this, so building a
+# release again by hand (or publishing a fix for an older version) never
+# moves latest back. The app's update check reads the same releases.
 on:
   release:
     types: [published]
@@ -26,11 +28,12 @@ jobs:
     permissions:
       contents: read
       packages: write
-      # cosign gets its signing certificate with the job's OIDC token
+      # cosign and the attestation get their signing certificate with the job's OIDC token
       id-token: write
+      # Build provenance stored with GitHub's attestations
+      attestations: write
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
-      PRERELEASE: ${{ github.event.release.prerelease || false }}
 
     steps:
       - name: Checkout the release
@@ -81,18 +84,25 @@ jobs:
       - name: Tags
         id: tags
         env:
+          GH_TOKEN: ${{ github.token }}
           IMAGE: ghcr.io/${{ github.repository_owner }}/houtama
           VERSION: ${{ steps.version.outputs.version }}
           MAJOR: ${{ steps.version.outputs.major }}
         run: |
           IMAGE="${IMAGE,,}"
+          # Ask GitHub, also on a manual run, where there is no release event
+          PRERELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .prerelease)
+          LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)
+          NEWEST_PRE=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.prerelease and (.draft | not))][0].tag_name // ""')
+          TAGS="$IMAGE:$VERSION"
           if [ "$PRERELEASE" = "true" ]; then
-            TAGS="$IMAGE:$VERSION,$IMAGE:beta"
-          else
-            TAGS="$IMAGE:$VERSION,$IMAGE:$MAJOR,$IMAGE:latest"
+            [ "$TAG" = "$NEWEST_PRE" ] && TAGS="$TAGS,$IMAGE:beta"
+          elif [ "$TAG" = "$LATEST" ]; then
+            TAGS="$TAGS,$IMAGE:$MAJOR,$IMAGE:latest"
           fi
           echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
-          echo "Pushing $TAGS"
+          echo "Pushing $TAGS (pre-release: $PRERELEASE, latest release: ${LATEST:-none}, newest pre-release: ${NEWEST_PRE:-none})"
 
       - name: Build and push
         id: build
@@ -121,3 +131,13 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository_owner }}/houtama
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE,,}@$DIGEST"
+
+      # SLSA build provenance: which repository, commit and workflow run
+      # built this digest. Stored with GitHub (gh attestation verify) and as a
+      # Sigstore bundle next to the image, where Houtama checks it.
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/thoemmy/houtama
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true

@@ -1148,5 +1148,19 @@
     "updPulling": "{0} wird gepullt…",
     "imagePulled": "{0} gepullt",
     "updRetagged": "Image im Editor auf {0} geändert. Prüfe die Änderung und deploye. | {1} Images im Editor auf {0} geändert. Prüfe die Änderung und deploye.",
-    "updRetagNotFound": "{0} steht nicht ausgeschrieben in der compose.yaml (vielleicht kommt es aus einer Variable). Ändere es von Hand."
+    "updRetagNotFound": "{0} steht nicht ausgeschrieben in der compose.yaml (vielleicht kommt es aus einer Variable). Ändere es von Hand.",
+    "provTitle": "Herkunftsnachweis",
+    "provStatus_verified": "Verifiziert",
+    "provStatus_present": "Vorhanden",
+    "provStatus_invalid": "Passt nicht",
+    "provStatus_error": "Prüfung fehlgeschlagen",
+    "provExplain_verified": "Eine SLSA-Attestation vom Signierer aus der Vertrauensregel belegt, wo das Image gebaut wurde.",
+    "provExplain_present": "Das Image hat eine SLSA-Attestation, aber keine Vertrauensregel passt, daher wurde sie nicht geprüft.",
+    "provExplain_invalid": "Die Attestation stammt nicht vom Signierer aus der Vertrauensregel.",
+    "provExplain_error": "Die Attestation konnte nicht geprüft werden.",
+    "provBuiltFrom": "Gebaut aus",
+    "provRef": "Ref",
+    "provCommit": "Commit",
+    "provRun": "Build-Lauf",
+    "provRunOpen": "Lauf öffnen"
 }

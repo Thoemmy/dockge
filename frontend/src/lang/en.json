@@ -1148,5 +1148,19 @@
     "updPulling": "Pulling {0}…",
     "imagePulled": "Pulled {0}",
     "updRetagged": "Changed the image to {0} in the editor. Review the change and deploy. | Changed {1} images to {0} in the editor. Review the change and deploy.",
-    "updRetagNotFound": "{0} isn't written out in compose.yaml (maybe it comes from a variable). Change it by hand."
+    "updRetagNotFound": "{0} isn't written out in compose.yaml (maybe it comes from a variable). Change it by hand.",
+    "provTitle": "Build provenance",
+    "provStatus_verified": "Verified",
+    "provStatus_present": "Attached",
+    "provStatus_invalid": "Doesn't match",
+    "provStatus_error": "Check failed",
+    "provExplain_verified": "An SLSA attestation from the signer the trust rule names says where the image was built.",
+    "provExplain_present": "The image carries an SLSA attestation, but no trust rule applies, so it wasn't checked.",
+    "provExplain_invalid": "The attestation isn't from the signer the trust rule names.",
+    "provExplain_error": "The attestation couldn't be checked.",
+    "provBuiltFrom": "Built from",
+    "provRef": "Ref",
+    "provCommit": "Commit",
+    "provRun": "Build run",
+    "provRunOpen": "Open the run"
 }

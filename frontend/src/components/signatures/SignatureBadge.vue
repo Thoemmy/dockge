@@ -33,14 +33,18 @@ const detail = computed(() => {
     if (!sig) {
         return "";
     }
-    switch (sig.status) {
-        case "verified": return sig.signer === "key" ? t("sigByKey", [ sig.rule ]) : t("sigBy", [ sig.signer ]);
-        case "signed": return t("sigNoRule");
-        case "invalid": return t("sigInvalidBecause", [ sig.message ]);
-        case "unsigned": return sig.rule ? t("sigRuleExpects", [ sig.rule ]) : t("sigUnsignedHint");
-        case "local": return t("sigLocalHint");
-        default: return sig.message;
-    }
+    const main = (() => {
+        switch (sig.status) {
+            case "verified": return sig.signer === "key" ? t("sigByKey", [ sig.rule ]) : t("sigBy", [ sig.signer ]);
+            case "signed": return t("sigNoRule");
+            case "invalid": return t("sigInvalidBecause", [ sig.message ]);
+            case "unsigned": return sig.rule ? t("sigRuleExpects", [ sig.rule ]) : t("sigUnsignedHint");
+            case "local": return t("sigLocalHint");
+            default: return sig.message;
+        }
+    })();
+    const prov = sig.provenance;
+    return prov ? `${main}\n${t("provTitle")}: ${t(`provStatus_${prov.status}`)}${prov.repository ? " (" + prov.repository + ")" : ""}` : main;
 });
 </script>
 

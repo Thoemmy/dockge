@@ -23,6 +23,8 @@ const GH = "https://token.actions.githubusercontent.com";
     await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
     return p; };
   const agent = (p, ...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
+  const verifyCalls = () => calls().filter(c => / verify /.test(c));
+  const attestCalls = () => calls().filter(c => / verify-attestation /.test(c));
   const calls = () => { try { return fs.readFileSync(CALLS, "utf-8").trim().split("\n").filter(Boolean); } catch (e) { return []; } };
   const waitIdle = async (p, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = (await agent(p, "signatureStatus")).status; if (!s.checking && s.queued.length === 0) return true; await p.waitForTimeout(300); } return false; };
   const sigs = async p => (await agent(p, "imageList")).signatures;
@@ -45,6 +47,9 @@ const GH = "https://token.actions.githubusercontent.com";
   check("cosign .sig tag: signed", s[NGINX]?.status === "signed" && s[NGINX].format === "sig" && s[NGINX].rule === "" && /^localhost:5055\/nginx@sha256:[a-f0-9]{64}$/.test(s[NGINX].digest), s[NGINX]);
   check("Sigstore bundle referrer: signed", s[JELLYFIN]?.status === "signed" && s[JELLYFIN].format === "bundle", s[JELLYFIN]);
   check("built locally: nothing to check", s[DANGLING]?.status === "local" && s[DANGLING].digest === "", s[DANGLING]);
+  check("provenance in the fallback tag (no referrers API, like GHCR): attached", s[NGINX]?.provenance?.status === "present", s[NGINX]?.provenance);
+  check("bundle without annotation is the signature, SLSA bundle the provenance", s[JELLYFIN]?.format === "bundle" && s[JELLYFIN]?.provenance?.status === "present", s[JELLYFIN]);
+  check("default cosign image is cosign 3", st0.settings.image.endsWith(":v3.0.4"), st0.settings.image);
   check("no rule: cosign not started", calls().length === 0, calls());
 
   // Rules: validation
@@ -61,15 +66,22 @@ const GH = "https://token.actions.githubusercontent.com";
   await checkNow(p, [ NGINX ]);
   s = await sigs(p);
   check("keyless: verified with signer and issuer", s[NGINX].status === "verified" && s[NGINX].signer.includes("github.com/nginx/docker-nginx") && s[NGINX].issuer === GH && s[NGINX].rule === "localhost:5055/nginx", s[NGINX]);
-  const call = calls().at(-1) ?? "";
+  const call = verifyCalls().at(-1) ?? "";
   check("cosign: keyless flags, http registry, host network", call.includes("--certificate-identity-regexp ^https://github.com/nginx/") && call.includes(`--certificate-oidc-issuer ${GH}`)
     && call.includes("--allow-http-registry") && call.includes("--network host") && call.includes("houtama-cosign-cache:/cache") && call.endsWith(s[NGINX].digest), call);
+  check("cosign 3: old .sig format asked for", call.includes("--new-bundle-format=false"), call);
+  const pv = s[NGINX].provenance ?? {};
+  check("provenance verified: repository, workflow, ref, commit, run", pv.status === "verified" && pv.repository === "https://github.com/nginx/docker-nginx" && pv.workflow === ".github/workflows/build.yml"
+    && pv.ref === "refs/heads/main" && pv.commit === "0123456789abcdef0123456789abcdef01234567" && pv.runUrl.includes("/actions/runs/123"), pv);
+  const att = attestCalls().at(-1) ?? "";
+  check("verify-attestation: SLSA type, bundles, same identity", att.includes("--type slsaprovenance1") && att.includes("--new-bundle-format=true") && att.includes("--certificate-identity-regexp ^https://github.com/nginx/"), att);
 
   // ... and one that doesn't
   await agent(p, "saveSignatureRule", { ...nginxRule, identity: "^https://github.com/someone-else/" });
   await checkNow(p, [ NGINX ]);
   s = await sigs(p);
   check("keyless: other signer is invalid, with cosign's reason", s[NGINX].status === "invalid" && s[NGINX].message.includes("none of the expected identities"), s[NGINX]);
+  check("provenance from another signer: doesn't match", s[NGINX].provenance?.status === "invalid" && s[NGINX].provenance.message.includes("no matching attestations"), s[NGINX].provenance);
   check("rule changed, not added", (await agent(p, "signatureStatus")).status.rules.length === 1);
 
   // Key rule for the whole registry; the more specific nginx rule still wins
@@ -80,6 +92,8 @@ const GH = "https://token.actions.githubusercontent.com";
   s = await sigs(p);
   check("most specific rule applies", s[NGINX].rule === "localhost:5055/nginx" && s[NGINX].status === "invalid", s[NGINX]);
   check("cosign can't reach Sigstore: an error, not a verdict", s[JELLYFIN].status === "error" && s[JELLYFIN].message.includes("tuf-repo-cdn.sigstore.dev") && s[JELLYFIN].rule === "localhost:5055/*", s[JELLYFIN]);
+  check("bundle signature: new bundle format asked for", verifyCalls().some(c => c.includes("/jellyfin@") && c.includes("--new-bundle-format=true")));
+  check("provenance check failing: an error too", s[JELLYFIN].provenance?.status === "error" && s[JELLYFIN].provenance.message.includes("tuf-repo-cdn"), s[JELLYFIN].provenance);
   check("public key passed in the environment", calls().some(c => c.includes("COSIGN_PUBLIC_KEY=<key>") && c.includes("--key env://COSIGN_PUBLIC_KEY")) && !calls().some(c => c.includes("GOODKEY")));
 
   r = await agent(p, "deleteSignatureRule", nginxRule.id);
@@ -102,12 +116,23 @@ const GH = "https://token.actions.githubusercontent.com";
   check("cosign image: bad refused", !(await agent(p, "setSignatureSetting", "image", "--privileged")).ok);
   await agent(p, "setSignatureSetting", "image", "example.com/cosign:test");
   await checkNow(p, [ NGINX ]);
-  check("cosign image used", (calls().at(-1) ?? "").includes(" example.com/cosign:test verify "), calls().at(-1));
-  await agent(p, "setSignatureSetting", "image", "ghcr.io/sigstore/cosign/cosign:v2.4.1");
+  check("cosign image used", (verifyCalls().at(-1) ?? "").includes(" example.com/cosign:test verify "), verifyCalls().at(-1));
+  check("cosign of unknown version: no bundle flag", !(verifyCalls().at(-1) ?? "").includes("--new-bundle-format"), verifyCalls().at(-1));
+  await agent(p, "setSignatureSetting", "image", "ghcr.io/sigstore/cosign/cosign:v3.0.4");
   await agent(p, "saveSignatureRule", { ...keyRule, publicKey: GOOD_KEY });
   await checkNow(p, [ NGINX, JELLYFIN ]);
 
   check("image details carry the signature", (await agent(p, "imageDetails", NGINX)).signature?.status === "verified");
+
+  // A cosign 3 signature bundle on a registry without referrers API (GHCR):
+  // only the fallback tag sha256-<digest> lists it
+  const IMAGES = path.join(S, "images.jsonl");
+  const before = fs.readFileSync(IMAGES, "utf-8");
+  fs.appendFileSync(IMAGES, '{"ID":"sha256:gha1","Repository":"localhost:5055/ghcrapp","Tag":"1","Size":"10MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n');
+  await checkNow(p, [ "sha256:gha1" ]);
+  const gh = (await sigs(p))["sha256:gha1"];
+  check("fallback tag: signature bundle found and verified", gh?.format === "bundle" && gh.status === "verified" && !gh.provenance, gh);
+  fs.writeFileSync(IMAGES, before);
 
   // Settings page
   await p.goto(BASE + "/settings/signatures"); await p.waitForSelector(".sig-rule", { timeout: 10000 }); await p.waitForTimeout(400);
@@ -146,6 +171,9 @@ const GH = "https://token.actions.githubusercontent.com";
   const panel = await p.innerText(".image-sig");
   check("image page: verified with signer, rule, format", panel.includes("Verified") && panel.includes("github.com/nginx/docker-nginx") && panel.includes("localhost:5055/nginx") && panel.includes("cosign signature tag"), panel);
   check("image page: header badge", (await p.innerText(".image-page__badges")).includes("Verified"));
+  check("image page: provenance verified with repository, workflow, commit and run", panel.includes("Build provenance") && panel.includes("https://github.com/nginx/docker-nginx · .github/workflows/build.yml")
+    && panel.includes("0123456789ab") && panel.includes("Open the run"), panel);
+  check("image page: commit links to GitHub", (await p.locator(".image-prov__commit a").getAttribute("href")) === "https://github.com/nginx/docker-nginx/commit/0123456789abcdef0123456789abcdef01234567");
   await p.click("#image-sig-check"); await p.waitForTimeout(1000); await waitIdle(p); await p.waitForTimeout(1500);
   check("image page: check again", (await p.innerText(".image-sig")).includes("Verified"));
   await p.screenshot({ path: S + "/signatures-imagepage.png", fullPage: true });

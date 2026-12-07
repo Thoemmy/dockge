@@ -30,6 +30,40 @@ export interface ImageSignature {
     format: string;
     message: string;
     checkedAt: string;
+    /** Build provenance, null when none was found */
+    provenance: ImageProvenance | null;
+}
+
+/** Who built an image, from an SLSA provenance attestation */
+export interface ImageProvenance {
+    /** verified, present (no rule applies, not checked), invalid, error */
+    status: "verified" | "present" | "invalid" | "error";
+    repository: string;
+    workflow: string;
+    ref: string;
+    commit: string;
+    runUrl: string;
+    builder: string;
+    message: string;
+}
+
+/**
+ * A link to a commit, for GitHub repositories
+ * @param repository Repository URL
+ * @param commit Commit hash
+ * @returns URL, or "" for other hosts
+ */
+export function commitUrl(repository: string, commit: string): string {
+    return /^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(repository) && /^[0-9a-f]{7,64}$/.test(commit) ? `${repository}/commit/${commit}` : "";
+}
+
+/**
+ * Only http(s) links are shown as links
+ * @param url URL from the attestation
+ * @returns The URL, or "" when it isn't http(s)
+ */
+export function safeUrl(url: string): string {
+    return /^https?:\/\//.test(url) ? url : "";
 }
 
 export interface SignatureCheckStatus {

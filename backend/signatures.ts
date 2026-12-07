@@ -5,7 +5,15 @@
  * Off by default (Settings → Signatures). For each image that came from a
  * registry (it has a RepoDigest), Houtama asks the registry itself whether
  * a signature exists: the cosign tag sha256-<digest>.sig, or a Sigstore
- * bundle attached as an OCI referrer. No signature: done, no container.
+ * bundle attached as an OCI referrer (read from the referrers API, or from
+ * the fallback tag sha256-<digest> on registries without it, like GHCR).
+ * No signature: done, no container.
+ *
+ * Bundles are either signatures or attestations, told apart by their
+ * predicate type. An SLSA build provenance attestation (e.g. from GitHub's
+ * actions/attest) says which repository, commit and workflow run built the
+ * image; it is checked against the same trust rule with cosign
+ * verify-attestation and kept next to the signature.
  *
  * A signature alone says little: anyone can sign an image. The user's trust
  * rules say who must have signed which images, either keyless (a certificate
@@ -36,8 +44,14 @@ import { authorize, registryBase, registryCredentials, RegistryLoginError } from
 import type { RegistryCredentials } from "./registries";
 import { ValidationError } from "./util-server";
 
-export const DEFAULT_COSIGN_IMAGE = "ghcr.io/sigstore/cosign/cosign:v2.4.1";
+export const DEFAULT_COSIGN_IMAGE = "ghcr.io/sigstore/cosign/cosign:v3.0.4";
 export const SIGNATURE_STATUSES = [ "verified", "signed", "invalid", "unsigned", "local", "error" ] as const;
+export const PROVENANCE_STATUSES = [ "verified", "present", "invalid", "error" ] as const;
+export type ProvenanceStatus = typeof PROVENANCE_STATUSES[number];
+
+/** Annotation on a bundle referrer naming what it holds */
+const PREDICATE_ANNOTATION = "dev.sigstore.bundle.predicateType";
+const BUNDLE_TYPE = "application/vnd.dev.sigstore.bundle";
 export type SignatureStatus = typeof SIGNATURE_STATUSES[number];
 
 /** Issuer of GitHub Actions' OIDC tokens, the most common keyless signer */
@@ -96,6 +110,26 @@ export interface ImageSignature {
     format: string;
     message: string;
     checkedAt: string;
+    /** Build provenance, null when none was found */
+    provenance: ImageProvenance | null;
+}
+
+/** Who built an image, from an SLSA provenance attestation */
+export interface ImageProvenance {
+    status: ProvenanceStatus;
+    /** Source repository URL, e.g. https://github.com/owner/repo */
+    repository: string;
+    /** Workflow file, e.g. .github/workflows/release.yml */
+    workflow: string;
+    /** Git ref, e.g. refs/tags/v1.6.0 */
+    ref: string;
+    commit: string;
+    /** Link to the build run */
+    runUrl: string;
+    /** Builder ID */
+    builder: string;
+    /** Why, for invalid and error */
+    message: string;
 }
 
 export interface SignatureCheckStatus {
@@ -413,48 +447,109 @@ class RepoClient {
     }
 }
 
+/** What the registry holds for a digest */
+export interface FoundArtifacts {
+    /** sig (cosign tag), bundle (Sigstore bundle referrer), or "" for none */
+    signature: "sig" | "bundle" | "";
+    /** An SLSA build provenance attestation is attached */
+    provenance: boolean;
+}
+
 /**
- * Whether the registry holds a signature for a digest
+ * The referrers of a digest: from the OCI referrers API, or, where the
+ * registry has none (GHCR answers 404), from the fallback tag sha256-<hex>,
+ * an index that lists them the same way
  * @param client Client for the image's repository
  * @param digest sha256:...
- * @returns sig (cosign tag), bundle (OCI referrer), or "" for none
+ * @returns Referrer descriptors
  */
-export async function findSignature(client: RepoClient, digest: string): Promise<"sig" | "bundle" | ""> {
-    const tag = digest.replace(":", "-") + ".sig";
-    const res = await client.request(`manifests/${tag}`, "HEAD", MANIFEST_TYPES);
-    if (res.ok) {
-        return "sig";
-    }
-    if (res.status === 429) {
-        throw new Error("the registry's rate limit was reached; try again later (a registry login raises the limit)");
-    }
-    if (res.status !== 404) {
-        throw new Error(`the registry answered ${res.status}`);
-    }
-    // Newer cosign stores a Sigstore bundle as a referrer of the image
-    const refs = await client.request(`referrers/${digest}`, "GET", "application/vnd.oci.image.index.v1+json");
-    if (!refs.ok) {
-        // 404: no referrers API, so no bundles either
-        return "";
+async function referrersOf(client: RepoClient, digest: string): Promise<{ artifactType?: string; annotations?: Record<string, string> }[]> {
+    const index = "application/vnd.oci.image.index.v1+json";
+    let res = await client.request(`referrers/${digest}`, "GET", index);
+    if (!res.ok) {
+        res = await client.request(`manifests/${digest.replace(":", "-")}`, "GET", index);
+        if (!res.ok) {
+            return [];
+        }
     }
     try {
-        const index = await refs.json() as { manifests?: { artifactType?: string }[] };
-        return (index.manifests ?? []).some(m => String(m.artifactType ?? "").startsWith("application/vnd.dev.sigstore.bundle")) ? "bundle" : "";
+        const body = await res.json() as { manifests?: unknown };
+        return Array.isArray(body.manifests) ? body.manifests : [];
     } catch (e) {
-        return "";
+        return [];
     }
 }
 
 /**
- * Let cosign verify an image's signature against a rule
+ * What a bundle referrer holds, by its predicate type
+ * @param type Predicate type annotation
+ * @returns signature, provenance, or other (an SBOM or another attestation)
+ */
+export function bundleKind(type: string | undefined): "signature" | "provenance" | "other" {
+    if (!type || type.startsWith("https://sigstore.dev/cosign/sign")) {
+        // cosign's own signatures; older bundles carry no annotation
+        return "signature";
+    }
+    return /slsa\.dev\/provenance/.test(type) ? "provenance" : "other";
+}
+
+/**
+ * Whether the registry holds a signature and a build provenance for a digest
+ * @param client Client for the image's repository
+ * @param digest sha256:...
+ * @returns What was found
+ */
+export async function findArtifacts(client: RepoClient, digest: string): Promise<FoundArtifacts> {
+    const found: FoundArtifacts = {
+        signature: "",
+        provenance: false,
+    };
+    const tag = digest.replace(":", "-") + ".sig";
+    const res = await client.request(`manifests/${tag}`, "HEAD", MANIFEST_TYPES);
+    if (res.status === 429) {
+        throw new Error("the registry's rate limit was reached; try again later (a registry login raises the limit)");
+    }
+    if (res.ok) {
+        found.signature = "sig";
+    } else if (res.status !== 404) {
+        throw new Error(`the registry answered ${res.status}`);
+    }
+    for (const ref of await referrersOf(client, digest)) {
+        if (!String(ref.artifactType ?? "").startsWith(BUNDLE_TYPE)) {
+            continue;
+        }
+        const kind = bundleKind(ref.annotations?.[PREDICATE_ANNOTATION]);
+        if (kind === "signature" && !found.signature) {
+            found.signature = "bundle";
+        } else if (kind === "provenance") {
+            found.provenance = true;
+        }
+    }
+    return found;
+}
+
+/**
+ * The major version of a cosign image, from its tag
+ * @param image e.g. ghcr.io/sigstore/cosign/cosign:v3.0.4
+ * @returns 3, or 0 when the tag doesn't say
+ */
+function cosignMajor(image: string): number {
+    return Number(/:v?(\d+)\.\d+/.exec(image)?.[1] ?? 0);
+}
+
+/**
+ * Let cosign verify an image's signature, or its build provenance, against a rule
  * @param cosignImage Cosign image to run
  * @param rule The rule
  * @param image The image
  * @param client Its repository client, for the registry login
- * @returns Signer and issuer when verified; otherwise invalid or error with cosign's reason
+ * @param mode signature: cosign verify; provenance: cosign verify-attestation
+ * @param format For a signature: sig (old format) or bundle
+ * @returns Signer and issuer (or the attestation's statement) when verified;
+ *          otherwise invalid or error with cosign's reason
  */
-async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalImage, client: RepoClient):
-    Promise<{ status: "verified" | "invalid" | "error"; signer: string; issuer: string; message: string }> {
+async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalImage, client: RepoClient, mode: "signature" | "provenance" = "signature", format = "sig"):
+    Promise<{ status: "verified" | "invalid" | "error"; signer: string; issuer: string; message: string; statement?: Record<string, unknown> }> {
     const base = registryBase(image.registry);
     const local = base.startsWith("http://");
     const ref = `${image.registry === "docker.io" ? "index.docker.io" : image.registry}/${image.repository}@${image.digest}`;
@@ -465,9 +560,15 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
         "-e", "TUF_ROOT=/cache/tuf",
         ...(rule.kind === "key" ? [ "-e", `COSIGN_PUBLIC_KEY=${rule.publicKey}` ] : []),
         cosignImage,
-        "verify", "--output", "json",
+        ...(mode === "provenance" ? [ "verify-attestation", "--type", "slsaprovenance1" ] : [ "verify" ]),
+        "--output", "json",
         ...(local ? [ "--allow-http-registry" ] : []),
     ];
+    // cosign 3 reads Sigstore bundles by default; say which format to look
+    // for, so old .sig signatures are found too. cosign 2 only knows .sig.
+    if (cosignMajor(cosignImage) >= 3) {
+        args.push(`--new-bundle-format=${mode === "provenance" || format === "bundle"}`);
+    }
     // The login Houtama used for the registry, if any
     const token = client.bearerToken();
     if (client.creds && token) {
@@ -490,6 +591,15 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
         const out = res.stdout?.toString() ?? "";
         let signer = rule.kind === "key" ? "key" : "";
         let issuer = "";
+        if (mode === "provenance") {
+            return {
+                status: "verified",
+                signer,
+                issuer,
+                message: "",
+                statement: attestationStatement(out),
+            };
+        }
         try {
             const list = JSON.parse(out.trim().split("\n").find(line => line.trim().startsWith("[")) ?? "[]") as { optional?: Record<string, unknown> }[];
             const first = list[0]?.optional ?? {};
@@ -508,7 +618,7 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
         const err = e as { stderr?: unknown; message?: unknown; killed?: boolean };
         const text = String(err.stderr ?? "").trim() || String(err.message ?? e);
         const message = cosignError(text);
-        const invalid = /no matching signatures|none of the expected identities|expected identity not found|invalid signature|signature mismatch|failed to verify signature/i.test(text);
+        const invalid = /no matching (signatures|attestations)|none of the expected identities|expected identity not found|invalid signature|signature mismatch|failed to verify signature/i.test(text);
         return {
             status: invalid ? "invalid" : "error",
             signer: "",
@@ -530,6 +640,48 @@ function cosignError(text: string): string {
 }
 
 /**
+ * The in-toto statement cosign verify-attestation printed: one JSON object
+ * per line, its payload the base64 of the statement
+ * @param out stdout
+ * @returns Statement, or {} when unreadable
+ */
+function attestationStatement(out: string): Record<string, unknown> {
+    for (const line of out.split("\n")) {
+        try {
+            const obj = JSON.parse(line) as { payload?: string; dsseEnvelope?: { payload?: string } };
+            const payload = obj.payload ?? obj.dsseEnvelope?.payload;
+            if (payload) {
+                return JSON.parse(Buffer.from(payload, "base64").toString("utf-8"));
+            }
+        } catch (e) {
+            // Not this line
+        }
+    }
+    return {};
+}
+
+/**
+ * Who built the image, from an SLSA v1 provenance statement
+ * @param statement in-toto statement
+ * @returns Repository, workflow, ref, commit, run and builder ("" where missing)
+ */
+export function provenanceDetails(statement: Record<string, unknown>): Omit<ImageProvenance, "status" | "message"> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const p = (statement.predicate ?? {}) as any;
+    const workflow = p.buildDefinition?.externalParameters?.workflow ?? {};
+    const source = Array.isArray(p.buildDefinition?.resolvedDependencies) ? p.buildDefinition.resolvedDependencies[0] ?? {} : {};
+    const str = (v: unknown) => typeof v === "string" ? v : "";
+    return {
+        repository: str(workflow.repository) || str(source.uri).replace(/^git\+/, "").replace(/@.*$/, ""),
+        workflow: str(workflow.path),
+        ref: str(workflow.ref),
+        commit: str(source.digest?.gitCommit),
+        runUrl: str(p.runDetails?.metadata?.invocationId),
+        builder: str(p.runDetails?.builder?.id),
+    };
+}
+
+/**
  * A row as the frontend gets it
  * @param row Row of image_signature
  * @returns Signature
@@ -546,6 +698,36 @@ function signatureOf(row: Record<string, unknown>): ImageSignature {
         format: String(row.format ?? ""),
         message: String(row.message ?? ""),
         checkedAt: String(row.checked_at ?? ""),
+        provenance: provenanceOf(row),
+    };
+}
+
+/**
+ * The provenance part of a row
+ * @param row Row of image_signature
+ * @returns Provenance, or null when none was found
+ */
+function provenanceOf(row: Record<string, unknown>): ImageProvenance | null {
+    const status = String(row.provenance_status ?? "");
+    if (!(PROVENANCE_STATUSES as readonly string[]).includes(status)) {
+        return null;
+    }
+    let details: Partial<ImageProvenance> = {};
+    try {
+        details = JSON.parse(String(row.provenance || "{}"));
+    } catch (e) {
+        // Only the state then
+    }
+    const str = (v: unknown) => typeof v === "string" ? v : "";
+    return {
+        status: status as ProvenanceStatus,
+        repository: str(details.repository),
+        workflow: str(details.workflow),
+        ref: str(details.ref),
+        commit: str(details.commit),
+        runUrl: str(details.runUrl),
+        builder: str(details.builder),
+        message: String(row.provenance_message ?? ""),
     };
 }
 
@@ -698,23 +880,38 @@ export class SignatureChecker {
             format: "",
             message: "",
             checked_at: new Date().toISOString(),
+            provenance_status: "",
+            provenance: "",
+            provenance_message: "",
         };
         if (image.digest) {
             const rule = ruleFor(await signatureRules(), image.name);
             row.rule = rule?.pattern ?? "";
             const client = new RepoClient(image.registry, image.repository);
             try {
-                row.format = await findSignature(client, image.digest);
+                const found = await findArtifacts(client, image.digest);
+                const cosignImage = (await signatureSettings()).image;
+                row.format = found.signature;
                 if (!row.format) {
                     row.status = "unsigned";
                 } else if (!rule) {
                     row.status = "signed";
                 } else {
-                    const result = await runCosign((await signatureSettings()).image, rule, image, client);
+                    const result = await runCosign(cosignImage, rule, image, client, "signature", row.format);
                     row.status = result.status;
                     row.signer = result.signer;
                     row.issuer = result.issuer;
                     row.message = result.message;
+                }
+                if (found.provenance && !rule) {
+                    row.provenance_status = "present";
+                } else if (found.provenance && rule) {
+                    const result = await runCosign(cosignImage, rule, image, client, "provenance");
+                    row.provenance_status = result.status;
+                    row.provenance_message = result.message;
+                    if (result.statement) {
+                        row.provenance = JSON.stringify(provenanceDetails(result.statement));
+                    }
                 }
             } catch (e) {
                 row.status = "error";
