@@ -150,7 +150,7 @@
             </div>
 
             <!-- All vulnerabilities -->
-            <section v-else id="security-panel-vulns" role="tabpanel" aria-labelledby="security-tab-vulns" class="dk-panel">
+            <section v-else-if="tab === 'vulns'" id="security-panel-vulns" role="tabpanel" aria-labelledby="security-tab-vulns" class="dk-panel">
                 <header class="dk-panel__head security-toolbar">
                     <div class="security-chips" role="group" :aria-label="$t('scanSeverityFilter')">
                         <button
@@ -255,15 +255,65 @@
                     <button v-if="filtered.length > limit" type="button" class="security-more" @click="limit += PAGE">{{ $t("scanShowMore", [ Math.min(PAGE, filtered.length - limit) ]) }}</button>
                 </template>
             </section>
+
+            <!-- Packages of all scanned images, on every host -->
+            <section v-else id="security-panel-packages" role="tabpanel" aria-labelledby="security-tab-packages" class="dk-panel">
+                <header class="dk-panel__head security-toolbar">
+                    <div class="security-toolbar__row">
+                        <div class="security-search security-search--wide">
+                            <font-awesome-icon icon="search" class="security-search__icon" aria-hidden="true" />
+                            <input id="package-search" v-model="pkgQuery" type="search" class="form-control form-control-sm" :placeholder="$t('sbomSearch')" :aria-label="$t('sbomSearch')">
+                        </div>
+                        <span class="security-muted security-toolbar__hint">{{ hostCount > 1 ? $t("sbomSearchHostsHint", [ hostCount ]) : $t("sbomSearchHint") }}</span>
+                    </div>
+                </header>
+                <p v-if="!pkgQuery.trim()" class="dk-panel__empty">{{ $t("sbomSearchEmpty") }}</p>
+                <p v-else-if="pkgSearching && pkgResults.length === 0" class="dk-panel__empty">{{ $t("loading") }}</p>
+                <p v-else-if="pkgResults.length === 0" class="dk-panel__empty">{{ $t("sbomNoMatch") }}</p>
+                <template v-else>
+                    <p class="security-count">
+                        {{ $tc("sbomMatchCount", pkgResults.length, [ pkgResults.length, pkgImageCount ]) }}<template v-if="pkgMore"> · {{ $t("sbomMore") }}</template>
+                        <template v-if="pkgFailed.length > 0"> · {{ $t("sbomHostsFailed", [ pkgFailed.join(", ") ]) }}</template>
+                    </p>
+                    <table class="security-pkgs">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ $t("scanPackage") }}</th>
+                                <th scope="col">{{ $t("sbomVersion") }}</th>
+                                <th scope="col" class="security-pkgs__optional">{{ $t("sbomType") }}</th>
+                                <th scope="col" class="security-pkgs__optional">{{ $t("sbomLicenses") }}</th>
+                                <th scope="col">{{ $t("images") }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="m in pkgResults" :key="`${m.endpoint} ${m.type} ${m.name} ${m.version}`" class="security-pkg">
+                                <td>
+                                    <span class="security-mono security-pkgs__name">{{ m.name }}</span>
+                                    <span v-if="m.purl" class="security-pkgs__purl">{{ m.purl }}</span>
+                                </td>
+                                <td class="security-mono">{{ m.version || "–" }}</td>
+                                <td class="security-pkgs__optional">{{ m.type }}</td>
+                                <td class="security-pkgs__optional security-muted">{{ m.licenses || "–" }}</td>
+                                <td>
+                                    <span class="security-pkgs__images">
+                                        <span v-if="hostCount > 1" class="security-pkgs__host">{{ hostName(m.endpoint) }}</span>
+                                        <button v-for="img in m.images" :key="img.id" type="button" class="security-image-chip" @click="dialog = { id: img.id, ref: img.ref, endpoint: m.endpoint }">{{ img.ref }}</button>
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </template>
+            </section>
         </template>
 
         <ScanDialog
             v-if="dialog"
-            :endpoint="endpoint"
+            :endpoint="dialog.endpoint"
             :image-id="dialog.id"
             :name="dialog.ref"
-            :rescanning="isQueued(dialog.id)"
-            @rescan="dialog && scan([ dialog.id ])"
+            :rescanning="dialog.endpoint === endpoint && isQueued(dialog.id)"
+            @rescan="dialog && scan([ dialog.id ], dialog.endpoint)"
             @close="dialog = null"
         />
     </div>
@@ -287,6 +337,7 @@ import VulnBadges from "../components/scans/VulnBadges.vue";
 import { LIKELY_EPSS, SEVERITIES, epssText, scoreTone, totalFindings } from "../components/scans/scans";
 import type { ImageEntry, ScanStatus, SecurityOverview, Severity, VulnEntry } from "../components/scans/scans";
 import { ago } from "../components/volumes/volumes";
+import type { PackageMatch } from "../components/scans/scans";
 
 type Flag = "kev" | "likely" | "running" | "fixable";
 type Sort = "priority" | "cvss" | "epss" | "images" | "id";
@@ -308,7 +359,7 @@ const overview = ref<SecurityOverview | null>(null);
 const status = ref<ScanStatus | null>(null);
 const error = ref("");
 const scanStarting = ref(false);
-const dialog = ref<{ id: string; ref: string } | null>(null);
+const dialog = ref<{ id: string; ref: string; endpoint: string } | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const scanRemaining = computed(() => (status.value?.queued.length ?? 0) + (status.value?.scanning ? 1 : 0));
@@ -357,13 +408,16 @@ onBeforeUnmount(() => clearTimeout(timer));
 /**
  * Queue images for a scan
  * @param ids Image IDs, or "all"
+ * @param host Host, this page's by default
  */
-function scan(ids: string[] | "all") {
+function scan(ids: string[] | "all", host = endpoint.value) {
     scanStarting.value = true;
-    root.emitAgent(endpoint.value, "scanImages", ids, (res: { ok: boolean; msg?: string; msgi18n?: boolean; queued?: number; status?: ScanStatus }) => {
+    root.emitAgent(host, "scanImages", ids, (res: { ok: boolean; msg?: string; msgi18n?: boolean; queued?: number; status?: ScanStatus }) => {
         scanStarting.value = false;
         if (res.ok && res.status) {
-            status.value = res.status;
+            if (host === endpoint.value) {
+                status.value = res.status;
+            }
             if (ids === "all") {
                 root.toastSuccess(t("scanQueuedCount", [ res.queued ?? 0 ], res.queued ?? 0));
             }
@@ -465,7 +519,7 @@ const kpis = computed(() => {
 });
 
 // Tabs
-const tab = ref(route.query.tab === "vulns" ? "vulns" : "overview");
+const tab = ref(typeof route.query.tab === "string" && [ "vulns", "packages" ].includes(route.query.tab) ? route.query.tab : "overview");
 const tabs = computed(() => [
     {
         value: "overview",
@@ -474,6 +528,10 @@ const tabs = computed(() => [
     {
         value: "vulns",
         label: `${t("vulnerabilities")} (${overview.value?.vulns.length ?? 0})`,
+    },
+    {
+        value: "packages",
+        label: t("sbomPackages"),
     },
 ]);
 watch(tab, (value) => {
@@ -492,7 +550,8 @@ const shownImages = computed(() => overview.value?.images.slice(0, imageLimit.va
  */
 function openImage(img: ImageEntry) {
     dialog.value = { id: img.id,
-        ref: img.ref };
+        ref: img.ref,
+        endpoint: endpoint.value };
 }
 
 /**
@@ -600,6 +659,70 @@ const pageItems = computed(() => filtered.value.slice(0, limit.value));
 watch([ severities, flags, search, sort ], () => {
     limit.value = PAGE;
 }, { deep: true });
+
+// Packages: searched on every online host
+const pkgQuery = ref(typeof route.query.pkg === "string" ? route.query.pkg : "");
+const pkgResults = ref<(PackageMatch & { endpoint: string })[]>([]);
+const pkgMore = ref(false);
+const pkgFailed = ref<string[]>([]);
+const pkgSearching = ref(false);
+/** Hosts whose agent is online, "" for this one */
+const onlineHosts = computed(() => Object.keys(root.agentList ?? {}).filter(key => root.agentStatusList?.[key] === "online"));
+const hostCount = computed(() => Math.max(1, onlineHosts.value.length));
+const pkgImageCount = computed(() => new Set(pkgResults.value.flatMap(m => m.images.map(i => `${m.endpoint} ${i.id}`))).size);
+let pkgTimer: ReturnType<typeof setTimeout> | undefined;
+let pkgRun = 0;
+
+/**
+ * A host's name
+ * @param key Endpoint
+ * @returns Name
+ */
+function hostName(key: string) {
+    return key ? root.endpointDisplayFunction(key) : t("thisHost");
+}
+
+/** Search the packages of every online host */
+async function searchPackages() {
+    const query = pkgQuery.value.trim();
+    const run = ++pkgRun;
+    if (!query) {
+        pkgResults.value = [];
+        pkgSearching.value = false;
+        return;
+    }
+    pkgSearching.value = true;
+    const hosts = onlineHosts.value.length > 0 ? onlineHosts.value : [ "" ];
+    const ask = (host: string) => new Promise<{ ok: boolean; matches?: PackageMatch[]; more?: boolean }>((resolve) => {
+        const timer = setTimeout(() => resolve({ ok: false }), 15_000);
+        root.emitAgent(host, "searchPackages", query, (res: { ok: boolean; matches?: PackageMatch[]; more?: boolean }) => {
+            clearTimeout(timer);
+            resolve(res ?? { ok: false });
+        });
+    });
+    const answers = await Promise.all(hosts.map(async host => ({ host,
+        res: await ask(host) })));
+    if (run !== pkgRun) {
+        return;
+    }
+    pkgSearching.value = false;
+    pkgResults.value = answers.flatMap(a => (a.res.matches ?? []).map(m => ({ ...m,
+        endpoint: a.host })));
+    pkgMore.value = answers.some(a => a.res.more);
+    pkgFailed.value = answers.filter(a => !a.res.ok).map(a => hostName(a.host));
+}
+watch(pkgQuery, (value) => {
+    clearTimeout(pkgTimer);
+    pkgTimer = setTimeout(searchPackages, 300);
+    router.replace({ query: { ...route.query,
+        pkg: value.trim() || undefined } });
+});
+watch(tab, (value) => {
+    if (value === "packages" && pkgQuery.value.trim() && pkgResults.value.length === 0) {
+        searchPackages();
+    }
+}, { immediate: true });
+onBeforeUnmount(() => clearTimeout(pkgTimer));
 </script>
 
 <style scoped lang="scss">
@@ -1145,6 +1268,70 @@ watch([ severities, flags, search, sort ], () => {
     select {
         width: auto;
     }
+}
+
+.security-search--wide {
+    flex: 0 1 420px;
+}
+
+.security-toolbar__hint {
+    font-size: var(--dk-font-size-xs);
+}
+
+.security-pkgs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--dk-font-size-sm);
+
+    th,
+    td {
+        padding: var(--dk-space-2) var(--dk-space-4);
+        border-top: 1px solid var(--dk-color-border);
+        text-align: left;
+        vertical-align: top;
+    }
+
+    thead th {
+        color: var(--dk-color-text-muted);
+        font-size: var(--dk-font-size-xs);
+        font-weight: 500;
+    }
+
+    @media (max-width: 767.98px) {
+        .security-pkgs__optional {
+            display: none;
+        }
+
+        th,
+        td {
+            padding: var(--dk-space-2);
+        }
+    }
+}
+
+.security-pkgs__name {
+    color: var(--dk-color-text-strong);
+    word-break: break-all;
+}
+
+.security-pkgs__purl {
+    display: block;
+    color: var(--dk-color-text-muted);
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-xs);
+    word-break: break-all;
+}
+
+.security-pkgs__images {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.security-pkgs__host {
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
 }
 
 .security-count {

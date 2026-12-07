@@ -41,6 +41,28 @@ export interface ImageScan extends ScanSummary {
     ref: string;
     trivyVersion: string;
     findings: Finding[];
+    /** Packages found; 0 for scans made before packages were listed */
+    packages: number;
+}
+
+/** A package of an image (backend/sbom.ts) */
+export interface ImagePackage {
+    name: string;
+    version: string;
+    type: string;
+    purl: string;
+    licenses: string;
+    target: string;
+}
+
+/** A package found by a search, with the images that have it */
+export interface PackageMatch {
+    name: string;
+    version: string;
+    type: string;
+    purl: string;
+    licenses: string;
+    images: { id: string; ref: string }[];
 }
 
 /** Where an image stands with scanning */

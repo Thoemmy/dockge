@@ -14,8 +14,57 @@
                     <template v-if="scan.trivyVersion"> · Trivy {{ scan.trivyVersion }}</template>
                     · {{ $t("scanFixableCount", [ scan.fixable ]) }}
                 </span>
+                <DkMenu :label="$t('sbomDownload')" icon="download" size="sm" align="end" variant="outline-neutral" class="scan-dialog__sbom">
+                    <DkMenuItem v-for="f in SBOM_FORMATS" :key="f.key" :class="`sbom-${f.key}`" @click="downloadSbom(f.key)">{{ f.label }}</DkMenuItem>
+                </DkMenu>
                 <DkButton size="sm" variant="outline-neutral" icon="rotate" class="scan-dialog__rescan" :loading="rescanning" @click="emit('rescan')">{{ $t("scanAgain") }}</DkButton>
             </div>
+            <p v-if="sbomLoading" class="scan-dialog__sbom-wait" role="status">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true" /> {{ $t("sbomMaking") }}
+            </p>
+
+            <PageTabs v-model="tab" :tabs="tabs" id-prefix="scan-dialog" :aria-label="$t('scanDialogSections')" class="scan-dialog__tabs" />
+
+            <!-- Packages -->
+            <div v-if="tab === 'packages'" id="scan-dialog-panel-packages" role="tabpanel" aria-labelledby="scan-dialog-tab-packages">
+                <p v-if="scan.packages === 0" class="scan-dialog__empty">{{ $t("sbomNoPackages") }}</p>
+                <p v-else-if="packages === null" class="scan-dialog__empty">{{ $t("loading") }}</p>
+                <template v-else>
+                    <div class="scan-dialog__filters">
+                        <input v-model="pkgSearch" type="search" class="form-control form-control-sm scan-dialog__search" :placeholder="$t('sbomSearchImage')" :aria-label="$t('sbomSearchImage')">
+                        <span class="scan-dialog__meta">{{ $tc("sbomPackageCount", pkgFiltered.length, [ pkgFiltered.length ]) }}</span>
+                    </div>
+                    <p v-if="pkgFiltered.length === 0" class="scan-dialog__empty">{{ $t("sbomNoMatch") }}</p>
+                    <div v-else class="scan-dialog__table-wrap">
+                        <table class="scan-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">{{ $t("scanPackage") }}</th>
+                                    <th scope="col">{{ $t("sbomVersion") }}</th>
+                                    <th scope="col">{{ $t("sbomType") }}</th>
+                                    <th scope="col">{{ $t("sbomLicenses") }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="p in pkgVisible" :key="`${p.type} ${p.name} ${p.version}`" class="scan-package">
+                                    <td class="scan-table__mono scan-table__pkg">
+                                        {{ p.name }}
+                                        <span v-if="p.purl" class="scan-table__target">{{ p.purl }}</span>
+                                    </td>
+                                    <td class="scan-table__mono" :data-label="$t('sbomVersion')">{{ p.version || "–" }}</td>
+                                    <td :data-label="$t('sbomType')">{{ p.type }}</td>
+                                    <td class="scan-table__licenses" :data-label="$t('sbomLicenses')">{{ p.licenses || "–" }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <button v-if="pkgFiltered.length > pkgVisible.length" type="button" class="scan-dialog__more" @click="pkgLimit += PAGE">
+                            {{ $t("scanShowMore", [ pkgFiltered.length - pkgVisible.length ]) }}
+                        </button>
+                    </div>
+                </template>
+            </div>
+
+            <div v-else id="scan-dialog-panel-vulns" role="tabpanel" aria-labelledby="scan-dialog-tab-vulns">
 
             <div v-if="scan.findings.length > 0" class="scan-dialog__filters">
                 <div class="scan-dialog__chips" role="group" :aria-label="$t('scanSeverityFilter')">
@@ -74,6 +123,7 @@
                     {{ $t("scanShowMore", [ filtered.length - visible.length ]) }}
                 </button>
             </div>
+            </div>
         </template>
     </DkModal>
 </template>
@@ -88,10 +138,13 @@ import { computed, getCurrentInstance, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import DkModal from "../ui/DkModal.vue";
 import DkButton from "../ui/DkButton.vue";
+import DkMenu from "../ui/DkMenu.vue";
+import DkMenuItem from "../ui/DkMenuItem.vue";
+import PageTabs from "../PageTabs.vue";
 import VulnBadges from "./VulnBadges.vue";
 import { SEVERITIES } from "./scans";
-import type { Finding, ImageScan, Severity } from "./scans";
-import { ago } from "../volumes/volumes";
+import type { Finding, ImageScan, ImagePackage, Severity } from "./scans";
+import { ago, backupTransferURL } from "../volumes/volumes";
 
 const props = defineProps<{
     endpoint: string;
@@ -121,6 +174,98 @@ const fixableOnly = ref(false);
 const search = ref("");
 const limit = ref(PAGE);
 
+const SBOM_FORMATS = [
+    {
+        key: "cyclonedx",
+        label: "CycloneDX (JSON)",
+    },
+    {
+        key: "spdx",
+        label: "SPDX (JSON)",
+    },
+];
+
+const tab = ref("vulns");
+const tabs = computed(() => [
+    {
+        value: "vulns",
+        label: `${t("vulnerabilities")} (${scan.value?.findings.length ?? 0})`,
+    },
+    {
+        value: "packages",
+        label: `${t("sbomPackages")} (${scan.value?.packages ?? 0})`,
+    },
+]);
+
+// Packages, loaded when their tab opens
+const packages = ref<ImagePackage[] | null>(null);
+const pkgSearch = ref("");
+const pkgLimit = ref(PAGE);
+
+/** Load the packages */
+function loadPackages() {
+    root.emitAgent(props.endpoint, "imagePackages", props.imageId, (res: { ok: boolean; msg?: string; packages?: ImagePackage[] }) => {
+        if (res.ok) {
+            packages.value = res.packages ?? [];
+        } else {
+            root.toastRes(res);
+        }
+    });
+}
+watch(tab, (value) => {
+    if (value === "packages" && packages.value === null) {
+        loadPackages();
+    }
+});
+
+const pkgFiltered = computed(() => {
+    const query = pkgSearch.value.trim().toLowerCase();
+    const list = packages.value ?? [];
+    return query ? list.filter(p => `${p.name} ${p.version} ${p.purl} ${p.licenses} ${p.type}`.toLowerCase().includes(query)) : list;
+});
+const pkgVisible = computed(() => pkgFiltered.value.slice(0, pkgLimit.value));
+watch(pkgSearch, () => {
+    pkgLimit.value = PAGE;
+});
+
+// SBOM download: Trivy makes the file, which can take a while
+const sbomLoading = ref("");
+
+/**
+ * Download the image's SBOM
+ * @param format cyclonedx or spdx
+ */
+function downloadSbom(format: string) {
+    sbomLoading.value = format;
+    root.emitAgent(props.endpoint, "sbomTicket", props.imageId, format, async (res: { ok: boolean; msg?: string; msgi18n?: boolean; ticket?: string }) => {
+        if (!res.ok || !res.ticket) {
+            sbomLoading.value = "";
+            root.toastRes(res);
+            return;
+        }
+        try {
+            const response = await fetch(backupTransferURL("download", res.ticket, props.endpoint, undefined, "sbom"));
+            if (!response.ok) {
+                const body = await response.json().catch(() => ({}));
+                throw new Error(body.msg || `HTTP ${response.status}`);
+            }
+            const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `sbom.${format}.json`;
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = name;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        } catch (e) {
+            root.toastError(t("sbomFailed", [ e instanceof Error ? e.message : String(e) ]));
+        } finally {
+            sbomLoading.value = "";
+        }
+    });
+}
+
 /** Load the stored scan */
 function load() {
     root.emitAgent(props.endpoint, "imageScan", props.imageId, (res: { ok: boolean; msg?: string; scan?: ImageScan | null }) => {
@@ -128,6 +273,10 @@ function load() {
         if (res.ok) {
             scan.value = res.scan ?? null;
             error.value = "";
+            if (tab.value === "packages") {
+                packages.value = null;
+                loadPackages();
+            }
         } else {
             error.value = res.msg ? t(res.msg) : t("loadFailed");
         }
@@ -207,6 +356,24 @@ const showTarget = (f: Finding) => !!f.target && !f.target.startsWith(scan.value
 
 .scan-dialog__meta {
     flex: 1 1 auto;
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-xs);
+}
+
+.scan-dialog__sbom-wait {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-2);
+    margin: 0 0 var(--dk-space-3);
+    color: var(--dk-color-text-muted);
+    font-size: var(--dk-font-size-sm);
+}
+
+.scan-dialog__tabs {
+    margin-bottom: var(--dk-space-3);
+}
+
+.scan-table__licenses {
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-xs);
 }

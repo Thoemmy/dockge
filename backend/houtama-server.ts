@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { MainRouter } from "./routers/main-router";
 import { BackupTransferRouter } from "./backup-transfer";
+import { SbomRouter } from "./sbom";
 import * as fs from "node:fs";
 import { PackageJson } from "type-fest";
 import { Database } from "./database";
@@ -69,6 +70,7 @@ export class HoutamaServer {
     routerList : Router[] = [
         new MainRouter(),
         new BackupTransferRouter(),
+        new SbomRouter(),
     ];
 
     /**

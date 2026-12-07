@@ -4,6 +4,8 @@
 #   sha256:fff6 (paperless)               the scan fails
 #   sha256:aaa1 (nextcloud:29-apache)     300 findings, to page through
 #   anything else                         no findings
+# With --list-all-pkgs each result also lists its packages; with
+# --format cyclonedx or spdx-json it prints an SBOM instead.
 import json
 import os
 import sys
@@ -53,6 +55,43 @@ elif target == "sha256:aaa1":
         vuln(f"CVE-2025-{2000 + i}", f"pkg{i % 40}", "1.0", "1.1" if i % 3 else "", ["HIGH", "MEDIUM", "LOW"][i % 3], f"issue {i}")
         for i in range(300)
     ]}]
+
+
+def pkg(name, version, license="", release=""):
+    p = {"Name": name, "Version": version, "Identifier": {"PURL": f"pkg:generic/{name}@{version}"}}
+    if license:
+        p["Licenses"] = [license]
+    if release:
+        p["Release"] = release
+    return p
+
+
+PACKAGES = {
+    "localhost:5055/nginx:alpine (alpine 3.20.3)": [
+        pkg("openssl", "3.3.2-r0", "Apache-2.0"), pkg("libxml2", "2.12.7-r0", "MIT"), pkg("curl", "8.10.1-r0", "curl"),
+        pkg("busybox", "1.36.1-r29", "GPL-2.0-only"), pkg("zlib", "1.3.1-r1", "Zlib"), pkg("musl", "1.2.5-r0", "MIT"),
+        # Listed twice: kept once
+        pkg("musl", "1.2.5-r0", "MIT"),
+    ],
+    "usr/local/bin/app": [pkg("golang.org/x/net", "v0.20.0"), pkg("stdlib", "1.22.1", "BSD-3-Clause")],
+    "nextcloud:29-apache (debian 12.8)": [pkg(f"pkg{i}", "1.0") for i in range(40)] + [
+        pkg("openssl", "3.0.15", "Apache-2.0", release="1~deb12u1"), pkg("libxml2", "2.9.14", "MIT"),
+    ],
+}
+if "--list-all-pkgs" in sys.argv:
+    for r in results:
+        r["Type"] = r.get("Type") or ("alpine" if "alpine" in r["Target"] else "debian")
+        r["Packages"] = PACKAGES.get(r["Target"], [])
+
+fmt = sys.argv[sys.argv.index("--format") + 1]
+if fmt in ("cyclonedx", "spdx-json"):
+    names = [p["Name"] for r in results for p in PACKAGES.get(r["Target"], [])]
+    if fmt == "cyclonedx":
+        print(json.dumps({"bomFormat": "CycloneDX", "specVersion": "1.6", "metadata": {"component": {"name": target}},
+                          "components": [{"type": "library", "name": n} for n in names]}))
+    else:
+        print(json.dumps({"spdxVersion": "SPDX-2.3", "name": target, "packages": [{"name": n} for n in names]}))
+    sys.exit(0)
 
 print(json.dumps({
     "SchemaVersion": 2,

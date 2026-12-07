@@ -23,6 +23,7 @@ import { ValidationError } from "./util-server";
 import { feedStatus, threatInfo, updateThreatData } from "./threat-intel";
 import type { FeedStatus, ThreatInfo } from "./threat-intel";
 import { normalizeRef, usersByImage } from "./images";
+import { dropPackages, parsePackages, storePackages } from "./sbom";
 
 export const DEFAULT_TRIVY_IMAGE = "aquasec/trivy:0.77.0";
 export const SCAN_SCHEDULES = [ "off", "daily", "weekly" ] as const;
@@ -76,6 +77,8 @@ export interface ImageScan extends ScanSummary {
     ref: string;
     trivyVersion: string;
     findings: Finding[];
+    /** Packages found; 0 for scans made before packages were listed */
+    packages: number;
 }
 
 export interface ScanStatus {
@@ -308,7 +311,7 @@ async function runTrivy(target: string, trivyImage: string): Promise<string> {
         "-v", `${CACHE_VOLUME}:/root/.cache/`,
         "-e", "TRIVY_NO_PROGRESS=true",
         trivyImage,
-        "image", "--quiet", "--format", "json", "--scanners", "vuln", "--image-src", "docker",
+        "image", "--quiet", "--format", "json", "--scanners", "vuln", "--list-all-pkgs", "--image-src", "docker",
         target,
     ], {
         encoding: "utf-8",
@@ -512,6 +515,7 @@ export class VulnScanner {
         const gone = rows.map((row: { image_id: string }) => row.image_id).filter((id: string) => !existing.has(id));
         if (gone.length > 0) {
             await R.knex("image_scan").whereIn("image_id", gone).delete();
+            await dropPackages(gone);
         }
     }
 
@@ -547,7 +551,9 @@ export class VulnScanner {
     protected async scanOne(id: string, ref: string) {
         const { image } = await scanSettings();
         const started = Date.now();
-        const report = parseTrivyReport(await runTrivy(id, image));
+        const raw = await runTrivy(id, image);
+        const report = parseTrivyReport(raw);
+        const packages = parsePackages(JSON.parse(raw));
         const row = {
             image_id: id,
             image_ref: ref,
@@ -558,7 +564,8 @@ export class VulnScanner {
             findings: JSON.stringify(report.findings),
         };
         await R.knex("image_scan").insert(row).onConflict("image_id").merge();
-        log.info("scans", `Scanned ${ref} in ${Math.round((Date.now() - started) / 1000)} s: ${report.findings.length} findings`);
+        await storePackages(id, packages);
+        log.info("scans", `Scanned ${ref} in ${Math.round((Date.now() - started) / 1000)} s: ${report.findings.length} findings, ${packages.length} packages`);
     }
 
     /**
@@ -592,6 +599,7 @@ export class VulnScanner {
             ref: String(row.image_ref),
             trivyVersion: String(row.trivy_version ?? ""),
             findings,
+            packages: Number((await R.knex("image_package").where("image_id", id).count({ n: "*" }).first())?.n ?? 0),
         };
     }
 
