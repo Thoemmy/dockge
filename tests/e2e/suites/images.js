@@ -55,8 +55,8 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   check("dangling gone", true, null);
   // update check
   await p.click("button:has-text('Check now')");
-  await p.waitForFunction(() => document.querySelectorAll(".image-badge--update").length > 0, null, { timeout: 30000 });
-  check("update badge after check", (await rows().filter({ has: p.locator(".image-badge--update") }).innerText()).includes("jellyfin"), null);
+  await p.waitForFunction(() => document.querySelectorAll(".upd-cell--update").length > 0, null, { timeout: 30000 });
+  check("update shown after check", (await rows().filter({ has: p.locator(".upd-cell--update") }).innerText()).includes("jellyfin"), null);
   check("updates tile counts it", (await tile(4).innerText()).replace(/\s+/g, " ").includes("1 1 stack"), await tile(4).innerText());
   await p.screenshot({ path: "img-after.png" });
   // palette

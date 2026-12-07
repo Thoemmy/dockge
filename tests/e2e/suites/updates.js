@@ -1,0 +1,147 @@
+// Image updates: every tagged image is checked, newer version tags from the
+// registry's tag list (fake, paged), the Update column and menu on the Images
+// page, pulling, and the stack page's ?update and ?retag links
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+let fails = 0;
+const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
+const S = process.env.E2E_WORK;
+const BASE = "http://localhost:5001";
+const REG_CALLS = path.join(S, "registry-calls.log");
+const DOCKER_CALLS = path.join(S, "docker-calls.log");
+const read = f => { try { return fs.readFileSync(f, "utf-8"); } catch (e) { return ""; } };
+
+// Two more images: houtama 1.5.0 (up to date, newer versions out) and pg
+// 17-alpine (a new image for its tag, only a later major version)
+fs.appendFileSync(path.join(S, "images.jsonl"),
+  '{"ID":"sha256:upd1","Repository":"localhost:5055/houtama","Tag":"1.5.0","Size":"515MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n' +
+  '{"ID":"sha256:upd2","Repository":"localhost:5055/pg","Tag":"17-alpine","Size":"298MB","CreatedAt":"2026-11-01 09:00:00 +0100 CET"}\n');
+// A stack for the tag switch: one image written out, one from a variable
+const STACK = path.join(S, "dk-stacks", "updtest");
+fs.mkdirSync(STACK, { recursive: true });
+fs.writeFileSync(path.join(STACK, "compose.yaml"), "services:\n  app:\n    image: localhost:5055/houtama:1.5.0  # the app\n  other:\n    image: ${REG}/houtama:1.5.0\n");
+fs.writeFileSync(path.join(STACK, ".env"), "REG=localhost:5055\n");
+fs.rmSync(REG_CALLS, { force: true });
+
+(async () => {
+  const b = await chromium.launch(); const errors = [];
+  const login = async (opts, url) => { const ctx = await b.newContext(opts); const p = await ctx.newPage();
+    p.on("pageerror", e => errors.push(e.message));
+    p.on("console", m => m.type() === "error" && (m.location().url ?? "").startsWith(BASE) && errors.push(`${m.text()} ${m.location().url}`));
+    await p.goto(BASE + url);
+    await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
+    return p; };
+  const agent = (p, ...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
+  const row = (p, text) => p.locator(".images-table tbody tr", { hasText: text });
+  const cell = async (p, text) => (await row(p, text).first().locator(".upd-cell").innerText()).replace(/\s+/g, " ");
+
+  const p = await login({ viewport: { width: 1440, height: 1000 } }, "/images");
+  await p.waitForSelector(".images-table");
+
+  // Check now
+  await agent(p, "checkImageUpdates");
+  const list = (await agent(p, "imageList")).images;
+  const info = tag => list.find(i => i.tags.includes(tag))?.updateInfo;
+  const h = info("localhost:5055/houtama:1.5.0"), pg = info("localhost:5055/pg:17-alpine");
+  check("unused image checked: houtama up to date", h?.status === "current", h);
+  check("newer tag in the same major: 1.6.0, not rc or date", h?.newerTag === "1.6.0", h);
+  check("later major: 2.1.0", h?.newerMajor === "2.1.0", h);
+  check("new image for 17-alpine, no newer 17.x", pg?.status === "update" && !pg.newerTag, pg);
+  check("later major keeps the suffix: 18-alpine", pg?.newerMajor === "18-alpine", pg);
+  check("stack image still checked: jellyfin update", info("localhost:5055/jellyfin:latest")?.status === "update", info("localhost:5055/jellyfin:latest"));
+  check("not a version: nginx:alpine has no tag list", info("localhost:5055/nginx:alpine")?.status === "current" && !info("localhost:5055/nginx:alpine")?.newerMajor, info("localhost:5055/nginx:alpine"));
+  check("not pulled from a registry: unknown", info("nextcloud:29-apache")?.status === "unknown", info("nextcloud:29-apache"));
+  const tagCalls = read(REG_CALLS).split("\n").filter(l => l.startsWith("tags houtama"));
+  check("tag list read page by page (3 pages)", tagCalls.length === 3, tagCalls);
+  check("update flag: houtama, pg, jellyfin", list.filter(i => i.update).length === 3, list.filter(i => i.update).map(i => i.tags));
+
+  // Images page
+  await p.reload(); await p.waitForSelector(".images-table");
+  await p.waitForSelector(".images-table tbody tr:has-text('houtama') .upd-cell--newer");
+  check("column header", (await p.innerText(".images-table thead")).includes("Update"));
+  check("houtama: 1.6.0 and the major", (await cell(p, "houtama")).includes("1.6.0") && (await cell(p, "houtama")).includes("2.1.0"), await cell(p, "houtama"));
+  check("houtama: tooltip says what you have", ((await row(p, "houtama").locator(".upd-cell").getAttribute("title")) ?? "").includes("you have 1.5.0"));
+  check("pg: new image and 18-alpine", (await cell(p, "localhost:5055/pg")).includes("New image") && (await cell(p, "localhost:5055/pg")).includes("18-alpine"), await cell(p, "localhost:5055/pg"));
+  check("nginx: up to date", (await cell(p, "localhost:5055/nginx")).includes("Up to date"), await cell(p, "localhost:5055/nginx"));
+  check("docker hub image not pulled here: built locally", (await cell(p, "29-apache")).includes("Built locally"), await cell(p, "29-apache"));
+  check("no old badge next to the name", await p.locator(".image-badge--update").count() === 0);
+  const tile = (await p.locator(".tile").filter({ hasText: "Updates available" }).first().innerText()).replace(/\s+/g, " ");
+  check("updates tile counts 3", tile.includes("3"), tile);
+  check("no menu without an update (nginx)", await row(p, "localhost:5055/nginx").locator(".image-update-menu").count() === 0);
+  await p.screenshot({ path: path.join(S, "updates-images.png") });
+
+  // Menus
+  const menu = async text => { await row(p, text).first().locator(".image-update-menu button").first().click(); await p.waitForTimeout(200);
+    const items = await row(p, text).first().locator(".image-update-action").allInnerTexts(); return items.map(s => s.trim()); };
+  const hItems = await menu("houtama");
+  check("unused houtama: pull 1.6.0 and 2.1.0", hItems.length === 2 && hItems[0] === "Pull 1.6.0" && hItems[1].startsWith("Pull 2.1.0"), hItems);
+  await p.screenshot({ path: path.join(S, "updates-menu.png") });
+  await p.keyboard.press("Escape");
+  const pgItems = await menu("localhost:5055/pg");
+  check("unused pg: new image for 17-alpine, then 18-alpine", pgItems.length === 2 && pgItems[0].includes("17-alpine") && pgItems[1].includes("18-alpine"), pgItems);
+  await p.keyboard.press("Escape");
+  const jItems = await menu("jellyfin");
+  check("stack image: update the stack", jItems.length === 1 && jItems[0].includes("Update stack jellyfin"), jItems);
+  await p.keyboard.press("Escape");
+
+  // Pull 1.6.0
+  await menu("houtama");
+  await row(p, "houtama").first().locator(".image-update-action", { hasText: "Pull 1.6.0" }).click();
+  await p.waitForSelector(".Vue-Toastification__toast:has-text('Pulled localhost:5055/houtama:1.6.0')", { timeout: 15000 });
+  check("docker pull ran", read(DOCKER_CALLS).includes("pull localhost:5055/houtama:1.6.0"));
+  await p.waitForSelector(".images-table tbody tr:has-text('1.6.0') .image-tag:has-text('1.6.0')", { timeout: 10000 });
+  const newRow = row(p, "localhost:5055/houtama").filter({ has: p.locator(".image-tag", { hasText: "1.6.0" }) });
+  const newCell = (await newRow.locator(".upd-cell").innerText()).replace(/\s+/g, " ");
+  check("pulled 1.6.0 rechecked: up to date, major 2.1.0", newCell.includes("Up to date") && newCell.includes("2.1.0"), newCell);
+  const bad = await agent(p, "pullImage", "--help");
+  check("pull refuses a bad reference", bad.ok === false, bad);
+  const missing = await agent(p, "pullImage", "localhost:5055/missing:1");
+  check("pull error is passed on", missing.ok === false && /manifest/.test(missing.msg), missing);
+
+  // Update the stack from the menu
+  await menu("jellyfin");
+  await row(p, "jellyfin").first().locator(".image-update-action").click();
+  await p.waitForURL(/\/compose\/jellyfin/, { timeout: 10000 });
+  await p.waitForFunction(() => !location.search.includes("update="), null, { timeout: 10000 });
+  const started = await Promise.race([
+    p.waitForSelector("#update-backup", { timeout: 10000 }).then(() => "dialog"),
+    (async () => { for (let i = 0; i < 40; i++) { if (/jellyfin .* up/.test(read(DOCKER_CALLS))) return "up"; await p.waitForTimeout(250); } return ""; })(),
+  ]).catch(() => "");
+  check("stack page starts the update", started === "dialog" || started === "up", started);
+
+  // Switch a stack to a newer version: the editor gets the change to review
+  await p.goto(BASE + "/compose/updtest?edit=1&retag=" + encodeURIComponent("localhost:5055/houtama:1.5.0") + "&tag=1.6.0");
+  await p.waitForSelector("#editor-file-compose .cm-content", { timeout: 15000 });
+  await p.waitForTimeout(500);
+  const yaml = await p.locator("#editor-file-compose .cm-content").innerText();
+  check("retag: written-out image changed, comment kept", /image: localhost:5055\/houtama:1\.6\.0\s+# the app/.test(yaml), yaml);
+  check("retag: image from a variable left alone", yaml.includes("${REG}/houtama:1.5.0"), yaml);
+  check("retag: toast tells to review", await p.locator(".Vue-Toastification__toast", { hasText: "Review the change" }).count() > 0);
+  check("retag: query cleared", !p.url().includes("retag="), p.url());
+  check("retag: file not saved yet", read(path.join(STACK, "compose.yaml")).includes("houtama:1.5.0  # the app"));
+  await p.screenshot({ path: path.join(S, "updates-retag.png") });
+  await p.goto(BASE + "/compose/demo?edit=1&retag=" + encodeURIComponent("localhost:5055/houtama:1.5.0") + "&tag=1.6.0");
+  await p.waitForSelector(".Vue-Toastification__toast:has-text(\"isn't written out\")", { timeout: 15000 }).catch(() => {});
+  check("retag: not in the stack says so", await p.locator(".Vue-Toastification__toast", { hasText: "isn't written out" }).count() > 0);
+
+  // Image page
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1"));
+  await p.waitForSelector(".image-page__title", { timeout: 15000 });
+  await p.waitForSelector(".image-page__update", { timeout: 10000 }).catch(() => {});
+  check("image page: update in the header", (await p.locator(".image-page__update").innerText().catch(() => "")).includes("1.6.0"));
+
+  // Phone
+  const m = await login({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, "/images");
+  await m.waitForSelector(".image-card"); await m.waitForTimeout(400);
+  const card = m.locator(".image-card", { hasText: "localhost:5055/pg" }).first();
+  check("phone: update line with a button", (await card.locator(".image-card__update").innerText()).includes("New image") && await card.locator(".image-update-menu").count() === 1);
+  check("phone: no horizontal scroll", await m.evaluate(() => document.documentElement.scrollWidth <= 390));
+  await m.screenshot({ path: path.join(S, "updates-phone.png") });
+
+  fs.rmSync(STACK, { recursive: true, force: true });
+  check("no page errors", errors.length === 0, errors);
+  console.log(fails ? fails + " FAILED" : "ALL PASS");
+  await b.close();
+  process.exit(fails ? 1 : 0);
+})();

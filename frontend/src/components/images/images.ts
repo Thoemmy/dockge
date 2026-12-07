@@ -19,8 +19,61 @@ export interface ImageInfo {
     createdAt: string;
     users: ImageUser[];
     dangling: boolean;
-    /** The update checker found a newer image for one of its tags */
+    /** A newer image or a newer version (same major) is out for one of its tags */
     update: boolean;
+    /** The update check of its most telling tag; null before a check */
+    updateInfo: ImageUpdateInfo | null;
+}
+
+/** An image tag's update check (backend/image-updates.ts) */
+export interface ImageUpdateInfo {
+    /** The tag this is for, repo:tag */
+    ref: string;
+    status: "update" | "current" | "unknown" | "error";
+    reason?: string;
+    needsLogin?: boolean;
+    /** A newer version in the same major version, e.g. 1.6.0 for 1.5.0 */
+    newerTag?: string;
+    /** The newest tag of a later major version */
+    newerMajor?: string;
+}
+
+/**
+ * An image reference with another tag
+ * @param ref repo:tag, as written (nginx:1.5, ghcr.io/x/y:2)
+ * @param tag New tag
+ * @returns repo:newtag
+ */
+export function withTag(ref: string, tag: string): string {
+    const name = ref.split("@")[0];
+    const colon = name.lastIndexOf(":");
+    return (colon > name.lastIndexOf("/") ? name.slice(0, colon) : name) + ":" + tag;
+}
+
+/**
+ * The tag of an image reference
+ * @param ref repo:tag
+ * @returns Tag, latest when none is written
+ */
+export function tagOf(ref: string): string {
+    const name = ref.split("@")[0];
+    const colon = name.lastIndexOf(":");
+    return colon > name.lastIndexOf("/") ? name.slice(colon + 1) : "latest";
+}
+
+/**
+ * Image references in one spelling, so compose's "nginx" and docker's
+ * "docker.io/library/nginx:latest" compare equal (as backend/images.ts)
+ * @param ref Image reference
+ * @returns e.g. nginx:latest
+ */
+export function normalizeRef(ref: string): string {
+    let name = ref.trim().split("@")[0];
+    name = name.replace(/^(index\.)?docker\.io\//, "").replace(/^library\//, "");
+    if (!name.slice(name.lastIndexOf("/") + 1).includes(":")) {
+        name += ":latest";
+    }
+    return name;
 }
 
 /**
@@ -94,4 +147,5 @@ export interface ImageDetails {
     layerCount: number;
     users: ImageUser[];
     update: boolean;
+    updateInfo: ImageUpdateInfo | null;
 }

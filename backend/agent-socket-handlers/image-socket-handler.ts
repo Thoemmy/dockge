@@ -2,7 +2,7 @@ import { AgentSocketHandler } from "../agent-socket-handler";
 import { HoutamaServer } from "../houtama-server";
 import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
-import { imageDetails, listImages, pruneImages, removeImage } from "../images";
+import { imageDetails, listImages, pruneImages, pullImage, removeImage } from "../images";
 import { log } from "../log";
 import { VulnScanner } from "../scans";
 import { SignatureChecker } from "../signatures";
@@ -65,6 +65,25 @@ export class ImageSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     msg: "imageRemoved",
+                    msgi18n: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Pull an image: a new image for its tag, or a newer version
+        agentSocket.on("pullImage", async (ref : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof ref !== "string" || ref === "") {
+                    throw new ValidationError("Image must be a string");
+                }
+                await pullImage(ref);
+                log.info("images", `Pulled image ${ref}`);
+                callbackResult({
+                    ok: true,
+                    msg: "imagePulled",
                     msgi18n: true,
                 }, callback);
             } catch (e) {

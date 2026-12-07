@@ -12,9 +12,7 @@
                         {{ image.users.length === 0 ? $t("imageUnused") : $tc("imageContainerCount", image.users.length, [ image.users.length ]) }}
                     </span>
                     <span v-if="platform" class="image-page__badge">{{ platform }}</span>
-                    <span v-if="image.update" class="image-page__badge image-page__badge--update">
-                        <font-awesome-icon icon="arrow-up" aria-hidden="true" /> {{ $t("updateAvailable") }}
-                    </span>
+                    <UpdateCell v-if="image.updateInfo && (image.update || image.updateInfo.newerMajor)" :info="image.updateInfo" compact class="image-page__update" />
                     <VulnBadges v-if="scan" :counts="scan.counts" compact />
                     <SignatureBadge v-if="sigOn && (signature || sigChecking)" :signature="signature" :checking="sigChecking" class="image-page__sig" />
                 </div>
@@ -297,6 +295,7 @@ import PageTabs from "../components/PageTabs.vue";
 import { hostFromRoute } from "../components/HostPicker.vue";
 import VulnBadges from "../components/scans/VulnBadges.vue";
 import SignatureBadge from "../components/signatures/SignatureBadge.vue";
+import UpdateCell from "../components/images/UpdateCell.vue";
 import type { ImageSignature, SignatureCheckStatus } from "../components/signatures/signatures";
 import ScanFindings from "../components/scans/ScanFindings.vue";
 import ScanPackages from "../components/scans/ScanPackages.vue";
