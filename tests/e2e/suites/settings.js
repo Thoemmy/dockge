@@ -7,7 +7,9 @@ const BASE = "http://localhost:5001";
 (async () => {
   const b = await chromium.launch(); const errors = [];
   const login = async (opts, url) => { const ctx = await b.newContext(opts); const p = await ctx.newPage();
-    p.on("pageerror", e => errors.push(e.message)); p.on("console", m => m.type() === "error" && !m.text().includes("ERR_TUNNEL_CONNECTION_FAILED") && errors.push(m.text()));
+    p.on("pageerror", e => errors.push(e.message));
+    // Only Houtama's own errors: the templates page loads app logos from other sites, and some are gone
+    p.on("console", m => m.type() === "error" && (m.location().url ?? "").startsWith(BASE) && errors.push(`${m.text()} ${m.location().url}`));
     await p.goto(BASE + url);
     await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
     return p; };
