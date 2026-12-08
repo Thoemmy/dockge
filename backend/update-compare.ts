@@ -53,6 +53,9 @@ export interface UpdateCompare {
     added: CompareFinding[];
     fixedCounts: ScanCounts;
     addedCounts: ScanCounts;
+    /** Distinct CVEs in the local image and in the newer one */
+    currentTotal: number;
+    nextTotal: number;
     /** Compressed bytes still to download; null when unknown */
     downloadBytes: number | null;
     /** Compressed size of the newer image; null when unknown */
@@ -258,7 +261,7 @@ function byCve(findings: Finding[]): Map<string, CompareFinding> {
  * @param next Findings of the newer image
  * @returns Fixed and added CVEs, worst first, with counts per severity
  */
-export function compareFindings(current: Finding[], next: Finding[]): Pick<UpdateCompare, "fixed" | "added" | "fixedCounts" | "addedCounts"> {
+export function compareFindings(current: Finding[], next: Finding[]): Pick<UpdateCompare, "fixed" | "added" | "fixedCounts" | "addedCounts" | "currentTotal" | "nextTotal"> {
     const a = byCve(current);
     const b = byCve(next);
     const order = (s: Severity) => SEVERITIES.indexOf(s);
@@ -277,6 +280,8 @@ export function compareFindings(current: Finding[], next: Finding[]): Pick<Updat
         added,
         fixedCounts: counts(fixed),
         addedCounts: counts(added),
+        currentTotal: a.size,
+        nextTotal: b.size,
     };
 }
 
@@ -402,6 +407,30 @@ async function runCompare(id: string, ref: string, target: string, platform: str
     const current = await scanner.imageScan(id);
     if (!current || Date.now() - Date.parse(current.scannedAt) > CURRENT_SCAN_MAX_AGE) {
         await scanner.scanNow(id, ref);
+    }
+
+    // The newer image is already here, the same as in the registry: its own scan will do
+    const local = await imageDetails(target).catch(() => null);
+    if (local && remote.digest && local.digests.some(d => d.endsWith("@" + remote.digest))) {
+        let scan = await scanner.imageScan(local.id);
+        if (!scan || Date.now() - Date.parse(scan.scannedAt) > CURRENT_SCAN_MAX_AGE) {
+            await scanner.scanNow(local.id, target);
+            scan = await scanner.imageScan(local.id);
+        }
+        if (scan) {
+            await R.knex("update_scan").insert({
+                ref: target,
+                digest: remote.digest,
+                platform,
+                scanned_at: scan.scannedAt,
+                trivy_version: scan.trivyVersion,
+                findings: JSON.stringify(scan.findings),
+                download_bytes: size.downloadBytes,
+                total_bytes: size.totalBytes,
+            }).onConflict("ref").merge();
+            log.info("update-compare", `${target} is on this host: compared with its scan`);
+            return;
+        }
     }
 
     const row = await R.knex("update_scan").where("ref", target).first();

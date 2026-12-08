@@ -250,6 +250,8 @@ export interface UpdateCompare {
     added: CompareFinding[];
     fixedCounts: Record<CompareFinding["severity"], number>;
     addedCounts: Record<CompareFinding["severity"], number>;
+    currentTotal: number;
+    nextTotal: number;
     downloadBytes: number | null;
     totalBytes: number | null;
 }

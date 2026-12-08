@@ -1211,6 +1211,8 @@
     "updCompareAgain": "Compare again",
     "updCompareFixed": "Fixed by the update ({0})",
     "updCompareAdded": "New in the update ({0})",
+    "updDownloadNone": "Nothing to download: its layers are already here",
+    "updCountedByCve": "Counted by CVE, one entry for all packages it affects: {0} in {1}, {2} in {3}.",
     "updCompareNone": "None",
     "updCompareNothing": "There is no newer image to compare with.",
     "imageFeatureOff": "Off",

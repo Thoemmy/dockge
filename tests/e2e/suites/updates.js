@@ -191,6 +191,16 @@ fs.rmSync(REG_CALLS, { force: true });
   await p.click("#image-compare-again");
   await p.waitForTimeout(2500);
   check("compare again: same digest, no new remote scan", read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length === before);
+  check("compare dialog: says it counts by CVE", (await p.locator(".upd-compare__counted").innerText().catch(() => "")).includes("5 in 1.5.0, 2 in 1.6.0"));
+  // 1.6.0 is pulled and the same as in the registry: its own scan is used
+  fs.writeFileSync(path.join(S, "registry-kontama-local"), "");
+  const pulledId = "sha256:" + require("crypto").createHash("sha256").update("localhost:5055/kontama:1.6.0").digest("hex").slice(0, 4);
+  await p.click("#image-compare-again");
+  await p.waitForFunction(() => !document.querySelector(".upd-compare__running") && document.querySelector(".upd-compare__summary")?.innerText.includes("Fixes 5"), null, { timeout: 15000 }).catch(() => {});
+  check("compare with the pulled 1.6.0: its scan, no remote scan", read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length === before
+    && read(SCAN_CALLS).split("\n").some(l => l.includes("--image-src docker") && l.endsWith(pulledId)), read(SCAN_CALLS));
+  check("compare with the pulled 1.6.0: fixes all 5", (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).includes("Fixes 5"));
+  fs.rmSync(path.join(S, "registry-kontama-local"), { force: true });
   await p.keyboard.press("Escape");
   await agent(p, "setScanSetting", "enabled", false);
   await p.reload(); await p.waitForSelector(".image-page__title");

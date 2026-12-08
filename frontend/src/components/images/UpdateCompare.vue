@@ -14,10 +14,7 @@
                     <template #n><b :class="{ 'upd-compare__added': addedTotal > 0 }">{{ addedTotal }}</b></template>
                 </i18n-t>
             </p>
-            <p v-if="result.downloadBytes !== null" class="upd-compare__size">
-                {{ $t("updDownloadOf", [ formatBytes(result.downloadBytes), formatBytes(result.totalBytes ?? 0) ]) }}
-            </p>
-            <p v-else-if="result.totalBytes" class="upd-compare__size">{{ $t("updDownloadUpTo", [ formatBytes(result.totalBytes) ]) }}</p>
+            <p v-if="downloadText" class="upd-compare__size">{{ downloadText }}</p>
         </template>
         <p v-if="state?.error && !state.running" class="upd-compare__error">{{ $t("updCompareFailed", [ state.error ]) }}</p>
         <div v-if="!state?.running && !result">
@@ -28,9 +25,10 @@
             <div v-if="result" class="upd-compare__dialog">
                 <p class="upd-compare__meta">
                     {{ $t("updComparedAgo", [ ago(result.comparedAt) ]) }}
-                    <template v-if="result.downloadBytes !== null"> · {{ $t("updDownloadOf", [ formatBytes(result.downloadBytes), formatBytes(result.totalBytes ?? 0) ]) }}</template>
+                    <template v-if="downloadText"> · {{ downloadText }}</template>
                     <DkButton id="image-compare-again" size="sm" variant="outline-neutral" icon="rotate" :disabled="state?.running || starting" @click="start">{{ $t("updCompareAgain") }}</DkButton>
                 </p>
+                <p class="upd-compare__meta upd-compare__counted">{{ $t("updCountedByCve", [ result.currentTotal, currentTag, result.nextTotal, targetTag ]) }}</p>
                 <section v-for="part in parts" :key="part.key" :class="`upd-compare__part upd-compare__part--${part.key}`">
                     <h3 class="upd-compare__head">{{ part.title }}</h3>
                     <p v-if="part.list.length === 0" class="upd-compare__none">{{ $t("updCompareNone") }}</p>
@@ -91,6 +89,19 @@ const targetTag = computed(() => state.value?.target ? tagOf(state.value.target)
 const total = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
 const fixedTotal = computed(() => result.value ? total(result.value.fixedCounts) : 0);
 const addedTotal = computed(() => result.value ? total(result.value.addedCounts) : 0);
+const downloadText = computed(() => {
+    const r = result.value;
+    if (!r) {
+        return "";
+    }
+    if (r.downloadBytes === 0) {
+        return t("updDownloadNone");
+    }
+    if (r.downloadBytes !== null) {
+        return t("updDownloadOf", [ formatBytes(r.downloadBytes), formatBytes(r.totalBytes ?? 0) ]);
+    }
+    return r.totalBytes ? t("updDownloadUpTo", [ formatBytes(r.totalBytes) ]) : "";
+});
 const fixedCritical = computed(() => result.value?.fixedCounts.critical ?? 0);
 const parts = computed(() => result.value ? [
     { key: "fixed",

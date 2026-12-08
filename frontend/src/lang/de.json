@@ -1211,6 +1211,8 @@
     "updCompareAgain": "Neu vergleichen",
     "updCompareFixed": "Vom Update behoben ({0})",
     "updCompareAdded": "Neu im Update ({0})",
+    "updDownloadNone": "Nichts zu laden: die Layer sind schon da",
+    "updCountedByCve": "Nach CVE gezählt, ein Eintrag für alle betroffenen Pakete: {0} in {1}, {2} in {3}.",
     "updCompareNone": "Keine",
     "updCompareNothing": "Es gibt kein neueres Image zum Vergleichen.",
     "imageFeatureOff": "Aus",

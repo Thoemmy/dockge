@@ -174,7 +174,9 @@ http.createServer((req, res) => {
   const KONTAMA_CONFIG = "sha256:" + "c1".repeat(32);
   if (req.method === "GET" && m[1] === "kontama" && m[2] === "manifests" && m[3] === "1.6.0") {
     fs_log("manifest kontama 1.6.0");
-    res.setHeader("docker-content-digest", "sha256:" + "a0".repeat(32));
+    // registry-kontama-local: the 1.6.0 pulled earlier is what the tag points to
+    const pulled = "sha256:" + hexOf("sha256:" + require("crypto").createHash("sha256").update("localhost:5055/kontama:1.6.0").digest("hex").slice(0, 4));
+    res.setHeader("docker-content-digest", require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-kontama-local")) ? pulled : "sha256:" + "a0".repeat(32));
     res.setHeader("content-type", KONTAMA_INDEX.mediaType);
     return res.end(JSON.stringify(KONTAMA_INDEX));
   }
