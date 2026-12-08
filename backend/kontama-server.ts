@@ -487,6 +487,8 @@ export class KontamaServer {
         }
 
         socket.emit("info", {
+            // Tells a main server that this is a Kontama agent, so its version is not read as Dockge's
+            app: "kontama",
             version: versionProperty,
             latestVersion: latestVersionProperty,
             isContainer,

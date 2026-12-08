@@ -1,7 +1,7 @@
 name: Docker Image - Release
 
-# Publishing a GitHub release (tag v1.6.0) builds the image and pushes it to
-# ghcr.io/thoemmy/kontama as 1.6.0, and also as 1 and latest when it is the
+# Publishing a GitHub release (tag v1.0.0) builds the image and pushes it to
+# ghcr.io/thoemmy/kontama as 1.0.0, and also as 1 and latest when it is the
 # latest release. A pre-release is pushed as its version, and as beta when
 # it is the newest pre-release. GitHub's releases decide this, so building a
 # release again by hand (or publishing a fix for an older version) never
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build again, e.g. v1.6.0"
+        description: "Existing release tag to build again, e.g. v1.0.0"
         required: true
 
 permissions: {}
@@ -47,7 +47,7 @@ jobs:
         run: |
           VERSION="${TAG#v}"
           if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "Tag $TAG is not a version like v1.6.0" >&2
+            echo "Tag $TAG is not a version like v1.0.0" >&2
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
