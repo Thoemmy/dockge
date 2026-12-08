@@ -33,6 +33,13 @@
                     <input id="sig-rule-identity" v-model="identity" type="text" class="form-control sig-rule-form__mono" :placeholder="identityExample" required autocomplete="off" spellcheck="false" aria-describedby="sig-rule-identity-hint">
                     <p id="sig-rule-identity-hint" class="sig-rule-form__hint">{{ $t("sigRuleIdentityHint", [ identityExample ]) }}</p>
                 </div>
+                <div>
+                    <div class="form-check">
+                        <input id="sig-rule-require" v-model="requireSignature" class="form-check-input" type="checkbox" aria-describedby="sig-rule-require-hint">
+                        <label class="form-check-label" for="sig-rule-require">{{ $t("sigRuleRequire") }}</label>
+                    </div>
+                    <p id="sig-rule-require-hint" class="sig-rule-form__hint">{{ $t("sigRuleRequireHint") }}</p>
+                </div>
             </template>
             <div v-else>
                 <label for="sig-rule-key" class="form-label">{{ $t("sigRuleKey") }}</label>
@@ -106,12 +113,13 @@ const publicKey = ref(props.rule?.publicKey ?? "");
 const provIdentity = ref(props.rule?.provIdentity ?? "");
 const provIssuer = ref(props.rule?.provIssuer || GITHUB_ISSUER);
 const provOpen = ref(!!props.rule?.provIdentity);
+const requireSignature = ref(!!props.rule?.requireSignature);
 const note = ref(props.rule?.note ?? "");
 const busy = ref(false);
 const error = ref("");
 
 // An error belongs to what was sent: it goes once a field changes
-watch([ pattern, kind, identity, issuer, publicKey, provIdentity, provIssuer, note ], () => {
+watch([ pattern, kind, identity, issuer, publicKey, provIdentity, provIssuer, requireSignature, note ], () => {
     error.value = "";
 });
 
@@ -137,6 +145,7 @@ function submit() {
         publicKey: publicKey.value.trim(),
         provIdentity: kind.value === "key" ? provIdentity.value.trim() : "",
         provIssuer: kind.value === "key" && provIdentity.value.trim() ? provIssuer.value.trim() : "",
+        requireSignature: kind.value === "keyless" && requireSignature.value,
         note: note.value.trim(),
     }, (res: { ok: boolean; msg?: string; msgi18n?: boolean; status?: SignatureCheckStatus }) => {
         busy.value = false;

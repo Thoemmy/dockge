@@ -19,6 +19,8 @@ export interface SignatureRule {
     /** key rules, optional: keyless signer of the build provenance */
     provIdentity?: string;
     provIssuer?: string;
+    /** keyless, optional: a verified provenance alone doesn't do */
+    requireSignature?: boolean;
     note: string;
 }
 
@@ -35,6 +37,8 @@ export interface ImageSignature {
     checkedAt: string;
     /** Build provenance, null when none was found */
     provenance: ImageProvenance | null;
+    /** Not signed, but counts as attested (see backend/signatures.ts) */
+    attested?: boolean;
 }
 
 /** Who built an image, from an SLSA provenance attestation */
@@ -109,9 +113,8 @@ export const SIGNATURE_LOOK: Record<SignatureKey | "checking", { icon: string; t
 
 /**
  * The key of a signature's look and label. An unsigned image a rule expects to
- * be signed is a problem, unless it carries a build provenance verified with
- * that rule's signer: that proves where the image was built as firmly as a
- * keyless signature would, so it is shown as attested.
+ * be signed is a problem, unless the agent says it counts as attested: a
+ * keyless rule, not requiring a signature, verified its build provenance.
  * @param sig Signature
  * @param raw The signature alone, without counting the provenance ("unsigned" then)
  * @returns Key of SIGNATURE_LOOK and of the sigStatus_ strings
@@ -120,7 +123,7 @@ export function signatureKey(sig: ImageSignature, raw = false): SignatureKey {
     if (sig.status !== "unsigned" || !sig.rule) {
         return sig.status;
     }
-    if (sig.provenance?.status === "verified") {
+    if (sig.attested) {
         // Alone, the missing signature is no problem then: shown plainly
         return raw ? "unsigned" : "attested";
     }

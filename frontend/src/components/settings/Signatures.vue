@@ -34,6 +34,7 @@
                             <template v-if="rule.kind === 'keyless'">{{ rule.identity }} · {{ issuerName(rule.issuer) }}</template>
                             <template v-else>{{ keyPreview(rule.publicKey) }}</template>
                             <template v-if="rule.kind === 'key' && rule.provIdentity"> · <span class="sig-rules__prov">{{ $t("sigRuleProvShort", [ rule.provIdentity ]) }}</span></template>
+                            <template v-if="rule.requireSignature"> · <span class="sig-rules__require">{{ $t("sigRuleRequireShort") }}</span></template>
                             <template v-if="rule.note"> · {{ rule.note }}</template>
                         </span>
                     </span>
