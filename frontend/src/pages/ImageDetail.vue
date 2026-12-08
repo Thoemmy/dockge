@@ -49,7 +49,8 @@
                         </div>
                         <div>
                             <dt>{{ $t("created") }}</dt>
-                            <dd :title="localDateTime(image.createdAt)">{{ $t("timeAgo", [ shortDuration(Date.now() - new Date(image.createdAt).getTime()) ]) }}</dd>
+                            <dd v-if="image.createdAt" :title="localDateTime(image.createdAt)">{{ $t("timeAgo", [ shortDuration(Date.now() - new Date(image.createdAt).getTime()) ]) }}</dd>
+                            <dd v-else :title="$t('createdUnknown')">–</dd>
                         </div>
                         <div>
                             <dt>{{ $t("imagePlatform") }}</dt>
