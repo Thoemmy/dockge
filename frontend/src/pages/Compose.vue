@@ -110,6 +110,7 @@ import { countChanges, diffLines } from "../components/stack/diff";
 import { normalizeRef, withTag } from "../components/images/images";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import { registerCommands } from "../components/palette/commands";
+import { handleBlocked } from "../components/enforcement/enforcement";
 import dotenv from "dotenv";
 import { defineAsyncComponent, ref } from "vue";
 
@@ -755,9 +756,25 @@ export default {
 
             this.bindTerminal();
 
-            this.$root.emitAgent(this.stack.endpoint, "deployStack", this.stack.name, this.stack.composeYAML, this.stack.composeENV, this.isAdd, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.emitDeploy(false);
+        },
+
+        /**
+         * Save and deploy
+         * @param {boolean} force Deploy even when enforcement blocks images
+         */
+        emitDeploy(force) {
+            this.processing = true;
+            this.$root.emitAgent(this.stack.endpoint, "deployStack", this.stack.name, this.stack.composeYAML, this.stack.composeENV, this.isAdd, { force }, (res) => {
+                if (this.gated(res, "deploy", () => this.emitDeploy(true))) {
+                    // Saved, not deployed: the file on the server is the edited one
+                    if (this.isAdd) {
+                        this.rememberSaved();
+                        this.isEditMode = false;
+                        this.$router.push(this.url);
+                    }
+                    return;
+                }
 
                 if (res.ok) {
                     this.rememberSaved();
@@ -782,13 +799,15 @@ export default {
             });
         },
 
-        startStack() {
+        /**
+         * @param {boolean} force Even when enforcement blocks images
+         */
+        startStack(force) {
             this.processing = true;
             this.revealOutput();
 
-            this.$root.emitAgent(this.endpoint, "startStack", this.stack.name, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.$root.emitAgent(this.endpoint, "startStack", this.stack.name, { force: force === true }, (res) => {
+                this.gated(res, "start", () => this.startStack(true));
             });
         },
 
@@ -812,13 +831,15 @@ export default {
             });
         },
 
-        restartStack() {
+        /**
+         * @param {boolean} force Even when enforcement blocks images
+         */
+        restartStack(force) {
             this.processing = true;
             this.revealOutput();
 
-            this.$root.emitAgent(this.endpoint, "restartStack", this.stack.name, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.$root.emitAgent(this.endpoint, "restartStack", this.stack.name, { force: force === true }, (res) => {
+                this.gated(res, "restart", () => this.restartStack(true));
             });
         },
 
@@ -878,14 +899,30 @@ export default {
          * Pull and recreate
          * @param {boolean} backup Back up the stack's volumes first
          */
-        runUpdate(backup) {
+        runUpdate(backup, force) {
             this.processing = true;
             this.revealOutput();
 
-            this.$root.emitAgent(this.endpoint, "updateStack", this.stack.name, { backup }, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.$root.emitAgent(this.endpoint, "updateStack", this.stack.name, { backup,
+                force: force === true }, (res) => {
+                this.gated(res, "update", () => this.runUpdate(backup, true));
             });
+        },
+
+        /**
+         * Handle an answer to an action enforcement may block
+         * @param {object} res Answer
+         * @param {string} action deploy, start, restart or update
+         * @param {Function} retry Repeat with force
+         * @returns {boolean} Whether it was blocked
+         */
+        gated(res, action, retry) {
+            this.processing = false;
+            if (handleBlocked(res, action, retry)) {
+                return true;
+            }
+            this.$root.toastRes(res);
+            return false;
         },
 
         /** Where the stack stands against Git; null when it isn't linked */
@@ -1010,12 +1047,13 @@ export default {
             this.stack.name = this.stack?.name?.toLowerCase();
         },
 
-        startService(serviceName) {
+        startService(serviceName, force) {
             this.processing = true;
 
-            this.$root.emitAgent(this.endpoint, "startService", this.stack.name, serviceName, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.$root.emitAgent(this.endpoint, "startService", this.stack.name, serviceName, { force: force === true }, (res) => {
+                if (this.gated(res, "start", () => this.startService(serviceName, true))) {
+                    return;
+                }
 
                 if (res.ok) {
                     this.requestServiceStatus(); // Refresh service status
@@ -1036,12 +1074,13 @@ export default {
             });
         },
 
-        restartService(serviceName) {
+        restartService(serviceName, force) {
             this.processing = true;
 
-            this.$root.emitAgent(this.endpoint, "restartService", this.stack.name, serviceName, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.$root.emitAgent(this.endpoint, "restartService", this.stack.name, serviceName, { force: force === true }, (res) => {
+                if (this.gated(res, "restart", () => this.restartService(serviceName, true))) {
+                    return;
+                }
 
                 if (res.ok) {
                     this.requestServiceStatus(); // Refresh service status

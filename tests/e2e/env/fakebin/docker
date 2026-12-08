@@ -144,6 +144,11 @@ elif [[ "$1" == "image" && "$2" == "ls" && " $* " == *" -q "* ]]; then
   python3 -c 'import json,sys; ids=[json.loads(l)["ID"] for l in open(sys.argv[1]) if l.strip()]; print("\n".join(dict.fromkeys(ids)))' $E2E_WORK/images.jsonl
 elif [[ "$1" == "image" && "$2" == "ls" ]]; then
   cat $E2E_WORK/images.jsonl
+elif [[ "$1" == "image" && "$2" == "tag" ]]; then
+  python3 $E2E_WORK/fakeimg.py tag "$3" "$4"; exit $?
+elif [[ "$1" == "compose" && " $* " == *" pull "* && -f $E2E_WORK/pull-new ]]; then
+  echo "$(basename "$PWD") $*" >> $E2E_WORK/docker-calls.log
+  python3 $E2E_WORK/fakeimg.py composepull; exit $?
 elif [[ "$1" == "image" && "$2" == "rm" ]]; then
   python3 $E2E_WORK/fakeimg.py rm "$3"; exit $?
 elif [[ "$1" == "image" && "$2" == "prune" ]]; then

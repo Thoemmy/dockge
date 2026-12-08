@@ -26,12 +26,13 @@ import { signatureSettings, SignatureChecker } from "./signatures";
 import { GitSync } from "./git-sync";
 import { getComposeTerminalName, RUNNING } from "../common/util-common";
 import { Terminal } from "./terminal";
+import { blockedSummary, EnforcementBlocked } from "./enforcement";
 
 export const JOB_KINDS = [ "backup", "image_cleanup", "stack_update" ] as const;
 export type JobKind = typeof JOB_KINDS[number];
 export const JOB_FREQUENCIES = [ "daily", "weekly" ] as const;
 export type JobFrequency = typeof JOB_FREQUENCIES[number];
-export type JobResult = "ok" | "skipped" | "failed";
+export type JobResult = "ok" | "skipped" | "failed" | "blocked";
 
 /** Reason written into a backup made by a job; retention only counts these */
 export const SCHEDULED_REASON = "scheduled";
@@ -87,7 +88,7 @@ interface JobRow {
  * values, or the text of an error
  */
 export interface JobSummary {
-    key?: "backup" | "noVolumes" | "cleanup" | "nothingToRemove" | "updated" | "upToDate" | "gitLinked";
+    key?: "backup" | "noVolumes" | "cleanup" | "nothingToRemove" | "updated" | "upToDate" | "gitLinked" | "blocked";
     /** Volumes backed up, images removed */
     n?: number;
     /** Bytes written or freed */
@@ -610,7 +611,21 @@ export class JobScheduler {
                 detail: "Up to date",
                 summary: { key: "upToDate" } };
         }
-        await stack.update(undefined, Boolean(row.backup));
+        try {
+            await stack.update(undefined, Boolean(row.backup), { quiet: true,
+                action: "job_update" });
+        } catch (e) {
+            if (e instanceof EnforcementBlocked) {
+                // The new images stay unused; the stack runs on as it was
+                const text = blockedSummary(e.blocked);
+                return { result: "blocked",
+                    detail: "Blocked by enforcement: " + text,
+                    summary: { key: "blocked",
+                        n: e.blocked.length,
+                        text } };
+            }
+            throw e;
+        }
         ImageUpdateChecker.instance?.recheckStack(stack.name).catch(() => {});
         VulnScanner.instance?.afterUpdate(stack.name).catch(e => log.warn("scans", e));
         SignatureChecker.instance?.afterUpdate(stack.name).catch(e => log.warn("signatures", e));

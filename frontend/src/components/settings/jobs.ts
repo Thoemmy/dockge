@@ -17,14 +17,14 @@ export interface Job {
     enabled: boolean;
     nextRunAt: string | null;
     lastRunAt: string | null;
-    lastResult: "ok" | "skipped" | "failed" | null;
+    lastResult: "ok" | "skipped" | "failed" | "blocked" | null;
     lastSummary: JobSummary | null;
     running: boolean;
 }
 
 /** What the last run did (backend/jobs.ts JobSummary) */
 export interface JobSummary {
-    key?: "backup" | "noVolumes" | "cleanup" | "nothingToRemove" | "updated" | "upToDate" | "gitLinked";
+    key?: "backup" | "noVolumes" | "cleanup" | "nothingToRemove" | "updated" | "upToDate" | "gitLinked" | "blocked";
     n?: number;
     bytes?: number;
     dropped?: number;

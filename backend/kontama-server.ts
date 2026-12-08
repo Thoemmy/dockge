@@ -27,6 +27,7 @@ import { Arguments, Config, KontamaSocket } from "./util-server";
 import { envSetting } from "./env";
 import { DockerSocketHandler } from "./agent-socket-handlers/docker-socket-handler";
 import { JobSocketHandler } from "./agent-socket-handlers/job-socket-handler";
+import { EnforcementSocketHandler } from "./agent-socket-handlers/enforcement-socket-handler";
 import { JobScheduler } from "./jobs";
 import expressStaticGzip from "express-static-gzip";
 import path from "path";
@@ -103,6 +104,7 @@ export class KontamaServer {
         new RegistrySocketHandler(),
         new ScanSocketHandler(),
         new JobSocketHandler(),
+        new EnforcementSocketHandler(),
         new SignatureSocketHandler(),
     ];
 

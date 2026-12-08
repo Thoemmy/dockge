@@ -128,6 +128,8 @@ fs.appendFileSync(path.join(S, "images.jsonl"),
   // Clean up unused images older than 30 days
   await p.goto(BASE + "/settings/jobs");
   await p.waitForSelector(".job-row", { timeout: 10000 });
+  // The pins load on their own, after the jobs
+  await p.waitForSelector(".pin-row[data-repo='keepme/tool'] .pin-remove", { timeout: 5000 }).catch(() => {});
   check("jobs page lists the new pin", await p.locator(".pin-row[data-repo='keepme/tool'] .pin-remove").count() === 1);
   await p.click("#job-add");
   await p.selectOption("#job-kind", "image_cleanup");

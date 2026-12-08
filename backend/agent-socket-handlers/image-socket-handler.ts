@@ -8,6 +8,7 @@ import { findVersionTags, stackImages } from "../image-updates";
 import { Stack } from "../stack";
 import { VulnScanner } from "../scans";
 import { SignatureChecker } from "../signatures";
+import { enforcePulled, imageIdsOf } from "../enforcement";
 
 /** The Images page, per host (each agent answers for its own) */
 export class ImageSocketHandler extends AgentSocketHandler {
@@ -75,14 +76,23 @@ export class ImageSocketHandler extends AgentSocketHandler {
         });
 
         // Pull an image: a new image for its tag, or a newer version
-        agentSocket.on("pullImage", async (ref : unknown, callback) => {
+        // (ref, callback) or (ref, { force }, callback); with enforcement on,
+        // a new image that fails is not used: the tag stays on the old image
+        agentSocket.on("pullImage", async (ref : unknown, ...rest : unknown[]) => {
+            const callback = rest[rest.length - 1];
+            const options = (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null ? rest[0] : {}) as { force?: unknown };
             try {
                 checkLogin(socket);
                 if (typeof ref !== "string" || ref === "") {
                     throw new ValidationError("Image must be a string");
                 }
+                const before = await imageIdsOf([ ref ]);
                 await pullImage(ref);
                 log.info("images", `Pulled image ${ref}`);
+                await enforcePulled("", "pull", before, [ ref ], {
+                    socket,
+                    force: options.force === true,
+                });
                 callbackResult({
                     ok: true,
                     msg: "imagePulled",

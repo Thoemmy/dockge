@@ -347,6 +347,7 @@ export async function saveSignatureRule(input: unknown): Promise<SignatureRule[]
         rules.push(rule);
     }
     await Settings.set("sigRules", JSON.stringify(rules), "general");
+    await Settings.set("sigRulesChangedAt", new Date().toISOString(), "general");
     return rules;
 }
 
@@ -358,6 +359,7 @@ export async function saveSignatureRule(input: unknown): Promise<SignatureRule[]
 export async function deleteSignatureRule(id: unknown): Promise<SignatureRule[]> {
     const rules = (await signatureRules()).filter(r => r.id !== id);
     await Settings.set("sigRules", JSON.stringify(rules), "general");
+    await Settings.set("sigRulesChangedAt", new Date().toISOString(), "general");
     return rules;
 }
 
@@ -1170,6 +1172,49 @@ export class SignatureChecker {
         }
         await R.knex("image_signature").insert(row).onConflict("image_id").merge();
         log.info("signatures", `${image.ref}: ${row.status}${row.message ? " (" + row.message + ")" : ""}`);
+    }
+
+    /**
+     * Whether an image passes its trust rule, for enforcement: a stored check
+     * is used when it was made under the same rules, otherwise (and after a
+     * failed or erroneous check) the image is checked now
+     * @param id Image ID
+     * @returns The rule that applies ("" when none), whether it passes, and
+     * the check's status and message
+     */
+    async trustVerdict(id: string): Promise<{ rule: string; ok: boolean; status: SignatureStatus | ""; message: string }> {
+        const [ image ] = await inspectImages([ id ]);
+        if (!image) {
+            throw new Error("image not found");
+        }
+        const name = image.name || parseImageRef(image.ref).registry + "/" + parseImageRef(image.ref).repository;
+        const rule = ruleFor(await signatureRules(), name);
+        if (!rule) {
+            return { rule: "",
+                ok: true,
+                status: "",
+                message: "" };
+        }
+        if (!image.digest) {
+            // Built here or loaded from a file: nothing in a registry to check
+            return { rule: rule.pattern,
+                ok: false,
+                status: "local",
+                message: "" };
+        }
+        let sig = await this.imageSignature(id);
+        const rulesChanged = String(await Settings.get("sigRulesChangedAt") ?? "");
+        const passed = sig && (sig.status === "verified" || sig.attested);
+        if (!sig || !passed || normalizePattern(sig.rule) !== normalizePattern(rule.pattern) || (rulesChanged && sig.checkedAt < rulesChanged)) {
+            await this.checkOne(id);
+            sig = await this.imageSignature(id);
+        }
+        return {
+            rule: rule.pattern,
+            ok: !!sig && (sig.status === "verified" || sig.attested),
+            status: sig?.status ?? "error",
+            message: sig?.message ?? "",
+        };
     }
 
     /** @returns The latest check of each image, by image ID */

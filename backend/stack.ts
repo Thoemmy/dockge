@@ -22,6 +22,8 @@ import { volumesOfStack } from "./volumes";
 import { backupVolume } from "./volume-backups";
 import childProcessAsync from "promisify-child-process";
 import { Settings } from "./settings";
+import { EnforcedAction, enforcePulled, enforceStack, imageIdsOf } from "./enforcement";
+import { stackImages } from "./image-updates";
 
 export class Stack {
 
@@ -260,6 +262,8 @@ export class Stack {
      */
     async deployUnattended(socket : KontamaSocket | undefined, backup = false) : Promise<number> {
         const terminalName = getComposeTerminalName(socket?.endpoint ?? "", this.name);
+        // Nobody to ask whether to deploy anyway: a blocked image stops it
+        await enforceStack(this.server, this, "git_deploy", {});
         if (backup) {
             const volumes = await volumesOfStack(this.server, this.name);
             if (volumes.length > 0) {
@@ -532,14 +536,25 @@ export class Stack {
      * @param backup Back up the stack's volumes after the pull: the stack
      * stops for the backup (consistent files, e.g. of databases) and starts
      * with the new images right after
+     * @param gate Enforcement: deploy anyway, don't log (a job logs), and
+     * what to log the action as
      * @returns Exit code
      */
-    async update(socket: KontamaSocket | undefined, backup = false) {
+    async update(socket: KontamaSocket | undefined, backup = false, gate: { force?: boolean; quiet?: boolean; action?: EnforcedAction } = {}) {
         const terminalName = getComposeTerminalName(socket?.endpoint ?? "", this.name);
+        const refs = stackImages(this.composeYAML, this.composeENV).map(item => item.image);
+        const before = await imageIdsOf(refs).catch(() => new Map<string, string>());
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("pull"), this.path);
         if (exitCode !== 0) {
             throw new Error("Failed to pull, please check the terminal output for more information.");
         }
+
+        // New images that fail enforcement are not used: their tags go back
+        await enforcePulled(this.name, gate.action ?? "update", before, refs, {
+            socket,
+            force: gate.force,
+            quiet: gate.quiet,
+        });
 
         await this.updateStatus();
         log.debug("update", "Status: " + this.status);
