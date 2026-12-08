@@ -759,8 +759,6 @@ const repoImages = computed(() => repo.value ? hostImages.value.filter(other => 
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : []);
 const localTags = computed(() => new Set(repoImages.value.flatMap(other => other.tags.filter(tag => repoOf(tag) === repo.value).map(tagOf))));
 const repoTags = (other: ImageInfo) => other.tags.filter(tag => repoOf(tag) === repo.value).map(tagOf).join(", ");
-/** A repository without its registry: ghcr.io/acme/app → acme/app */
-const shortName = (name: string) => name.includes(".") && name.split("/")[0].includes(".") ? name.split("/").slice(1).join("/") : name;
 /** A source URL without https://github.com/ */
 const shortRepo = (url: string) => url.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/^https?:\/\//, "");
 
