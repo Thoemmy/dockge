@@ -57,6 +57,9 @@
             <DockerRunCard />
 
             <DashPanel :title="$t('recentActivity')">
+                <template #actions>
+                    <router-link to="/activity" class="home__link home__activity-all">{{ $t("activityShowAll") }}</router-link>
+                </template>
                 <ActivityList :entries="activity" :host-name="hostName" />
             </DashPanel>
         </div>

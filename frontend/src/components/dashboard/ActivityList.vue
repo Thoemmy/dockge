@@ -32,6 +32,8 @@ const props = defineProps<{
     entries: ActivityEntry[];
     /** Display name of an endpoint, for entries from agents */
     hostName: (endpoint: string) => string;
+    /** Always show the time of day (the activity page groups entries by day) */
+    timeOnly?: boolean;
 }>();
 
 const { t, locale } = useI18n();
@@ -68,7 +70,7 @@ const rows = computed(() => {
             key: `${entry.endpoint}#${entry.id}`,
             time: entry.time,
             fullTime: date.toLocaleString(locale.value),
-            shortTime: isToday
+            shortTime: isToday || props.timeOnly
                 ? date.toLocaleTimeString(locale.value, {
                     hour: "2-digit",
                     minute: "2-digit",
