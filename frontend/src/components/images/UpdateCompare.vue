@@ -5,9 +5,14 @@
         </p>
         <template v-else-if="result">
             <p class="upd-compare__line upd-compare__summary">
-                <span :class="fixedTotal > 0 ? 'upd-compare__fixed' : ''">{{ fixedText }}</span>
+                <i18n-t :keypath="fixedCritical > 0 ? 'updCompareFixesCritical' : 'updCompareFixes'" tag="span">
+                    <template #n><b :class="{ 'upd-compare__fixed': fixedTotal > 0 }">{{ fixedTotal }}</b></template>
+                    <template #critical>{{ fixedCritical }}</template>
+                </i18n-t>
                 <span aria-hidden="true">·</span>
-                <span :class="addedTotal > 0 ? 'upd-compare__added' : ''">{{ $t("updCompareNew", [ addedTotal ]) }}</span>
+                <i18n-t keypath="updCompareNew" tag="span">
+                    <template #n><b :class="{ 'upd-compare__added': addedTotal > 0 }">{{ addedTotal }}</b></template>
+                </i18n-t>
             </p>
             <p v-if="result.downloadBytes !== null" class="upd-compare__size">
                 {{ $t("updDownloadOf", [ formatBytes(result.downloadBytes), formatBytes(result.totalBytes ?? 0) ]) }}
@@ -19,7 +24,7 @@
             <DkButton id="image-compare" size="sm" variant="outline-neutral" icon="shield-halved" :disabled="starting" @click="start">{{ $t("updCompareAction") }}</DkButton>
         </div>
 
-        <DkModal :model-value="open" :title="$t('updCompareTitle', [ currentTag, targetTag ])" size="lg" hide-footer @update:model-value="emit('update:open', $event)">
+        <DkModal :model-value="open" :title="$t('updCompareTitle', [ currentTag, targetTag ])" size="lg" scrollable hide-footer @update:model-value="emit('update:open', $event)">
             <div v-if="result" class="upd-compare__dialog">
                 <p class="upd-compare__meta">
                     {{ $t("updComparedAgo", [ ago(result.comparedAt) ]) }}
@@ -86,10 +91,7 @@ const targetTag = computed(() => state.value?.target ? tagOf(state.value.target)
 const total = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
 const fixedTotal = computed(() => result.value ? total(result.value.fixedCounts) : 0);
 const addedTotal = computed(() => result.value ? total(result.value.addedCounts) : 0);
-const fixedText = computed(() => {
-    const critical = result.value?.fixedCounts.critical ?? 0;
-    return critical > 0 ? t("updCompareFixesCritical", [ fixedTotal.value, critical ]) : t("updCompareFixes", [ fixedTotal.value ]);
-});
+const fixedCritical = computed(() => result.value?.fixedCounts.critical ?? 0);
 const parts = computed(() => result.value ? [
     { key: "fixed",
         title: t("updCompareFixed", [ result.value.fixed.length ]),
@@ -156,15 +158,20 @@ onBeforeUnmount(() => clearTimeout(timer));
     display: flex;
     flex-wrap: wrap;
     gap: var(--dk-space-1);
-    color: var(--dk-color-text-strong);
-    font-weight: 600;
+    color: var(--dk-color-text);
+    font-weight: 500;
+
+    b {
+        color: var(--dk-color-text-strong);
+        font-weight: 700;
+    }
 }
 
-.upd-compare__fixed {
+.upd-compare__summary b.upd-compare__fixed {
     color: var(--dk-color-status-active);
 }
 
-.upd-compare__added {
+.upd-compare__summary b.upd-compare__added {
     color: #e8590c;
 }
 

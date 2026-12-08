@@ -92,6 +92,8 @@ const props = withDefaults(defineProps<{
     hideClose?: boolean;
     size?: "sm" | "md" | "lg";
     centered?: boolean;
+    /** Fit the viewport's height; the body scrolls */
+    scrollable?: boolean;
     closeLabel?: string;
     /** Extra classes for .modal-dialog, for dialogs with their own look */
     dialogClass?: string;
@@ -128,6 +130,7 @@ const dialogClasses = computed(() => ({
     "modal-sm": props.size === "sm",
     "modal-lg": props.size === "lg",
     "modal-dialog-centered": props.centered,
+    "modal-dialog-scrollable": props.scrollable,
 }));
 
 const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";

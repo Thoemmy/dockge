@@ -25,7 +25,7 @@ defineProps<{
     /** Element id prefix */
     id: string;
     title: string;
-    /** attn: something to do; bad: a problem; off: the feature is off */
+    /** attn: something to do; bad: a problem (both shown by the chip only); off: the feature is off */
     tone?: "attn" | "bad" | "off" | "";
 }>();
 </script>
@@ -38,16 +38,6 @@ defineProps<{
     border: 1px solid var(--dk-color-border);
     border-radius: var(--dk-radius-md);
     background: var(--dk-color-surface);
-
-    &--attn {
-        border-color: color-mix(in srgb, var(--dk-color-accent) 50%, transparent);
-        box-shadow: inset 0 2px 0 var(--dk-color-accent);
-    }
-
-    &--bad {
-        border-color: color-mix(in srgb, var(--dk-color-status-exited) 45%, transparent);
-        box-shadow: inset 0 2px 0 var(--dk-color-status-exited);
-    }
 
     &--off {
         border-style: dashed;

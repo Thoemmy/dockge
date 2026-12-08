@@ -37,7 +37,7 @@
                     <StatusCard id="image-update" :title="$t('updUpdate')" :tone="image.update ? 'attn' : ''">
                         <template #chip><UpdateCell :info="image.updateInfo" compact class="image-upd-chip" /></template>
                         <template #action>
-                            <UpdateMenu v-if="updateActions" :image="asInfo" :endpoint="endpoint" :name="title" :busy="!!pulling" @pull="pull" />
+                            <UpdateMenu v-if="updateActions" variant="outline-neutral" :image="asInfo" :endpoint="endpoint" :name="title" :busy="!!pulling" @pull="pull" />
                             <DkButton v-else-if="image.tags.length > 0" id="image-update-check" size="sm" variant="outline-neutral" :loading="checkingUpdates" :disabled="checkingUpdates" @click="checkUpdates">{{ $t("imageCheck") }}</DkButton>
                         </template>
                         <div v-if="currentTag" class="image-big">
@@ -51,7 +51,7 @@
                             :image-id="image.id"
                             :current-tag="currentTag"
                             :check-key="compareKey"
-                            @state="compare = $event"
+                            @state="onCompare"
                         />
                         <p v-if="!image.updateInfo" class="image-card__text">{{ image.tags.length > 0 ? $t("imageUpdateNotChecked") : $t("imageUpdateNoTag") }}</p>
                         <p v-if="image.updateInfo?.needsLogin" class="image-card__text"><router-link :to="registriesLink" class="image-page__link">{{ $t("registries") }} ›</router-link></p>
@@ -150,7 +150,7 @@
                     <!-- Versions and packages, in the column of the update card -->
                     <div class="image-side">
                         <!-- Other versions of the repository -->
-                        <StatusCard v-if="repo" id="image-versions" :title="$t('imageVersionsOf', [ shortName(repo) ])">
+                        <StatusCard v-if="repo" id="image-versions" :title="$t('imageVersionsOf', [ repo.split('/').pop() ])">
                             <template #chip><span class="image-chip image-chip--muted">{{ $tc("imageLocalCount", repoImages.length, [ repoImages.length ]) }}</span></template>
                             <ul class="image-versions">
                                 <li v-if="image.updateInfo?.newerTag && !localTags.has(image.updateInfo.newerTag)" class="image-versions__row">
@@ -772,6 +772,17 @@ const compareKey = computed(() => {
 });
 const compare = ref<CompareState | null>(null);
 const compareOpen = ref(false);
+/**
+ * A comparison finished: load again, it may have scanned this image
+ * @param state The comparison now
+ */
+function onCompare(state: CompareState | null) {
+    const wasRunning = compare.value?.running;
+    compare.value = state;
+    if (wasRunning && !state?.running) {
+        load();
+    }
+}
 
 // Vulnerabilities and packages
 const total = (counts: ScanCounts) => SEVERITIES.reduce((sum, sev) => sum + counts[sev], 0);
@@ -1106,9 +1117,20 @@ async function copy(text: string) {
         color: var(--dk-color-status-active);
     }
 
+    /* Something needs attention: a dot, no fill; the card stays plain */
     &--bad {
-        background: color-mix(in srgb, var(--dk-color-status-exited) 16%, transparent);
+        padding-left: 0;
+        background: none;
         color: var(--dk-color-status-exited);
+
+        &::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            margin-right: 2px;
+            border-radius: 50%;
+            background: currentcolor;
+        }
     }
 
     &--new {
@@ -1122,13 +1144,28 @@ async function copy(text: string) {
     }
 }
 
-/* UpdateCell as a chip, in its own colour */
+/* UpdateCell as a chip, in its own colour; a dot when there is something to do */
 .image-upd-chip {
     padding: 0 8px;
     border-radius: var(--dk-radius-pill);
     background: color-mix(in srgb, currentcolor 14%, transparent);
     line-height: 1.7;
     white-space: nowrap;
+
+    &.upd-cell--newer,
+    &.upd-cell--update {
+        padding-left: 0;
+        background: none;
+
+        &::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            margin-right: 2px;
+            border-radius: 50%;
+            background: currentcolor;
+        }
+    }
 }
 
 .image-card__text {
@@ -1165,7 +1202,8 @@ async function copy(text: string) {
 }
 
 .image-big__new {
-    color: var(--dk-color-accent-text);
+    text-decoration: underline 2px var(--dk-color-accent);
+    text-underline-offset: 5px;
 }
 
 /* Severity tiles */
