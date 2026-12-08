@@ -31,6 +31,8 @@ const ups = stack => read("docker-calls.log").split("\n").filter(l => l.startsWi
   const sigBefore = (await agent("signatureStatus")).status ?? { settings: { enabled: false }, rules: [] };
   await agent("setScanSetting", "enabled", false);
   await agent("setSignatureSetting", "enabled", false);
+  // Rules left by the signatures suite: a more specific one would win over this suite's
+  for (const old of sigBefore.rules ?? []) { await agent("deleteSignatureRule", old.id); }
 
   // The settings page: off by default; the parts need their checks
   await p.reload(); await p.waitForSelector("#enf-enabled", { timeout: 10000 });
@@ -176,6 +178,7 @@ const ups = stack => read("docker-calls.log").split("\n").filter(l => l.startsWi
   // Put back what the other suites had
   await agent("deleteStack", "enfnew");
   await agent("deleteSignatureRule", ruleId);
+  for (const old of sigBefore.rules ?? []) { await agent("saveSignatureRule", old); }
   await agent("setScanSetting", "enabled", scanBefore.enabled === true);
   await agent("setSignatureSetting", "enabled", sigBefore.settings.enabled === true);
 
