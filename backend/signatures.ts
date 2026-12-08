@@ -635,6 +635,7 @@ export async function readBundles(client: RepoClient, digest: string, kind: "sig
             }
             const res = await client.request(`blobs/${layer}`, "GET", "*/*");
             if (!res.ok) {
+                log.warn("signatures", `Bundle ${ref.digest} of ${digest}: the registry answered ${res.status} for its blob`);
                 continue;
             }
             const bundle = await res.json() as {
@@ -655,7 +656,7 @@ export async function readBundles(client: RepoClient, digest: string, kind: "sig
                 keyed: !raw && !!material?.publicKey,
                 statement });
         } catch (e) {
-            // Try the next one
+            log.warn("signatures", `Bundle ${ref.digest} of ${digest} couldn't be read: ${e instanceof Error ? e.message : e}`);
         }
     }
     return found;
@@ -1060,7 +1061,13 @@ export class SignatureChecker {
                         // and its keyless verify also accepts an attestation
                         // bundle (a build provenance) as a signature: only a
                         // signature bundle with a certificate counts
-                        const identity = row.format === "bundle" ? await bundleIdentity(client, image.digest).catch(() => null) : null;
+                        const identity = row.format === "bundle" ? await bundleIdentity(client, image.digest).catch((e) => {
+                            log.warn("signatures", `${image.ref}: signature bundles couldn't be read: ${e instanceof Error ? e.message : e}`);
+                            return null;
+                        }) : null;
+                        if (identity && !identity.signer && !identity.keyOnly) {
+                            log.warn("signatures", `${image.ref}: no signature bundle with a certificate or a key could be read`);
+                        }
                         if (identity?.keyOnly) {
                             row.status = "invalid";
                             row.signer = "";
