@@ -230,3 +230,33 @@ export function updateDetail(info: ImageUpdateInfo, t: (key: string, args?: unkn
     }
     return lines;
 }
+
+/** One vulnerability of an update comparison (backend/update-compare.ts) */
+export interface CompareFinding {
+    id: string;
+    severity: "critical" | "high" | "medium" | "low" | "unknown";
+    pkg: string;
+    title: string;
+    url: string;
+    cvss: number;
+}
+
+export interface UpdateCompare {
+    /** The newer image, repo:tag */
+    target: string;
+    digest: string;
+    comparedAt: string;
+    fixed: CompareFinding[];
+    added: CompareFinding[];
+    fixedCounts: Record<CompareFinding["severity"], number>;
+    addedCounts: Record<CompareFinding["severity"], number>;
+    downloadBytes: number | null;
+    totalBytes: number | null;
+}
+
+export interface CompareState {
+    running: boolean;
+    error: string;
+    target: string | null;
+    result: UpdateCompare | null;
+}

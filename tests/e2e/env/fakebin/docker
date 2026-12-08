@@ -71,7 +71,7 @@ elif [[ "$1" == "volume" ]]; then
 elif [[ "$1" == "system" && "$2" == "df" ]]; then
   python3 $E2E_WORK/fakevol.py df; exit $?
 elif [[ "$1" == "run" ]]; then
-  if [[ " $* " == *" --image-src docker "* ]]; then python3 $E2E_WORK/fakescan.py "$@"; exit $?; fi
+  if [[ " $* " == *" --image-src docker "* || " $* " == *" --image-src remote "* ]]; then python3 $E2E_WORK/fakescan.py "$@"; exit $?; fi
   if [[ ( " $* " == *" verify "* || " $* " == *" verify-attestation "* ) && " $* " == *"cosign"* ]]; then python3 $E2E_WORK/fakecosign.py "$@"; exit $?; fi
   if [[ " $* " == *":/v "* || " $* " == *":/v:ro "* ]]; then python3 $E2E_WORK/fakevolrun.py "$@"; exit $?; fi
   if [[ " $* " == *" --mount "* ]]; then python3 $E2E_WORK/fakemount.py "$@"; exit $?; fi

@@ -101,6 +101,7 @@ declare module 'vue' {
     ThreatTags: typeof import('./src/components/scans/ThreatTags.vue')['default']
     TwoFADialog: typeof import('./src/components/TwoFADialog.vue')['default']
     UpdateCell: typeof import('./src/components/images/UpdateCell.vue')['default']
+    UpdateCompare: typeof import('./src/components/images/UpdateCompare.vue')['default']
     UpdateDialog: typeof import('./src/components/stack/UpdateDialog.vue')['default']
     UpdateMenu: typeof import('./src/components/images/UpdateMenu.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']

@@ -84,7 +84,7 @@ const TAGS_PER_PAGE = 1000;
 const CONCURRENCY = 3;
 const TIMEOUT = 15_000;
 
-const MANIFEST_TYPES = [
+export const MANIFEST_TYPES = [
     "application/vnd.oci.image.index.v1+json",
     "application/vnd.docker.distribution.manifest.list.v2+json",
     "application/vnd.oci.image.manifest.v1+json",

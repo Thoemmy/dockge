@@ -136,7 +136,7 @@ http.createServer((req, res) => {
     return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
       layers: [ { mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json", digest: BLOB_OF[m[3]], size: 100 } ] }));
   }
-  if (m[2] === "blobs") {
+  if (m[2] === "blobs" && m[3] !== "sha256:" + "c1".repeat(32)) {
     if (!Object.values(BLOB_OF).includes(m[3])) { res.statusCode = 404; return res.end(); }
     res.setHeader("content-type", "application/vnd.dev.sigstore.bundle.v0.3+json");
     return res.end(JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
@@ -163,6 +163,31 @@ http.createServer((req, res) => {
     if (!SIG_TAGS.has(sig[1]) || require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-nosig"))) { res.statusCode = 404; return res.end(); }
     res.setHeader("docker-content-digest", "sha256:" + "c".repeat(64));
     return res.end();
+  }
+  // kontama 1.6.0 for the update comparison: an index for two platforms,
+  // amd64's manifest with three layers, and its config. The first two layers
+  // are fakeimg.py's (111…, 222…), so only the third is to download.
+  const KONTAMA_INDEX = { schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json", manifests: [
+    { mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "a1".repeat(32), size: 500, platform: { os: "linux", architecture: "arm64", variant: "v8" } },
+    { mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "a2".repeat(32), size: 500, platform: { os: "linux", architecture: "amd64" } },
+    { mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "a3".repeat(32), size: 500, platform: { os: "unknown", architecture: "unknown" } } ] };
+  const KONTAMA_CONFIG = "sha256:" + "c1".repeat(32);
+  if (req.method === "GET" && m[1] === "kontama" && m[2] === "manifests" && m[3] === "1.6.0") {
+    fs_log("manifest kontama 1.6.0");
+    res.setHeader("docker-content-digest", "sha256:" + "a0".repeat(32));
+    res.setHeader("content-type", KONTAMA_INDEX.mediaType);
+    return res.end(JSON.stringify(KONTAMA_INDEX));
+  }
+  if (m[1] === "kontama" && m[2] === "manifests" && m[3] === KONTAMA_INDEX.manifests[1].digest) {
+    fs_log("manifest kontama amd64");
+    res.setHeader("content-type", "application/vnd.oci.image.manifest.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
+      config: { mediaType: "application/vnd.oci.image.config.v1+json", digest: KONTAMA_CONFIG, size: 1000 },
+      layers: [ 30e6, 20e6, 12.5e6 ].map((size, i) => ({ mediaType: "application/vnd.oci.image.layer.v1.tar+gzip", digest: "sha256:" + String(i + 5).repeat(64), size })) }));
+  }
+  if (m[1] === "kontama" && m[2] === "blobs" && m[3] === KONTAMA_CONFIG) {
+    res.setHeader("content-type", "application/vnd.oci.image.config.v1+json");
+    return res.end(JSON.stringify({ architecture: "amd64", os: "linux", rootfs: { type: "layers", diff_ids: [ "sha256:" + "1".repeat(64), "sha256:" + "2".repeat(64), "sha256:" + "4".repeat(64) ] } }));
   }
   res.setHeader("docker-content-digest", digestOf(m[1]));
   res.end();

@@ -331,6 +331,43 @@ async function runTrivy(target: string, trivyImage: string): Promise<string> {
 }
 
 /**
+ * Run Trivy for an image in a registry, without pulling it into the engine
+ * @param ref Image reference, repo:tag
+ * @param platform os/arch[/variant] to scan, "" for Trivy's choice
+ * @param trivyImage Trivy image to run
+ * @param creds Login for the registry, or undefined for anonymous access
+ * @param insecure The registry speaks plain HTTP
+ * @returns Trivy's JSON report
+ */
+export async function runTrivyRemote(ref: string, platform: string, trivyImage: string, creds?: { username: string; password: string }, insecure = false): Promise<string> {
+    // The login goes in by name only (-e NAME), so it doesn't show in the process list
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    const login: string[] = [];
+    if (creds) {
+        env.TRIVY_USERNAME = creds.username;
+        env.TRIVY_PASSWORD = creds.password;
+        login.push("-e", "TRIVY_USERNAME", "-e", "TRIVY_PASSWORD");
+    }
+    const res = await childProcessAsync.spawn("docker", [
+        "run", "--rm",
+        "-v", `${CACHE_VOLUME}:/root/.cache/`,
+        "-e", "TRIVY_NO_PROGRESS=true",
+        ...login,
+        trivyImage,
+        "image", "--quiet", "--format", "json", "--scanners", "vuln", "--image-src", "remote",
+        ...(platform ? [ "--platform", platform ] : []),
+        ...(insecure ? [ "--insecure" ] : []),
+        ref,
+    ], {
+        env,
+        encoding: "utf-8",
+        maxBuffer: 256 * 1024 * 1024,
+        timeout: SCAN_TIMEOUT,
+    });
+    return res.stdout?.toString() ?? "";
+}
+
+/**
  * The tagged images of this host
  * @returns Image ID and a name per image, and every repo:tag (normalized) to its ID
  */
@@ -394,6 +431,8 @@ export class VulnScanner {
     protected errors = new Map<string, string>();
     protected running: Promise<void> | null = null;
     protected timer: NodeJS.Timeout | null = null;
+    /** Trivy runs one at a time: its database in the cache volume is locked while one runs */
+    protected trivyLock: Promise<unknown> = Promise.resolve();
 
     constructor(protected server: KontamaServer) {
         VulnScanner.instance = this;
@@ -553,6 +592,28 @@ export class VulnScanner {
     }
 
     /**
+     * Run something that starts Trivy, after any Trivy run before it
+     * @param fn What to run
+     * @returns Its result
+     */
+    withTrivy<T>(fn: () => Promise<T>): Promise<T> {
+        const run = this.trivyLock.then(fn, fn);
+        this.trivyLock = run.catch(() => undefined);
+        return run;
+    }
+
+    /**
+     * Scan one image now, outside the queue, and store the result
+     * @param id Image ID
+     * @param ref Name to show (repo:tag), or the ID
+     */
+    async scanNow(id: string, ref: string) {
+        await this.requireEnabled();
+        await this.scanOne(id, ref);
+        this.errors.delete(id);
+    }
+
+    /**
      * Scan one image and store the result
      * @param id Image ID
      * @param ref Name to show (repo:tag), or the ID
@@ -560,7 +621,7 @@ export class VulnScanner {
     protected async scanOne(id: string, ref: string) {
         const { image } = await scanSettings();
         const started = Date.now();
-        const raw = await runTrivy(id, image);
+        const raw = await this.withTrivy(() => runTrivy(id, image));
         const report = parseTrivyReport(raw);
         const packages = parsePackages(JSON.parse(raw));
         const row = {
@@ -792,7 +853,7 @@ export class VulnScanner {
  * @param e Error from running the container
  * @returns Message
  */
-function scanError(e: unknown): string {
+export function scanError(e: unknown): string {
     const err = e as { stderr?: unknown; killed?: boolean; signal?: string | null; message?: string };
     if (err?.killed || err?.signal) {
         return "the scan took too long";

@@ -44,11 +44,20 @@
                             {{ currentTag }}<template v-if="image.updateInfo?.newerTag"> → <span class="image-big__new">{{ image.updateInfo.newerTag }}</span></template>
                         </div>
                         <p v-for="line in updateLines" :key="line" class="image-card__text">{{ line }}</p>
+                        <UpdateCompare
+                            v-if="canCompare"
+                            v-model:open="compareOpen"
+                            :endpoint="endpoint"
+                            :image-id="image.id"
+                            :current-tag="currentTag"
+                            :check-key="compareKey"
+                            @state="compare = $event"
+                        />
                         <p v-if="!image.updateInfo" class="image-card__text">{{ image.tags.length > 0 ? $t("imageUpdateNotChecked") : $t("imageUpdateNoTag") }}</p>
                         <p v-if="image.updateInfo?.needsLogin" class="image-card__text"><router-link :to="registriesLink" class="image-page__link">{{ $t("registries") }} ›</router-link></p>
                         <p v-if="oci.releases" class="image-card__text"><a :href="oci.releases" target="_blank" rel="noopener noreferrer" class="image-page__link image-update__notes">{{ $t("imageReleaseNotes") }} ↗</a></p>
                         <template v-if="updatesCheckedAt || !image.updateInfo" #when>{{ updatesCheckedAt ? $t("imageCheckedAgo", [ ago(updatesCheckedAt) ]) : $t("updatesNotChecked") }}</template>
-                        <template v-if="repoImages.length > 1 || image.updateInfo?.newerTag" #link><a href="#image-versions" @click.prevent="scrollTo('image-versions')">{{ $t("imageVersionsLink") }} ›</a></template>
+                        <template v-if="canCompare && compare?.result" #link><button type="button" class="image-update__compare" @click="compareOpen = true">{{ $t("updCompareLink") }} ›</button></template>
                     </StatusCard>
 
                     <!-- Vulnerabilities -->
@@ -499,6 +508,7 @@ import DkMenuItem from "../components/ui/DkMenuItem.vue";
 import DkModal from "../components/ui/DkModal.vue";
 import StatusCard from "../components/images/StatusCard.vue";
 import UpdateMenu from "../components/images/UpdateMenu.vue";
+import UpdateCompare from "../components/images/UpdateCompare.vue";
 import PageTabs from "../components/PageTabs.vue";
 import { hostFromRoute } from "../components/HostPicker.vue";
 import VulnBadges from "../components/scans/VulnBadges.vue";
@@ -512,7 +522,7 @@ import SbomMenu from "../components/scans/SbomMenu.vue";
 import { SEVERITIES, findingSource } from "../components/scans/scans";
 import type { ImageScan, ScanCounts, ScanStatus, ScanSummary } from "../components/scans/scans";
 import { imageLink, ociInfo, repoOf, shortId, tagOf, updateDetail } from "../components/images/images";
-import type { ImageDetails, ImageInfo } from "../components/images/images";
+import type { CompareState, ImageDetails, ImageInfo } from "../components/images/images";
 import { ago, stackLink } from "../components/volumes/volumes";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
 
@@ -753,22 +763,14 @@ const shortName = (name: string) => name.includes(".") && name.split("/")[0].inc
 /** A source URL without https://github.com/ */
 const shortRepo = (url: string) => url.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/^https?:\/\//, "");
 
-/**
- * Scroll a card into view
- * @param elementId Its id
- */
-function scrollTo(elementId: string) {
-    const el = document.getElementById(elementId);
-    if (!el) {
-        return;
-    }
-    el.scrollIntoView({ behavior: "smooth",
-        block: "center" });
-    // Show which card is meant, also when it was already in view
-    el.classList.remove("image-flash");
-    void el.offsetWidth;
-    el.classList.add("image-flash");
-}
+// What the update fixes: only with scans on, and when something newer is out
+const canCompare = computed(() => scansOn.value && (!!image.value?.updateInfo?.newerTag || image.value?.updateInfo?.status === "update"));
+const compareKey = computed(() => {
+    const info = image.value?.updateInfo;
+    return info ? `${info.ref} ${info.status} ${info.newerTag ?? ""}` : "";
+});
+const compare = ref<CompareState | null>(null);
+const compareOpen = ref(false);
 
 // Vulnerabilities and packages
 const total = (counts: ScanCounts) => SEVERITIES.reduce((sum, sev) => sum + counts[sev], 0);
@@ -1150,18 +1152,6 @@ async function copy(text: string) {
 
 .image-big__new {
     color: var(--dk-color-accent-text);
-}
-
-/* A card a link pointed to */
-.image-flash {
-    animation: image-flash 1.4s ease-out;
-}
-
-@keyframes image-flash {
-    0%, 30% {
-        border-color: var(--dk-color-accent);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--dk-color-accent) 35%, transparent);
-    }
 }
 
 /* Severity tiles */

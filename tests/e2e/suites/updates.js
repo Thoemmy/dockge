@@ -135,7 +135,8 @@ fs.rmSync(REG_CALLS, { force: true });
   await p.waitForSelector(".Vue-Toastification__toast:has-text(\"isn't written out\")", { timeout: 15000 }).catch(() => {});
   check("retag: not in the stack says so", await p.locator(".Vue-Toastification__toast", { hasText: "isn't written out" }).count() > 0);
 
-  // Image page
+  // Image page, with scans on for the update comparison
+  await agent(p, "setScanSetting", "enabled", true);
   await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1"));
   await p.waitForSelector(".image-page__title", { timeout: 15000 });
   await p.waitForSelector("#image-update .image-big__new", { timeout: 10000 }).catch(() => {});
@@ -143,8 +144,46 @@ fs.rmSync(REG_CALLS, { force: true });
   check("image page: update card with the newer version and its menu", upd.includes("1.5.0") && upd.includes("1.6.0") && await p.locator("#image-update .image-update-menu").count() === 1, upd);
   check("image page: update chip in the accent colour", await p.locator("#image-update .image-upd-chip.upd-cell--newer").count() === 1
     && await p.evaluate(() => getComputedStyle(document.querySelector("#image-update .image-upd-chip")).color !== getComputedStyle(document.querySelector("#image-update .status-card__when")).color));
-  await p.click("#image-update .status-card__link a");
-  check("versions link: the versions card lights up", await p.locator("#image-versions.image-flash").count() === 1 && (await p.innerText("#image-versions")).includes("1.6.0"), await p.innerText("#image-versions").catch(() => ""));
+  check("compare: no link before comparing", await p.locator("#image-update .image-update__compare").count() === 0);
+
+  // What the update fixes: 1.6.0 scanned from the registry, compared with 1.5.0
+  const SCAN_CALLS = path.join(S, "scan-calls.log");
+  fs.rmSync(SCAN_CALLS, { force: true });
+  await p.click("#image-compare");
+  await p.waitForSelector("#image-update .upd-compare__running", { timeout: 5000 }).catch(() => {});
+  check("compare: says it runs", await p.locator("#image-update .upd-compare__running").count() === 1);
+  await p.waitForSelector("#image-update .upd-compare__summary", { timeout: 20000 }).catch(() => {});
+  const summary = (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).replace(/\s+/g, " ");
+  check("compare: fixes 4 (2 critical), 1 new", summary.includes("Fixes 4 (2 critical)") && summary.includes("1 new"), summary);
+  const size = await p.locator("#image-update .upd-compare__size").innerText().catch(() => "");
+  check("compare: download size of the new layer only", size.includes("12.5 MB") && size.includes("62.5 MB"), size);
+  const calls = read(SCAN_CALLS).split("\n").filter(Boolean);
+  const remote = calls.find(l => l.includes("--image-src remote")) ?? "";
+  check("compare: scanned from the registry for this platform", remote.endsWith("localhost:5055/kontama:1.6.0") && remote.includes("--platform linux/amd64") && remote.includes("--insecure") && !remote.includes("docker.sock"), calls);
+  check("compare: the local image scanned first", calls.some(l => l.includes("--image-src docker") && l.endsWith("sha256:upd1")), calls);
+  check("compare: manifest and platform read", read(REG_CALLS).includes("manifest kontama 1.6.0") && read(REG_CALLS).includes("manifest kontama amd64"));
+  await p.locator("#image-update").screenshot({ path: path.join(S, "updates-compare-card.png") });
+  await p.click("#image-update .image-update__compare");
+  await p.waitForSelector(".upd-compare__dialog", { timeout: 5000 }).catch(() => {});
+  const fixedList = await p.locator(".upd-compare__part--fixed").innerText().catch(() => "");
+  const addedList = await p.locator(".upd-compare__part--added").innerText().catch(() => "");
+  check("compare dialog: fixed CVEs, critical first", fixedList.includes("(4)") && fixedList.indexOf("CVE-2026-200") > 0 && /Critical[\s\S]*CVE-2026-200[12][\s\S]*Critical/.test(fixedList) && !fixedList.includes("CVE-2026-2003"), fixedList);
+  check("compare dialog: the new one", addedList.includes("CVE-2026-2006") && addedList.includes("musl") && !addedList.includes("CVE-2026-2003"), addedList);
+  await p.screenshot({ path: path.join(S, "updates-compare.png") });
+  await p.keyboard.press("Escape");
+  // Again: the same digest is not scanned twice
+  const before = read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length;
+  await p.reload(); await p.waitForSelector("#image-update .upd-compare__summary", { timeout: 15000 }).catch(() => {});
+  check("compare: kept after reload", (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).includes("Fixes 4"));
+  await p.click("#image-update .image-update__compare");
+  await p.click("#image-compare-again");
+  await p.waitForTimeout(2500);
+  check("compare again: same digest, no new remote scan", read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length === before);
+  await p.keyboard.press("Escape");
+  await agent(p, "setScanSetting", "enabled", false);
+  await p.reload(); await p.waitForSelector(".image-page__title");
+  await p.waitForTimeout(500);
+  check("compare: hidden with scans off", await p.locator("#image-compare, #image-update .upd-compare").count() === 0);
 
   // Phone
   const m = await login({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, "/images");
