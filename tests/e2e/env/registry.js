@@ -159,7 +159,8 @@ http.createServer((req, res) => {
   }
   const sig = m[3].match(/^sha256-([a-f0-9]{64})\.sig$/);
   if (sig) {
-    if (!SIG_TAGS.has(sig[1])) { res.statusCode = 404; return res.end(); }
+    // registry-nosig hides the .sig tags: an image with only a provenance, like many built with actions/attest
+    if (!SIG_TAGS.has(sig[1]) || require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-nosig"))) { res.statusCode = 404; return res.end(); }
     res.setHeader("docker-content-digest", "sha256:" + "c".repeat(64));
     return res.end();
   }

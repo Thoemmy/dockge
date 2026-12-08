@@ -99,6 +99,11 @@ export interface SignatureRule {
      */
     provIdentity?: string;
     provIssuer?: string;
+    /**
+     * keyless, optional: a verified build provenance alone doesn't do, the
+     * image must be signed (for projects that sign their releases only)
+     */
+    requireSignature?: boolean;
     /** Optional name to show */
     note: string;
 }
@@ -119,6 +124,14 @@ export interface ImageSignature {
     checkedAt: string;
     /** Build provenance, null when none was found */
     provenance: ImageProvenance | null;
+    /**
+     * Not signed, but the build provenance is verified with the signer of a
+     * keyless rule that doesn't require a signature: that proves where the
+     * image was built as firmly as a keyless signature from the same CI would.
+     * Never for key rules: their key stays out of CI, and a provenance from a
+     * taken-over CI must not stand in for it.
+     */
+    attested: boolean;
 }
 
 /** Who built an image, from an SLSA provenance attestation */
@@ -289,6 +302,9 @@ export function validateRule(input: unknown): SignatureRule {
         }
         rule.identity = identity;
         rule.issuer = issuer;
+        if (r.requireSignature === true) {
+            rule.requireSignature = true;
+        }
     } else {
         const key = typeof r.publicKey === "string" ? r.publicKey.trim() : "";
         if (key.length > 5000 || !/^-----BEGIN PUBLIC KEY-----\s[A-Za-z0-9+/=\s]+-----END PUBLIC KEY-----$/.test(key)) {
@@ -874,7 +890,21 @@ function signatureOf(row: Record<string, unknown>): ImageSignature {
         message: String(row.message ?? ""),
         checkedAt: String(row.checked_at ?? ""),
         provenance: provenanceOf(row),
+        attested: false,
     };
+}
+
+/**
+ * Whether an unsigned image counts as attested under the rules as they are now
+ * (see ImageSignature.attested)
+ * @param sig Signature
+ * @param rules Trust rules
+ * @returns The signature, attested set
+ */
+function withAttested(sig: ImageSignature, rules: SignatureRule[]): ImageSignature {
+    const rule = sig.rule ? rules.find(r => normalizePattern(r.pattern) === normalizePattern(sig.rule)) : undefined;
+    sig.attested = sig.status === "unsigned" && rule?.kind === "keyless" && !rule.requireSignature && sig.provenance?.status === "verified";
+    return sig;
 }
 
 /**
@@ -1145,7 +1175,8 @@ export class SignatureChecker {
     /** @returns The latest check of each image, by image ID */
     async summaries(): Promise<Map<string, ImageSignature>> {
         const rows = await R.knex("image_signature").select();
-        return new Map(rows.map((row: Record<string, unknown>) => [ String(row.image_id), signatureOf(row) ]));
+        const rules = await signatureRules();
+        return new Map(rows.map((row: Record<string, unknown>) => [ String(row.image_id), withAttested(signatureOf(row), rules) ]));
     }
 
     /**
@@ -1155,7 +1186,7 @@ export class SignatureChecker {
      */
     async imageSignature(id: string): Promise<ImageSignature | null> {
         const row = await R.knex("image_signature").where("image_id", id).first();
-        return row ? signatureOf(row) : null;
+        return row ? withAttested(signatureOf(row), await signatureRules()) : null;
     }
 }
 
