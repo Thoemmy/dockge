@@ -1197,6 +1197,7 @@
     "imageUpdateNotChecked": "Noch nicht geprüft. Prüfe es, um es mit der Registry zu vergleichen.",
     "imageUpdateNoTag": "Kein Tag, also nichts zum Vergleichen.",
     "imageReleaseNotes": "Release-Notes",
+    "stackImageNotPulled": "Noch nicht geladen",
     "pinFind": "Version finden",
     "pinSearching": "Suche den Versions-Tag dieses Images …",
     "pinSameAs": "Dasselbe Image wie {tag}",

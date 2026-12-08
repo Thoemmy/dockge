@@ -1197,6 +1197,7 @@
     "imageUpdateNotChecked": "Not checked yet. Check to compare it with its registry.",
     "imageUpdateNoTag": "No tag, so there is nothing to compare with.",
     "imageReleaseNotes": "Release notes",
+    "stackImageNotPulled": "Not pulled yet",
     "pinFind": "Find its version",
     "pinSearching": "Looking for the version tag of this image …",
     "pinSameAs": "Same image as {tag}",

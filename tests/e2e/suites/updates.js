@@ -240,6 +240,20 @@ fs.rmSync(REG_CALLS, { force: true });
   check("pin: the stack editor has the version written", pinned.includes("image: localhost:5055/pinapp:2.1.1"), pinned);
   check("pin: a version tag offers no search", await (async () => { await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1")); await p.waitForSelector(".image-page__title"); await p.waitForTimeout(500); return await p.locator("#image-find-version").count() === 0; })());
 
+  // The stack's details list its images, linked to their pages
+  await p.goto(BASE + "/compose/updtest");
+  await p.waitForSelector(".stack-images__ref[href]", { timeout: 15000 }).catch(() => {});
+  const imgRows = await p.locator(".stack-images__row").allInnerTexts();
+  check("stack details: one row per image, with both services and the newer version", imgRows.length === 1 && /app, other/.test(imgRows[0]) && imgRows[0].includes("1.6.0"), imgRows);
+  check("stack details: the image links to its page", (await p.locator(".stack-images__ref").first().getAttribute("href") ?? "").includes("/images/sha256%3Aupd1"));
+  await p.locator(".stack-images__ref").first().click();
+  await p.waitForSelector(".image-page__facts", { timeout: 10000 }).catch(() => {});
+  check("stack details: the link opens the image page", (await p.innerText(".image-page__title").catch(() => "")).includes("kontama:1.5.0"), [ p.url(), await p.innerText(".image-page__title").catch(e => e.message.slice(0, 200)) ]);
+
+  await p.goto(BASE + "/compose/nextcloud");
+  await p.waitForSelector(".stack-images__ref[href]", { timeout: 15000 }).catch(() => {});
+  await p.locator("section[aria-labelledby=stack-details-title]").screenshot({ path: path.join(S, "updates-stack-images.png") }).catch(() => {});
+
   fs.rmSync(STACK, { recursive: true, force: true });
   fs.rmSync(PINSTACK, { recursive: true, force: true });
   check("no page errors", errors.length === 0, errors);
