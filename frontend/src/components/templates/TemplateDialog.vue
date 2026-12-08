@@ -38,7 +38,7 @@
                     <p id="template-stack-hint" class="template-hint" :class="{ 'template-hint--error': nameProblem }">{{ nameProblem || $t("stackNameHint") }}</p>
                 </div>
                 <div v-if="hosts.length > 1">
-                    <label for="template-host" class="form-label">{{ $t("houtamaAgent") }}</label>
+                    <label for="template-host" class="form-label">{{ $t("kontamaAgent") }}</label>
                     <select id="template-host" v-model="endpoint" class="form-select">
                         <option v-for="host in hosts" :key="host.endpoint" :value="host.endpoint" :disabled="!host.online">{{ host.name }}</option>
                     </select>

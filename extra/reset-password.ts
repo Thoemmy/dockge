@@ -2,19 +2,19 @@ import { Database } from "../backend/database";
 import { R } from "redbean-node";
 import readline from "readline";
 import { User } from "../backend/models/user";
-import { HoutamaServer } from "../backend/houtama-server";
+import { KontamaServer } from "../backend/kontama-server";
 import { log } from "../backend/log";
 import { io } from "socket.io-client";
 import { BaseRes } from "../common/util-common";
 
-console.log("== Houtama Reset Password Tool ==");
+console.log("== Kontama Reset Password Tool ==");
 
 const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
 });
 
-const server = new HoutamaServer();
+const server = new KontamaServer();
 
 export const main = async () => {
     // Check if

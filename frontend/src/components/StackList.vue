@@ -116,9 +116,9 @@ export default {
             });
 
             stacks.sort((a, b) => {
-                // stacks managed by Houtama first
-                if (a.isManagedByHoutama !== b.isManagedByHoutama) {
-                    return a.isManagedByHoutama ? -1 : 1;
+                // stacks managed by Kontama first
+                if (a.isManagedByKontama !== b.isManagedByKontama) {
+                    return a.isManagedByKontama ? -1 : 1;
                 }
                 const order = (stack) => {
                     const index = STATUS_ORDER.indexOf(stack.status);

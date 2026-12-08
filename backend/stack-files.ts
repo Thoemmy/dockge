@@ -13,7 +13,7 @@ import path from "path";
 import yaml from "yaml";
 import dotenv from "dotenv";
 import childProcessAsync from "promisify-child-process";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { ValidationError } from "./util-server";
 import { listVolumes, mountsOfContainers, MountStatus, MountUser } from "./volumes";
 import { log } from "./log";
@@ -61,7 +61,7 @@ export interface FileListing {
 }
 
 export interface ExternalMount extends ComposeMount {
-    /** Houtama can see the path (it may run in a container that doesn't) */
+    /** Kontama can see the path (it may run in a container that doesn't) */
     visible: boolean;
     type: "dir" | "file" | "missing";
 }
@@ -102,7 +102,7 @@ function isInside(child: string, parent: string): boolean {
  * @param stackName Stack
  * @returns Absolute path
  */
-function stackDir(server: HoutamaServer, stackName: unknown): string {
+function stackDir(server: KontamaServer, stackName: unknown): string {
     if (typeof stackName !== "string" || !STACK_NAME.test(stackName)) {
         throw new ValidationError("Invalid stack name");
     }
@@ -348,7 +348,7 @@ async function resolveInside(root: string, rel: unknown): Promise<string> {
  * @param root "" for the stack folder, else a host folder the compose file mounts
  * @returns Listing
  */
-export async function listStackFiles(server: HoutamaServer, stackName: unknown, rel: unknown, root: unknown = ""): Promise<FileListing> {
+export async function listStackFiles(server: KontamaServer, stackName: unknown, rel: unknown, root: unknown = ""): Promise<FileListing> {
     const dir = stackDir(server, stackName);
     const [{ mounts, used }, containers ] = await Promise.all([
         composePaths(dir),
@@ -356,7 +356,7 @@ export async function listStackFiles(server: HoutamaServer, stackName: unknown, 
     ]);
     const base = checkRoot(dir, mounts, typeof root === "string" ? root : "");
     if (base !== dir && !fs.existsSync(base)) {
-        // Houtama runs in a container that doesn't mount it: ask Docker
+        // Kontama runs in a container that doesn't mount it: ask Docker
         return listThroughDocker(base, rel ?? "");
     }
     const folder = await resolveInside(base, rel ?? "");
@@ -369,7 +369,7 @@ export async function listStackFiles(server: HoutamaServer, stackName: unknown, 
         throw new ValidationError("Invalid path");
     }
     const inStack = base === dir;
-    // Inside a mounted folder: the container's data, not Houtama's to delete
+    // Inside a mounted folder: the container's data, not Kontama's to delete
     const insideMount = !inStack || mounts.some(mount => isInside(folder, mount.source));
 
     const names = (await fsAsync.readdir(folder)).sort((a, b) => a.localeCompare(b)).slice(0, MAX_ENTRIES);
@@ -416,7 +416,7 @@ export async function listStackFiles(server: HoutamaServer, stackName: unknown, 
 }
 
 /**
- * List a host folder Houtama can't see itself, through a short-lived helper
+ * List a host folder Kontama can't see itself, through a short-lived helper
  * container that mounts it read-only. --mount (not -v) so that Docker
  * doesn't create the folder when it is missing.
  * @param source Host folder the stack mounts
@@ -505,7 +505,7 @@ async function listThroughDocker(source: string, rel: unknown): Promise<FileList
  * @param stackName Stack
  * @returns Mounts
  */
-export async function externalMounts(server: HoutamaServer, stackName: unknown): Promise<ExternalMount[]> {
+export async function externalMounts(server: KontamaServer, stackName: unknown): Promise<ExternalMount[]> {
     const dir = stackDir(server, stackName);
     const { mounts } = await composePaths(dir);
     const result: ExternalMount[] = [];
@@ -529,7 +529,7 @@ export async function externalMounts(server: HoutamaServer, stackName: unknown):
  * @param stackName Stack
  * @returns Volumes, in the order the file names them
  */
-export async function stackNamedVolumes(server: HoutamaServer, stackName: unknown): Promise<StackVolume[]> {
+export async function stackNamedVolumes(server: KontamaServer, stackName: unknown): Promise<StackVolume[]> {
     const dir = stackDir(server, stackName);
     const { config } = await readCompose(dir);
     const declared = (config.volumes && typeof config.volumes === "object" ? config.volumes : {}) as Record<string, unknown>;
@@ -609,7 +609,7 @@ export async function stackNamedVolumes(server: HoutamaServer, stackName: unknow
  * @param stackName Stack
  * @param rel Path, relative to the stack folder
  */
-export async function deleteStackPath(server: HoutamaServer, stackName: unknown, rel: unknown): Promise<void> {
+export async function deleteStackPath(server: KontamaServer, stackName: unknown, rel: unknown): Promise<void> {
     const dir = stackDir(server, stackName);
     const abs = await resolveInside(dir, rel);
     if (abs === dir) {
@@ -634,7 +634,7 @@ export async function deleteStackPath(server: HoutamaServer, stackName: unknown,
     } catch (e) {
         const code = (e as { code?: string })?.code;
         if (code === "EACCES" || code === "EPERM") {
-            throw new ValidationError(`Houtama may not delete ${entry.name}: some files belong to another user`);
+            throw new ValidationError(`Kontama may not delete ${entry.name}: some files belong to another user`);
         }
         throw e;
     }

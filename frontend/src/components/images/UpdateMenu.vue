@@ -63,7 +63,7 @@ interface Action {
     pull?: string;
 }
 
-/** Stacks Houtama manages that run this image */
+/** Stacks Kontama manages that run this image */
 const stacks = computed(() => [ ...new Set(props.image.users.map(user => user.project).filter(project =>
     project && Object.prototype.hasOwnProperty.call(root.completeStackList ?? {}, `${project}_${props.endpoint}`))) ]);
 

@@ -43,7 +43,7 @@
             </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard :title="$t('settingsHoutamaUpdates')">
+        <SettingsCard :title="$t('settingsKontamaUpdates')">
             <SettingsRow v-slot="{ labelId, hintId }" :label="$t('Show update if available')" :hint="$t('showUpdateHint')">
                 <DkSwitch :model-value="!!settings.checkUpdate" :labelledby="labelId" :describedby="hintId" :disabled="!settingsLoaded" @update:model-value="saveSetting('checkUpdate', $event)" />
             </SettingsRow>

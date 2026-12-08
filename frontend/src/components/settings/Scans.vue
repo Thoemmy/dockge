@@ -52,7 +52,7 @@
 
 <script setup lang="ts">
 /**
- * Settings → Vulnerability scans, per host: whether Houtama scans the
+ * Settings → Vulnerability scans, per host: whether Kontama scans the
  * images with Trivy, after updates and on a schedule, which Trivy image it
  * runs, the last full scan, and scan all now.
  */

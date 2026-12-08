@@ -5,12 +5,12 @@
                 <router-link to="/stacks" class="mobile-back">
                     <font-awesome-icon icon="chevron-left" aria-hidden="true" /> {{ $t("stacks") }}
                 </router-link>
-                <StackToolbar v-if="stack.isManagedByHoutama && !isEditMode && !processing" layout="menu" />
+                <StackToolbar v-if="stack.isManagedByKontama && !isEditMode && !processing" layout="menu" />
             </div>
 
             <StackHeader />
 
-            <template v-if="stack.isManagedByHoutama">
+            <template v-if="stack.isManagedByKontama">
                 <!-- Viewing: tabs -->
                 <template v-if="!isEditMode">
                     <StackTabs />
@@ -54,12 +54,12 @@
                 <StackEditor v-if="isEditMode" />
             </template>
 
-            <div v-if="!stack.isManagedByHoutama && !processing" class="dk-panel dk-panel__body">
+            <div v-if="!stack.isManagedByKontama && !processing" class="dk-panel dk-panel__body">
                 {{ $t("stackNotManagedByMsg") }}
             </div>
 
             <!-- Phones: the main actions, pinned at the bottom in place of the tab bar -->
-            <StackToolbar v-if="$root.isMobile && stack.isManagedByHoutama" layout="bar" class="action-bar" />
+            <StackToolbar v-if="$root.isMobile && stack.isManagedByKontama" layout="bar" class="action-bar" />
 
             <UpdateDialog v-model="showUpdateDialog" :stack-name="stack.name ?? ''" :volumes="updateVolumes" @confirm="runUpdate" />
 
@@ -417,7 +417,7 @@ export default {
                 name: this.$root.stackNameTemplate || "",
                 composeYAML,
                 composeENV,
-                isManagedByHoutama: true,
+                isManagedByKontama: true,
                 endpoint: this.$root.endpointTemplate || "",
             };
             this.$root.stackNameTemplate = "";
@@ -513,7 +513,7 @@ export default {
          * @returns {object[]} Commands, see components/palette/commands.ts
          */
         paletteCommands() {
-            if (!this.stack.isManagedByHoutama || this.processing) {
+            if (!this.stack.isManagedByKontama || this.processing) {
                 return [];
             }
 
@@ -661,7 +661,7 @@ export default {
                     // the image's tag is changed there, to review and deploy.
                     // Opened with ?update=1 (Images page): start the update.
                     const { edit, retag, tag, update } = this.$route.query;
-                    if ((edit !== undefined || update !== undefined) && this.stack.isManagedByHoutama) {
+                    if ((edit !== undefined || update !== undefined) && this.stack.isManagedByKontama) {
                         const query = { ...this.$route.query };
                         delete query.edit;
                         delete query.retag;

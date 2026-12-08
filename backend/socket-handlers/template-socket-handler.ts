@@ -1,11 +1,11 @@
 import { SocketHandler } from "../socket-handler.js";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { addCatalog, buildTemplate, BuildInput, catalogState, listTemplates, removeCatalog, selectCatalog, templateDetail } from "../templates";
 
-/** App templates: the main Houtama loads the catalog, the stack is created on any host from the editor */
+/** App templates: the main Kontama loads the catalog, the stack is created on any host from the editor */
 export class TemplateSocketHandler extends SocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer) {
+    create(socket : KontamaSocket, server : KontamaServer) {
         socket.on("templateList", async (fresh : unknown, callback : unknown) => {
             if (typeof fresh === "function") {
                 callback = fresh;

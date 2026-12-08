@@ -2,11 +2,11 @@
     <img src="./frontend/public/icon.svg" width="128" alt="" />
 </div>
 
-# Houtama
+# Kontama
 
 A self-hosted manager for Docker `compose.yaml` stacks: easy to use, reactive and file based.
 
-Houtama started as a fork of [Dockge](https://github.com/louislam/dockge) by Louis Lam and has grown its own look and features since.
+Kontama started as a fork of [Dockge](https://github.com/louislam/dockge) by Louis Lam and has grown its own look and features since.
 
 ## ⭐ Features
 
@@ -34,27 +34,27 @@ Requirements:
 Default stacks directory: `/opt/stacks`. Default port: 5001.
 
 ```bash
-# Create the directories for your stacks and for Houtama itself
-mkdir -p /opt/stacks /opt/houtama
-cd /opt/houtama
+# Create the directories for your stacks and for Kontama itself
+mkdir -p /opt/stacks /opt/kontama
+cd /opt/kontama
 
 # Download the compose.yaml
-curl https://raw.githubusercontent.com/Thoemmy/houtama/master/compose.yaml --output compose.yaml
+curl https://raw.githubusercontent.com/Thoemmy/kontama/master/compose.yaml --output compose.yaml
 
 # Start the server
 docker compose up -d
 ```
 
-Houtama is now running on http://localhost:5001
+Kontama is now running on http://localhost:5001
 
 ### compose.yaml
 
-To keep your stacks in another directory, change `HOUTAMA_STACKS_DIR` and the stacks volume.
+To keep your stacks in another directory, change `KONTAMA_STACKS_DIR` and the stacks volume.
 
 ```yaml
 services:
-  houtama:
-    image: ghcr.io/thoemmy/houtama:1
+  kontama:
+    image: ghcr.io/thoemmy/kontama:1
     restart: unless-stopped
     ports:
       # Host Port:Container Port
@@ -64,7 +64,7 @@ services:
       - ./data:/app/data
 
       # Private registries: log in under Settings → Registries; the logins are kept in ./data/docker.
-      # To use the logins of the host instead, share its auth file with Houtama:
+      # To use the logins of the host instead, share its auth file with Kontama:
       # - /root/.docker/:/root/.docker
 
       # Stacks Directory
@@ -74,8 +74,8 @@ services:
       # ❌ WRONG EXAMPLE: - /docker:/my-stacks (Both paths do not match)
       - /opt/stacks:/opt/stacks
     environment:
-      # Tell Houtama where your stacks directory is
-      - HOUTAMA_STACKS_DIR=/opt/stacks
+      # Tell Kontama where your stacks directory is
+      - KONTAMA_STACKS_DIR=/opt/stacks
       # Both PUID and PGID must be set for it to do anything
       # - PUID=1000 # Set the stack file/dir ownership to this user
       # - PGID=1000 # Set the stack file/dir ownership to this group
@@ -85,32 +85,35 @@ services:
 
 | Variable | Default | |
 |---|---|---|
-| `HOUTAMA_STACKS_DIR` | `/opt/stacks` | Where your stacks live |
-| `HOUTAMA_PORT` | `5001` | Port to listen on |
-| `HOUTAMA_HOSTNAME` | all | Address to listen on |
-| `HOUTAMA_DATA_DIR` | `./data/` | Database, backups and settings |
-| `HOUTAMA_ENABLE_CONSOLE` | `false` | Allow the console in the web UI |
-| `HOUTAMA_SSL_KEY`, `HOUTAMA_SSL_CERT`, `HOUTAMA_SSL_KEY_PASSPHRASE` | | Serve HTTPS |
+| `KONTAMA_STACKS_DIR` | `/opt/stacks` | Where your stacks live |
+| `KONTAMA_PORT` | `5001` | Port to listen on |
+| `KONTAMA_HOSTNAME` | all | Address to listen on |
+| `KONTAMA_DATA_DIR` | `./data/` | Database, backups and settings |
+| `KONTAMA_ENABLE_CONSOLE` | `false` | Allow the console in the web UI |
+| `KONTAMA_SSL_KEY`, `KONTAMA_SSL_CERT`, `KONTAMA_SSL_KEY_PASSPHRASE` | | Serve HTTPS |
 
 ## Coming from Dockge
 
-Houtama keeps working with a Dockge setup:
+Kontama started as a fork of Dockge:
 
-- Change the image in your `compose.yaml` to `ghcr.io/thoemmy/houtama:1` and keep the same `data` folder: your database (`dockge.db`), settings and backups stay in use.
-- The `DOCKGE_*` environment variables still work; `HOUTAMA_*` is used first when both are set.
-- Links saved under `x-dockge` in your compose files keep showing.
+1. Stop the old container.
+2. In the `data` folder, rename the database to `kontama.db`: `dockge.db`, and its `-wal` and `-shm` files if there are any.
+3. In your `compose.yaml`, change the image to `ghcr.io/thoemmy/kontama:1` and rename the environment variables from `DOCKGE_*` to `KONTAMA_*`.
+4. Start it again. Settings, backups and stacks stay where they are.
+
+Links saved under `x-dockge` in your compose files keep showing.
 
 ## How to Update
 
 ```bash
-cd /opt/houtama
+cd /opt/kontama
 docker compose pull && docker compose up -d
 ```
 
 ## 🗣️ Community and Contribution
 
-- Bug reports: https://github.com/Thoemmy/houtama/issues
-- Questions and ideas: https://github.com/Thoemmy/houtama/discussions
+- Bug reports: https://github.com/Thoemmy/kontama/issues
+- Questions and ideas: https://github.com/Thoemmy/kontama/discussions
 - Translations: see the [translation guide](./frontend/src/lang/README.md)
 - Pull requests: please read the [guide](./CONTRIBUTING.md) first
 
@@ -122,13 +125,13 @@ Yes. Move your compose file into the stacks directory:
 
 1. Stop your stack
 2. Move your compose file into `/opt/stacks/<stackName>/compose.yaml`
-3. In Houtama, choose "Scan Stacks Folder" in the menu
+3. In Kontama, choose "Scan Stacks Folder" in the menu
 4. Your stack now shows in the list
 
-#### Can I install both Houtama and Portainer?
+#### Can I install both Kontama and Portainer?
 
 Yes, you can.
 
 ## Credits
 
-Houtama is based on [Dockge](https://github.com/louislam/dockge) by Louis Lam, released under the [MIT License](./LICENSE). It is built on [Compose V2](https://docs.docker.com/compose/migrate/).
+Kontama is based on [Dockge](https://github.com/louislam/dockge) by Louis Lam, released under the [MIT License](./LICENSE). It is built on [Compose V2](https://docs.docker.com/compose/migrate/).

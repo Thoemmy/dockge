@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { scanSettings, setScanSetting, VulnScanner } from "../scans";
 import { createSbomTicket, imagePackages, SBOM_FORMATS, searchPackages } from "../sbom";
@@ -11,7 +11,7 @@ import type { SbomFormat } from "../sbom";
  * its own scan settings)
  */
 export class ScanSocketHandler extends AgentSocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
+    create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket) {
 
         // Settings and queue
         agentSocket.on("scanStatus", async (callback) => {

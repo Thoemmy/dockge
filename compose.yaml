@@ -1,6 +1,6 @@
 services:
-  houtama:
-    image: ghcr.io/thoemmy/houtama:1
+  kontama:
+    image: ghcr.io/thoemmy/kontama:1
     restart: unless-stopped
     ports:
       # Host Port : Container Port
@@ -10,7 +10,7 @@ services:
       - ./data:/app/data
         
       # Private registries: log in under Settings → Registries; the logins are kept in ./data/docker.
-      # To use the logins of the host instead, share its auth file with Houtama:
+      # To use the logins of the host instead, share its auth file with Kontama:
       # - /root/.docker/:/root/.docker
 
       # Stacks Directory
@@ -19,5 +19,5 @@ services:
       # ⚠️ 2. Left Stacks Path === Right Stacks Path (MUST)
       - /opt/stacks:/opt/stacks
     environment:
-      # Tell Houtama where is your stacks directory
-      - HOUTAMA_STACKS_DIR=/opt/stacks
+      # Tell Kontama where is your stacks directory
+      - KONTAMA_STACKS_DIR=/opt/stacks

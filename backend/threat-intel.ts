@@ -15,8 +15,8 @@ import { log } from "./log";
 import { Settings } from "./settings";
 
 // Overridable for the UI tests, which serve fake feeds
-const KEV_URL = process.env.HOUTAMA_KEV_URL || "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
-const EPSS_URL = process.env.HOUTAMA_EPSS_URL || "https://api.first.org/data/v1/epss";
+const KEV_URL = process.env.KONTAMA_KEV_URL || "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
+const EPSS_URL = process.env.KONTAMA_EPSS_URL || "https://api.first.org/data/v1/epss";
 const TIMEOUT = 60_000;
 const DAY = 24 * 3600_000;
 const EPSS_BATCH = 50;
@@ -63,7 +63,7 @@ export async function feedStatus(): Promise<FeedStatus> {
  */
 async function getJSON(url: string): Promise<unknown> {
     const res = await fetch(url, {
-        headers: { "User-Agent": "Houtama" },
+        headers: { "User-Agent": "Kontama" },
         signal: AbortSignal.timeout(TIMEOUT),
     });
     if (!res.ok) {

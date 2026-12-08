@@ -1,9 +1,9 @@
 import { GitSync } from "./git-sync";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import fs, { promises as fsAsync } from "fs";
 import { log } from "./log";
 import yaml from "yaml";
-import { HoutamaSocket, fileExists, ValidationError } from "./util-server";
+import { KontamaSocket, fileExists, ValidationError } from "./util-server";
 import path from "path";
 import {
     acceptedComposeFileNames,
@@ -31,13 +31,13 @@ export class Stack {
     protected _composeENV?: string;
     protected _configFilePath?: string;
     protected _composeFileName: string = "compose.yaml";
-    protected server: HoutamaServer;
+    protected server: KontamaServer;
 
     protected combinedTerminal? : Terminal;
 
     protected static managedStackList: Map<string, Stack> = new Map();
 
-    constructor(server : HoutamaServer, name : string, composeYAML? : string, composeENV? : string, skipFSOperations = false) {
+    constructor(server : KontamaServer, name : string, composeYAML? : string, composeENV? : string, skipFSOperations = false) {
         this.name = name;
         this.server = server;
         this._composeYAML = composeYAML;
@@ -86,9 +86,9 @@ export class Stack {
             name: this.name,
             status: this._status,
             tags: [],
-            isManagedByHoutama: this.isManagedByHoutama,
-            // The name before the rename, for Dockge (and older Houtama) instances this one is an agent of
-            isManagedByDockge: this.isManagedByHoutama,
+            isManagedByKontama: this.isManagedByKontama,
+            // For Dockge instances this one is an agent of
+            isManagedByDockge: this.isManagedByKontama,
             composeFileName: this._composeFileName,
             endpoint,
             git: GitSync.instance?.summaryOf(this.name),
@@ -126,7 +126,7 @@ export class Stack {
         return JSON.parse(res.stdout.toString());
     }
 
-    get isManagedByHoutama() : boolean {
+    get isManagedByKontama() : boolean {
         return fs.existsSync(this.path) && fs.statSync(this.path).isDirectory();
     }
 
@@ -241,7 +241,7 @@ export class Stack {
         await GitSync.instance?.stackChanged(this.name);
     }
 
-    async deploy(socket : HoutamaSocket) : Promise<number> {
+    async deploy(socket : KontamaSocket) : Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("up", "-d", "--remove-orphans"), this.path);
         if (exitCode !== 0) {
@@ -258,7 +258,7 @@ export class Stack {
      * backup fails, the stack is started again as it was and nothing is deployed
      * @returns Exit code
      */
-    async deployUnattended(socket : HoutamaSocket | undefined, backup = false) : Promise<number> {
+    async deployUnattended(socket : KontamaSocket | undefined, backup = false) : Promise<number> {
         const terminalName = getComposeTerminalName(socket?.endpoint ?? "", this.name);
         if (backup) {
             const volumes = await volumesOfStack(this.server, this.name);
@@ -284,7 +284,7 @@ export class Stack {
         return exitCode;
     }
 
-    async delete(socket: HoutamaSocket) : Promise<number> {
+    async delete(socket: KontamaSocket) : Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("down", "--remove-orphans"), this.path);
         if (exitCode !== 0) {
@@ -332,7 +332,7 @@ export class Stack {
         return false;
     }
 
-    static async getStackList(server : HoutamaServer, useCacheForManaged = false) : Promise<Map<string, Stack>> {
+    static async getStackList(server : KontamaServer, useCacheForManaged = false) : Promise<Map<string, Stack>> {
         let stacksDir = server.stacksDir;
         let stackList : Map<string, Stack>;
 
@@ -384,10 +384,10 @@ export class Stack {
         for (let composeStack of composeList) {
             let stack = stackList.get(composeStack.Name);
 
-            // This stack probably is not managed by Houtama, but we still want to show it
+            // This stack probably is not managed by Kontama, but we still want to show it
             if (!stack) {
-                // Skip Houtama's own stack (named dockge before the rename) if it is not managed by Houtama
-                if (composeStack.Name === "houtama" || composeStack.Name === "dockge") {
+                // Skip Kontama's own stack if it is not managed by Kontama
+                if (composeStack.Name === "kontama") {
                     continue;
                 }
                 stack = new Stack(server, composeStack.Name);
@@ -444,7 +444,7 @@ export class Stack {
         }
     }
 
-    static async getStack(server: HoutamaServer, stackName: string, skipFSOperations = false) : Promise<Stack> {
+    static async getStack(server: KontamaServer, stackName: string, skipFSOperations = false) : Promise<Stack> {
         let dir = path.join(server.stacksDir, stackName);
 
         if (!skipFSOperations) {
@@ -490,7 +490,7 @@ export class Stack {
         return options;
     }
 
-    async start(socket: HoutamaSocket) {
+    async start(socket: KontamaSocket) {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("up", "-d", "--remove-orphans"), this.path);
         if (exitCode !== 0) {
@@ -499,7 +499,7 @@ export class Stack {
         return exitCode;
     }
 
-    async stop(socket: HoutamaSocket) : Promise<number> {
+    async stop(socket: KontamaSocket) : Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("stop"), this.path);
         if (exitCode !== 0) {
@@ -508,7 +508,7 @@ export class Stack {
         return exitCode;
     }
 
-    async restart(socket: HoutamaSocket) : Promise<number> {
+    async restart(socket: KontamaSocket) : Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("restart"), this.path);
         if (exitCode !== 0) {
@@ -517,7 +517,7 @@ export class Stack {
         return exitCode;
     }
 
-    async down(socket: HoutamaSocket) : Promise<number> {
+    async down(socket: KontamaSocket) : Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("down"), this.path);
         if (exitCode !== 0) {
@@ -534,7 +534,7 @@ export class Stack {
      * with the new images right after
      * @returns Exit code
      */
-    async update(socket: HoutamaSocket, backup = false) {
+    async update(socket: KontamaSocket, backup = false) {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("pull"), this.path);
         if (exitCode !== 0) {
@@ -580,7 +580,7 @@ export class Stack {
         return exitCode;
     }
 
-    async joinCombinedTerminal(socket: HoutamaSocket) {
+    async joinCombinedTerminal(socket: KontamaSocket) {
         const terminalName = getCombinedTerminalName(socket.endpoint, this.name);
         // Plain text with timestamps: the Logs tab splits it into lines per service
         const terminal = Terminal.getOrCreateTerminal(this.server, terminalName, "docker", this.getComposeOptions("logs", "-f", "--tail", "500", "--timestamps", "--no-color"), this.path);
@@ -593,7 +593,7 @@ export class Stack {
         terminal.start();
     }
 
-    async leaveCombinedTerminal(socket: HoutamaSocket) {
+    async leaveCombinedTerminal(socket: KontamaSocket) {
         const terminalName = getCombinedTerminalName(socket.endpoint, this.name);
         const terminal = Terminal.getTerminal(terminalName);
         if (terminal) {
@@ -601,7 +601,7 @@ export class Stack {
         }
     }
 
-    async joinContainerTerminal(socket: HoutamaSocket, serviceName: string, shell : string = "sh", index: number = 0) {
+    async joinContainerTerminal(socket: KontamaSocket, serviceName: string, shell : string = "sh", index: number = 0) {
         const terminalName = getContainerExecTerminalName(socket.endpoint, this.name, serviceName, index);
         let terminal = Terminal.getTerminal(terminalName);
 
@@ -700,7 +700,7 @@ export class Stack {
         return statusList;
     }
 
-    async startService(socket: HoutamaSocket, serviceName: string) {
+    async startService(socket: KontamaSocket, serviceName: string) {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         const exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", [ "compose", "up", "-d", serviceName ], this.path);
         if (exitCode !== 0) {
@@ -710,7 +710,7 @@ export class Stack {
         return exitCode;
     }
 
-    async stopService(socket: HoutamaSocket, serviceName: string): Promise<number> {
+    async stopService(socket: KontamaSocket, serviceName: string): Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         const exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", [ "compose", "stop", serviceName ], this.path);
         if (exitCode !== 0) {
@@ -720,7 +720,7 @@ export class Stack {
         return exitCode;
     }
 
-    async restartService(socket: HoutamaSocket, serviceName: string): Promise<number> {
+    async restartService(socket: KontamaSocket, serviceName: string): Promise<number> {
         const terminalName = getComposeTerminalName(socket.endpoint, this.name);
         const exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", [ "compose", "restart", serviceName ], this.path);
         if (exitCode !== 0) {

@@ -76,7 +76,7 @@ const CALLS = path.join(S, "scan-calls.log");
   const badges = await nginx.locator(".vuln-badge").allInnerTexts();
   check("badges per severity (duplicate counted once)", badges.join("|").replace(/\s+/g, " ") === "C Critical: 1|H High: 2|M Medium: 2|L Low: 1", badges);
   const call = calls()[0] ?? "";
-  check("ran trivy in a container", call.includes("run --rm") && call.includes("aquasec/trivy:0.77.0") && call.includes("/var/run/docker.sock:/var/run/docker.sock") && call.includes("houtama-trivy-cache:/root/.cache/"), call);
+  check("ran trivy in a container", call.includes("run --rm") && call.includes("aquasec/trivy:0.77.0") && call.includes("/var/run/docker.sock:/var/run/docker.sock") && call.includes("kontama-trivy-cache:/root/.cache/"), call);
   check("trivy reads the local engine", call.includes("--image-src docker") && call.endsWith("sha256:ddd4"), call);
 
   // Findings dialog

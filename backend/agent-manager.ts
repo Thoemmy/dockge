@@ -1,4 +1,4 @@
-import { HoutamaSocket } from "./util-server";
+import { KontamaSocket } from "./util-server";
 import { io, Socket as SocketClient } from "socket.io-client";
 import { log } from "./log";
 import { Agent } from "./models/agent";
@@ -8,17 +8,17 @@ import { R } from "redbean-node";
 import dayjs, { Dayjs } from "dayjs";
 
 /**
- * Houtama Instance Manager
+ * Kontama Instance Manager
  * One AgentManager per Socket connection
  */
 export class AgentManager {
 
-    protected socket : HoutamaSocket;
+    protected socket : KontamaSocket;
     protected agentSocketList : Record<string, SocketClient> = {};
     protected agentLoggedInList : Record<string, boolean> = {};
     protected _firstConnectTime : Dayjs = dayjs();
 
-    constructor(socket: HoutamaSocket) {
+    constructor(socket: KontamaSocket) {
         this.socket = socket;
     }
 
@@ -32,11 +32,11 @@ export class AgentManager {
             let endpoint = obj.host;
 
             if (!endpoint) {
-                reject(new Error("Invalid Houtama URL"));
+                reject(new Error("Invalid Kontama URL"));
             }
 
             if (this.agentSocketList[endpoint]) {
-                reject(new Error("The Houtama URL already exists"));
+                reject(new Error("The Kontama URL already exists"));
             }
 
             let client = io(url, {
@@ -62,7 +62,7 @@ export class AgentManager {
 
             client.on("connect_error", (err) => {
                 if (err.message === "xhr poll error") {
-                    reject(new Error("Unable to connect to the Houtama instance"));
+                    reject(new Error("Unable to connect to the Kontama instance"));
                 } else {
                     reject(err);
                 }

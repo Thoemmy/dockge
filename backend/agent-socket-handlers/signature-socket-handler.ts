@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { deleteSignatureRule, saveSignatureRule, setSignatureSetting, SignatureChecker } from "../signatures";
 
@@ -9,7 +9,7 @@ import { deleteSignatureRule, saveSignatureRule, setSignatureSetting, SignatureC
  * own trust rules)
  */
 export class SignatureSocketHandler extends AgentSocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
+    create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket) {
 
         // Settings, rules and queue
         agentSocket.on("signatureStatus", async (callback) => {

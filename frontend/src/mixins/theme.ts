@@ -89,7 +89,7 @@ export default defineComponent({
         updateThemeColorMeta() {
             // The colour comes from the `--dk-theme-color` design token (styles/tokens.scss)
             const tokenColor = getComputedStyle(document.body).getPropertyValue("--dk-theme-color").trim();
-            const fallback = (this.theme === "dark") ? "#161b22" : "#ffffff";
+            const fallback = (this.theme === "dark") ? "#08101c" : "#eef2f7";
             document.querySelector("#theme-color").setAttribute("content", tokenColor || fallback);
         }
     }

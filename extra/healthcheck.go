@@ -14,16 +14,13 @@ import (
 	"time"
 )
 
-// setting reads HOUTAMA_<name>, or DOCKGE_<name>, its name before the rename
+// setting reads KONTAMA_<name>
 func setting(name string) string {
-	if value, ok := os.LookupEnv("HOUTAMA_" + name); ok {
-		return value
-	}
-	return os.Getenv("DOCKGE_" + name)
+	return os.Getenv("KONTAMA_" + name)
 }
 
 func main() {
-	// Is K8S + "houtama" (or "dockge") as the container name
+	// Is K8S + "kontama" as the container name
 	// See https://github.com/louislam/uptime-kuma/pull/2083
 	isK8s := strings.HasPrefix(setting("PORT"), "tcp://")
 
@@ -45,7 +42,7 @@ func main() {
 	}
 
 	port := ""
-	// HOUTAMA_PORT is override by K8S unexpectedly,
+	// KONTAMA_PORT is override by K8S unexpectedly,
 	if !isK8s {
 		port = setting("PORT")
 	}

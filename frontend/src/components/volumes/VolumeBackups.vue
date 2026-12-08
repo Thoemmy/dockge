@@ -273,7 +273,7 @@ function remove(item: VolumeBackup) {
     span {
         display: block;
         height: 100%;
-        background: var(--dk-color-accent);
+        background: var(--dk-color-meter);
         transition: width 0.2s;
     }
 }

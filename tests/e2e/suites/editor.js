@@ -16,7 +16,7 @@ const check = (name, ok, extra = "") => { console.log(`${ok ? "PASS" : "FAIL"}  
     await p.goto(BASE + "/"); await p.waitForTimeout(1500);
     await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x");
     await p.click("button[type=submit]"); await p.waitForTimeout(2000);
-    await p.evaluate(() => localStorage.removeItem("dockge.editorView"));
+    await p.evaluate(() => localStorage.removeItem("kontama.editorView"));
 
     await p.goto(BASE + "/compose/nextcloud"); await p.waitForTimeout(2500);
     await p.click(".stack-toolbar >> text=Edit"); await p.waitForTimeout(800);

@@ -1,9 +1,9 @@
-import { HoutamaServer } from "../houtama-server";
+import { KontamaServer } from "../kontama-server";
 import { Router } from "../router";
 import express, { Express, Router as ExpressRouter } from "express";
 
 export class MainRouter extends Router {
-    create(app: Express, server: HoutamaServer): ExpressRouter {
+    create(app: Express, server: KontamaServer): ExpressRouter {
         const router = express.Router();
 
         router.get("/", (req, res) => {

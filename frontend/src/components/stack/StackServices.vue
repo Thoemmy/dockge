@@ -427,7 +427,7 @@ const ServiceActions = defineComponent({
         display: block;
         min-width: 2px;
         height: 100%;
-        background-color: var(--dk-color-accent);
+        background-color: var(--dk-color-meter);
     }
 }
 

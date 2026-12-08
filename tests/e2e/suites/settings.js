@@ -8,7 +8,7 @@ const BASE = "http://localhost:5001";
   const b = await chromium.launch(); const errors = [];
   const login = async (opts, url) => { const ctx = await b.newContext(opts); const p = await ctx.newPage();
     p.on("pageerror", e => errors.push(e.message));
-    // Only Houtama's own errors: the templates page loads app logos from other sites, and some are gone
+    // Only Kontama's own errors: the templates page loads app logos from other sites, and some are gone
     p.on("console", m => m.type() === "error" && (m.location().url ?? "").startsWith(BASE) && errors.push(`${m.text()} ${m.location().url}`));
     await p.goto(BASE + url);
     await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
@@ -29,12 +29,12 @@ const BASE = "http://localhost:5001";
 
   // switch saves at once
   const before = (await getSettings(p)).checkUpdate !== false;
-  const sw = p.locator(".settings-card:has-text('Houtama updates') [role=switch]").first();
+  const sw = p.locator(".settings-card:has-text('Kontama updates') [role=switch]").first();
   await sw.click(); await p.waitForTimeout(800);
   check("switch toggled", (await sw.getAttribute("aria-checked")) === String(!before));
   check("saved toast", (await p.innerText("body")).includes("Saved"));
   check("saved on server", ((await getSettings(p)).checkUpdate !== false) === !before);
-  check("beta disabled when off", before ? await p.locator(".settings-card:has-text('Houtama updates') [role=switch]").nth(1).isDisabled() : true);
+  check("beta disabled when off", before ? await p.locator(".settings-card:has-text('Kontama updates') [role=switch]").nth(1).isDisabled() : true);
   await sw.click(); await p.waitForTimeout(800);
   check("switched back", ((await getSettings(p)).checkUpdate !== false) === before);
 

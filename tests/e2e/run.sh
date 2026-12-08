@@ -17,8 +17,8 @@ W="$E2E_WORK"
 # Registry logins of the test server and the fake docker, never your own
 export DOCKER_CONFIG="$W/docker-config"
 # Threat feeds of the Security page, served by the fake registry
-export HOUTAMA_KEV_URL="http://localhost:5055/kev.json"
-export HOUTAMA_EPSS_URL="http://localhost:5055/epss"
+export KONTAMA_KEV_URL="http://localhost:5055/kev.json"
+export KONTAMA_EPSS_URL="http://localhost:5055/epss"
 
 ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures"
 SUITES="${*:-$ALL}"
@@ -72,7 +72,7 @@ fi
 # Helpers and the server
 node "$W/registry.js" > "$W/registry.log" 2>&1 &
 cd "$E2E_REPO" || exit 1
-PATH="$W/fakebin:$PATH" HOUTAMA_DATA_DIR="$W/dk-data" HOUTAMA_STACKS_DIR="$W/dk-stacks" \
+PATH="$W/fakebin:$PATH" KONTAMA_DATA_DIR="$W/dk-data" KONTAMA_STACKS_DIR="$W/dk-stacks" \
     nohup npx tsx "$W/seed-start.mts" > "$W/server.log" 2>&1 &
 for _ in $(seq 60); do
     grep -aq Listening "$W/server.log" && break

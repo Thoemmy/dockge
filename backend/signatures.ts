@@ -3,7 +3,7 @@
  * whether the signature comes from someone the user trusts.
  *
  * Off by default (Settings → Signatures). For each image that came from a
- * registry (it has a RepoDigest), Houtama asks the registry itself whether
+ * registry (it has a RepoDigest), Kontama asks the registry itself whether
  * a signature exists: the cosign tag sha256-<digest>.sig, or a Sigstore
  * bundle attached as an OCI referrer (read from the referrers API, or from
  * the fallback tag sha256-<digest> on registries without it, like GHCR).
@@ -19,9 +19,9 @@
  * rules say who must have signed which images, either keyless (a certificate
  * identity and issuer, e.g. a GitHub Actions workflow) or with a public key.
  * When a rule applies, cosign verifies the signature in its own short-lived
- * container (like Trivy), so nothing is added to the Houtama image. Keyless
+ * container (like Trivy), so nothing is added to the Kontama image. Keyless
  * checks need Sigstore's servers (the TUF root and the Rekor log), cached in
- * the volume houtama-cosign-cache.
+ * the volume kontama-cosign-cache.
  *
  * Results, one per image ID, are kept in the table image_signature:
  *   verified  a rule applies and cosign accepted the signature
@@ -37,7 +37,7 @@ import { R } from "redbean-node";
 import { log } from "./log";
 import { Settings } from "./settings";
 import { Stack } from "./stack";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { parseImageRef, stackImages } from "./image-updates";
 import { normalizeRef } from "./images";
 import { authorize, registryBase, registryCredentials, RegistryLoginError } from "./registries";
@@ -57,7 +57,7 @@ export type SignatureStatus = typeof SIGNATURE_STATUSES[number];
 /** Issuer of GitHub Actions' OIDC tokens, the most common keyless signer */
 export const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 
-const CACHE_VOLUME = "houtama-cosign-cache";
+const CACHE_VOLUME = "kontama-cosign-cache";
 const COSIGN_TIMEOUT = 3 * 60_000;
 const REGISTRY_TIMEOUT = 15_000;
 const FIRST_SCHEDULE_CHECK = 6 * 60_000;
@@ -462,7 +462,7 @@ class RepoClient {
         return res;
     }
 
-    /** @returns The token Houtama got, for cosign, or undefined */
+    /** @returns The token Kontama got, for cosign, or undefined */
     bearerToken(): string | undefined {
         return this.auth?.startsWith("Bearer ") ? this.auth.slice(7) : undefined;
     }
@@ -744,7 +744,7 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
     if (cosignMajor(cosignImage) >= 3) {
         args.push(`--new-bundle-format=${mode === "provenance" || format === "bundle"}`);
     }
-    // The login Houtama used for the registry, if any
+    // The login Kontama used for the registry, if any
     const token = client.bearerToken();
     if (client.creds && token) {
         args.push("--registry-token", token);
@@ -915,7 +915,7 @@ export class SignatureChecker {
     protected running: Promise<void> | null = null;
     protected timer: NodeJS.Timeout | null = null;
 
-    constructor(protected server: HoutamaServer) {
+    constructor(protected server: KontamaServer) {
         SignatureChecker.instance = this;
     }
 

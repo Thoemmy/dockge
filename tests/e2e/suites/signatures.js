@@ -68,7 +68,7 @@ const GH = "https://token.actions.githubusercontent.com";
   check("keyless: verified with signer and issuer", s[NGINX].status === "verified" && s[NGINX].signer.includes("github.com/nginx/docker-nginx") && s[NGINX].issuer === GH && s[NGINX].rule === "localhost:5055/nginx", s[NGINX]);
   const call = verifyCalls().at(-1) ?? "";
   check("cosign: keyless flags, http registry, host network", call.includes("--certificate-identity-regexp ^https://github.com/nginx/") && call.includes(`--certificate-oidc-issuer ${GH}`)
-    && call.includes("--allow-http-registry") && call.includes("--network host") && call.includes("houtama-cosign-cache:/cache") && call.endsWith(s[NGINX].digest), call);
+    && call.includes("--allow-http-registry") && call.includes("--network host") && call.includes("kontama-cosign-cache:/cache") && call.endsWith(s[NGINX].digest), call);
   check("cosign 3: old .sig format asked for", call.includes("--new-bundle-format=false"), call);
   const pv = s[NGINX].provenance ?? {};
   check("provenance verified: repository, workflow, ref, commit, run", pv.status === "verified" && pv.repository === "https://github.com/nginx/docker-nginx" && pv.workflow === ".github/workflows/build.yml"

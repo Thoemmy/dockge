@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-/** A volume's name (a link to its page with `to`), with its stack (a link when Houtama knows it) or that it is anonymous */
+/** A volume's name (a link to its page with `to`), with its stack (a link when Kontama knows it) or that it is anonymous */
 import { computed, getCurrentInstance } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { stackLink } from "./volumes";

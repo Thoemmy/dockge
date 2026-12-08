@@ -98,7 +98,7 @@ withDefaults(defineProps<{
     }
 
     &--accent {
-        background-color: var(--dk-color-accent);
+        background-color: var(--dk-color-meter);
     }
 
     &--warning {

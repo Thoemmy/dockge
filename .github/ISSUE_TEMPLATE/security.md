@@ -10,7 +10,7 @@ labels:
 
 ---
 
-DO NOT PROVIDE ANY DETAILS HERE. Please privately report to https://github.com/Thoemmy/houtama/security/advisories/new.
+DO NOT PROVIDE ANY DETAILS HERE. Please privately report to https://github.com/Thoemmy/kontama/security/advisories/new.
 
 
 Why need this issue? It is because GitHub Advisory do not send a notification to the maintainer, it is a workaround to do so.

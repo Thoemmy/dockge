@@ -236,7 +236,7 @@ export class StatsHistory {
     }
 
     /**
-     * Write a finished block; a row for the same block (Houtama restarted
+     * Write a finished block; a row for the same block (Kontama restarted
      * within it) is combined with it
      * @param name Container
      * @param block Block

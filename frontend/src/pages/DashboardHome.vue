@@ -103,7 +103,7 @@ interface ListStack {
     name: string;
     endpoint?: string;
     status: number;
-    isManagedByHoutama: boolean;
+    isManagedByKontama: boolean;
 }
 
 defineProps<{

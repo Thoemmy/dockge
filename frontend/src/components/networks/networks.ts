@@ -28,7 +28,7 @@ export interface NetworkInfo {
 }
 
 /**
- * Whether Houtama lists a stack of that name on the host
+ * Whether Kontama lists a stack of that name on the host
  * @param completeStackList The root's stack list
  * @param name Stack name
  * @param endpoint Host

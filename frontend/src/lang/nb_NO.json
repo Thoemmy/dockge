@@ -23,7 +23,7 @@
     "saveStackDraft": "Lagre",
     "notAvailableShort": "N/A",
     "deleteStackMsg": "Er du sikker på at du vil slette denne stacken?",
-    "stackNotManagedByMsg": "Denne stacken er ikke styrt av Houtama.",
+    "stackNotManagedByMsg": "Denne stacken er ikke styrt av Kontama.",
     "primaryHostname": "Primært vertsnavn",
     "general": "Generell",
     "container": "Container | Containers",

@@ -1,19 +1,19 @@
 /**
  * Backups of Docker volumes: a gzipped tar of the volume's files in
- * Houtama's data folder (data/backups/volumes/<volume>/), with a small JSON
+ * Kontama's data folder (data/backups/volumes/<volume>/), with a small JSON
  * file beside it that says when and why it was made.
  *
  * The tar is made by a short-lived helper container that mounts the
- * volume, and streamed through Houtama's own shell into the file. So it
- * works the same whether Houtama runs on the host or in a container, and
- * needs no host path that Docker and Houtama must agree on.
+ * volume, and streamed through Kontama's own shell into the file. So it
+ * works the same whether Kontama runs on the host or in a container, and
+ * needs no host path that Docker and Kontama must agree on.
  */
 import fs from "fs";
 import fsAsync from "fs/promises";
 import path from "path";
 import zlib from "zlib";
-import { HoutamaServer } from "./houtama-server";
-import { HoutamaSocket, ValidationError } from "./util-server";
+import { KontamaServer } from "./kontama-server";
+import { KontamaSocket, ValidationError } from "./util-server";
 import { Terminal } from "./terminal";
 import { log } from "./log";
 
@@ -62,7 +62,7 @@ function shellQuote(text : string) : string {
  * @param server Server
  * @returns Absolute path
  */
-function backupRoot(server : HoutamaServer) : string {
+function backupRoot(server : KontamaServer) : string {
     return path.resolve(server.config.dataDir, "backups", "volumes");
 }
 
@@ -72,7 +72,7 @@ function backupRoot(server : HoutamaServer) : string {
  * @param volume Volume name
  * @returns Absolute path
  */
-function volumeDir(server : HoutamaServer, volume : string) : string {
+function volumeDir(server : KontamaServer, volume : string) : string {
     checkVolumeName(volume);
     return path.join(backupRoot(server), volume);
 }
@@ -88,7 +88,7 @@ function volumeDir(server : HoutamaServer, volume : string) : string {
  * @param stack Stack it is made for
  * @returns The backup
  */
-export async function backupVolume(server : HoutamaServer, socket : HoutamaSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string) : Promise<VolumeBackup> {
+export async function backupVolume(server : KontamaServer, socket : KontamaSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string) : Promise<VolumeBackup> {
     const dir = volumeDir(server, volume);
     await fsAsync.mkdir(dir, { recursive: true });
     const createdAt = new Date().toISOString();
@@ -128,7 +128,7 @@ export async function backupVolume(server : HoutamaServer, socket : HoutamaSocke
  * @param volume Volume name
  * @param id Backup
  */
-export async function restoreVolume(server : HoutamaServer, socket : HoutamaSocket | undefined, terminalName : string, volume : string, id : string) : Promise<void> {
+export async function restoreVolume(server : KontamaServer, socket : KontamaSocket | undefined, terminalName : string, volume : string, id : string) : Promise<void> {
     const file = backupFile(server, volume, id);
     if (!fs.existsSync(file)) {
         throw new ValidationError("Backup not found");
@@ -151,7 +151,7 @@ export async function restoreVolume(server : HoutamaServer, socket : HoutamaSock
  * @param id Backup
  * @returns Absolute path
  */
-function backupFile(server : HoutamaServer, volume : string, id : string) : string {
+function backupFile(server : KontamaServer, volume : string, id : string) : string {
     if (typeof id !== "string" || !BACKUP_ID.test(id)) {
         throw new ValidationError("Invalid backup");
     }
@@ -164,7 +164,7 @@ function backupFile(server : HoutamaServer, volume : string, id : string) : stri
  * @param volume Volume name; all volumes without
  * @returns Backups, newest first
  */
-export async function listBackups(server : HoutamaServer, volume? : string) : Promise<VolumeBackup[]> {
+export async function listBackups(server : KontamaServer, volume? : string) : Promise<VolumeBackup[]> {
     const root = backupRoot(server);
     let volumes : string[];
     if (volume) {
@@ -206,7 +206,7 @@ export async function listBackups(server : HoutamaServer, volume? : string) : Pr
  * @param id Backup
  * @returns Absolute path
  */
-export function backupFileFor(server : HoutamaServer, volume : string, id : string) : string {
+export function backupFileFor(server : KontamaServer, volume : string, id : string) : string {
     const file = backupFile(server, volume, id);
     if (!fs.existsSync(file)) {
         throw new ValidationError("Backup not found");
@@ -220,7 +220,7 @@ export function backupFileFor(server : HoutamaServer, volume : string, id : stri
  * @param volume Volume name
  * @returns Absolute path of a new partial file, in the volume's backup folder
  */
-export async function uploadTarget(server : HoutamaServer, volume : string) : Promise<string> {
+export async function uploadTarget(server : KontamaServer, volume : string) : Promise<string> {
     const dir = volumeDir(server, volume);
     await fsAsync.mkdir(dir, { recursive: true });
     return path.join(dir, `upload-${process.pid}-${Date.now()}.part`);
@@ -269,7 +269,7 @@ function isTarGz(file : string) : Promise<boolean> {
  * @param fileName Its name on the uploader's computer
  * @returns The backup
  */
-export async function keepUploadedBackup(server : HoutamaServer, volume : string, partial : string, fileName : string) : Promise<VolumeBackup> {
+export async function keepUploadedBackup(server : KontamaServer, volume : string, partial : string, fileName : string) : Promise<VolumeBackup> {
     if (!await isTarGz(partial)) {
         await fsAsync.rm(partial, { force: true });
         throw new ValidationError("This is not a volume backup (a .tar.gz file)");
@@ -298,7 +298,7 @@ export async function keepUploadedBackup(server : HoutamaServer, volume : string
  * @param volume Volume name
  * @param id Backup
  */
-export async function deleteBackup(server : HoutamaServer, volume : string, id : string) : Promise<void> {
+export async function deleteBackup(server : KontamaServer, volume : string, id : string) : Promise<void> {
     const file = backupFile(server, volume, id);
     await fsAsync.rm(file, { force: true });
     await fsAsync.rm(file.replace(/\.tar\.gz$/, ".json"), { force: true });

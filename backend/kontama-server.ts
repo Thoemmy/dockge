@@ -23,7 +23,7 @@ import { R } from "redbean-node";
 import { genSecret, isDev, LooseObject } from "../common/util-common";
 import { generatePasswordHash } from "./password-hash";
 import { Bean } from "redbean-node/dist/bean";
-import { Arguments, Config, HoutamaSocket } from "./util-server";
+import { Arguments, Config, KontamaSocket } from "./util-server";
 import { envSetting } from "./env";
 import { DockerSocketHandler } from "./agent-socket-handlers/docker-socket-handler";
 import expressStaticGzip from "express-static-gzip";
@@ -58,7 +58,7 @@ import { ImageUpdateChecker } from "./image-updates";
 import { StatsHistory } from "./stack-details";
 import { watchStackStatuses } from "./activity";
 
-export class HoutamaServer {
+export class KontamaServer {
     app : Express;
     httpServer : http.Server;
     packageJSON : PackageJson;
@@ -119,7 +119,7 @@ export class HoutamaServer {
         // Catch unexpected errors here
         let unexpectedErrorHandler = (error : unknown) => {
             console.trace(error);
-            console.error("If you keep encountering errors, please report to https://github.com/Thoemmy/houtama");
+            console.error("If you keep encountering errors, please report to https://github.com/Thoemmy/kontama");
         };
         process.addListener("unhandledRejection", unexpectedErrorHandler);
         process.addListener("uncaughtException", unexpectedErrorHandler);
@@ -281,39 +281,39 @@ export class HoutamaServer {
         });
 
         this.io.on("connection", async (socket: Socket) => {
-            let houtamaSocket = socket as HoutamaSocket;
-            houtamaSocket.instanceManager = new AgentManager(houtamaSocket);
-            houtamaSocket.emitAgent = (event : string, ...args : unknown[]) => {
+            let kontamaSocket = socket as KontamaSocket;
+            kontamaSocket.instanceManager = new AgentManager(kontamaSocket);
+            kontamaSocket.emitAgent = (event : string, ...args : unknown[]) => {
                 let obj = args[0];
                 if (typeof(obj) === "object") {
                     let obj2 = obj as LooseObject;
-                    obj2.endpoint = houtamaSocket.endpoint;
+                    obj2.endpoint = kontamaSocket.endpoint;
                 }
-                houtamaSocket.emit("agent", event, ...args);
+                kontamaSocket.emit("agent", event, ...args);
             };
 
             if (typeof(socket.request.headers.endpoint) === "string") {
-                houtamaSocket.endpoint = socket.request.headers.endpoint;
+                kontamaSocket.endpoint = socket.request.headers.endpoint;
             } else {
-                houtamaSocket.endpoint = "";
+                kontamaSocket.endpoint = "";
             }
 
-            if (houtamaSocket.endpoint) {
-                log.info("server", "Socket connected (agent), as endpoint " + houtamaSocket.endpoint);
+            if (kontamaSocket.endpoint) {
+                log.info("server", "Socket connected (agent), as endpoint " + kontamaSocket.endpoint);
             } else {
                 log.info("server", "Socket connected (direct)");
             }
 
-            this.sendInfo(houtamaSocket, true);
+            this.sendInfo(kontamaSocket, true);
 
             if (this.needSetup) {
                 log.info("server", "Redirect to setup page");
-                houtamaSocket.emit("setup");
+                kontamaSocket.emit("setup");
             }
 
             // Create socket handlers (original, no agent support)
             for (const socketHandler of this.socketHandlerList) {
-                socketHandler.create(houtamaSocket, this);
+                socketHandler.create(kontamaSocket, this);
             }
 
             // Create Agent Socket
@@ -321,11 +321,11 @@ export class HoutamaServer {
 
             // Create agent socket handlers
             for (const socketHandler of this.agentSocketHandlerList) {
-                socketHandler.create(houtamaSocket, this, agentSocket);
+                socketHandler.create(kontamaSocket, this, agentSocket);
             }
 
             // Create agent proxy socket handlers
-            this.agentProxySocketHandler.create2(houtamaSocket, this, agentSocket);
+            this.agentProxySocketHandler.create2(kontamaSocket, this, agentSocket);
 
             // ***************************
             // Better do anything after added all socket handlers here
@@ -334,16 +334,16 @@ export class HoutamaServer {
             log.debug("auth", "check auto login");
             if (await Settings.get("disableAuth")) {
                 log.info("auth", "Disabled Auth: auto login to admin");
-                this.afterLogin(houtamaSocket, await R.findOne("user") as User);
-                houtamaSocket.emit("autoLogin");
+                this.afterLogin(kontamaSocket, await R.findOne("user") as User);
+                kontamaSocket.emit("autoLogin");
             } else {
                 log.debug("auth", "need auth");
             }
 
             // Socket disconnect
-            houtamaSocket.on("disconnect", () => {
+            kontamaSocket.on("disconnect", () => {
                 log.info("server", "Socket disconnected!");
-                houtamaSocket.instanceManager.disconnectAll();
+                kontamaSocket.instanceManager.disconnectAll();
             });
 
         });
@@ -359,7 +359,7 @@ export class HoutamaServer {
         }
     }
 
-    async afterLogin(socket : HoutamaSocket, user : User) {
+    async afterLogin(socket : KontamaSocket, user : User) {
         socket.userID = user.id;
         socket.join(user.id.toString());
 
@@ -373,7 +373,7 @@ export class HoutamaServer {
 
         socket.instanceManager.sendAgentList();
 
-        // Also connect to other Houtama instances
+        // Also connect to other Kontama instances
         socket.instanceManager.connectAll();
     }
 
@@ -413,7 +413,7 @@ export class HoutamaServer {
 
         log.debug("server", "User count: " + userCount);
 
-        // If there is no record in user table, it is a new Houtama instance, need to setup
+        // If there is no record in user table, it is a new Kontama instance, need to setup
         if (userCount == 0) {
             log.info("server", "No user, need setup");
             this.needSetup = true;
@@ -646,10 +646,10 @@ export class HoutamaServer {
         let stackList;
 
         for (let socket of socketList) {
-            let houtamaSocket = socket as HoutamaSocket;
+            let kontamaSocket = socket as KontamaSocket;
 
             // Check if the room is a number (user id)
-            if (houtamaSocket.userID) {
+            if (kontamaSocket.userID) {
 
                 // Get the list only if there is a logged in user
                 if (!stackList) {
@@ -659,11 +659,11 @@ export class HoutamaServer {
                 let map : Map<string, object> = new Map();
 
                 for (let [ stackName, stack ] of stackList) {
-                    map.set(stackName, stack.toSimpleJSON(houtamaSocket.endpoint));
+                    map.set(stackName, stack.toSimpleJSON(kontamaSocket.endpoint));
                 }
 
-                log.debug("server", "Send stack list to user: " + houtamaSocket.id + " (" + houtamaSocket.endpoint + ")");
-                houtamaSocket.emitAgent("stackList", {
+                log.debug("server", "Send stack list to user: " + kontamaSocket.id + " (" + kontamaSocket.endpoint + ")");
+                kontamaSocket.emitAgent("stackList", {
                     ok: true,
                     stackList: Object.fromEntries(map),
                 });
@@ -755,7 +755,7 @@ export class HoutamaServer {
      */
     disconnectAllSocketClients(userID: number | undefined, currentSocketID? : string) {
         for (const rawSocket of this.io.sockets.sockets.values()) {
-            let socket = rawSocket as HoutamaSocket;
+            let socket = rawSocket as KontamaSocket;
             if ((!userID || socket.userID === userID) && socket.id !== currentSocketID) {
                 try {
                     socket.emit("refresh");

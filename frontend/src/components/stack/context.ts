@@ -28,7 +28,7 @@ export interface StackData {
     composeYAML: string;
     composeENV: string;
     composeFileName?: string;
-    isManagedByHoutama?: boolean;
+    isManagedByKontama?: boolean;
     status?: number;
 }
 
