@@ -56,9 +56,21 @@ const CALLS = path.join(S, "scan-calls.log");
   // Scan one image from the Images page
   await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
   check("on: vulnerabilities column", (await p.innerText(".images-table thead")).includes("Vulnerabilities"));
+  // A narrower window with the extra columns on: the name keeps its room, the table scrolls in its panel
+  for (const w of [ 1050, 820 ]) {
+    await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(300);
+    const nameW = await p.locator(".images-table thead th").first().evaluate(th => th.getBoundingClientRect().width);
+    const rowH = await p.locator(".images-table tbody tr").first().evaluate(tr => tr.getBoundingClientRect().height);
+    check(`${w}px: name column keeps its width, rows stay low`, nameW >= 280 && rowH < 140, [ nameW, rowH ]);
+    check(`${w}px: no page scrollbar`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [ document.documentElement.scrollWidth, innerWidth ]));
+  }
+  await p.screenshot({ path: "scans-narrow.png" });
+  await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(300);
   const nginx = row(p, "localhost:5055/nginx");
   check("not scanned yet", (await nginx.innerText()).includes("Not scanned"));
-  await nginx.locator(".image-scan").click(); await p.waitForTimeout(400);
+  await nginx.locator(".image-more button").first().click(); await p.waitForTimeout(200);
+  check("⋯ menu: scan and SBOM while scans are on", await nginx.locator(".image-more__scan").count() === 1 && await nginx.locator(".image-more__sbom").count() === 2);
+  await nginx.locator(".image-more__scan").click(); await p.waitForTimeout(400);
   check("queued or scanning", /Queued|Scanning/.test(await nginx.innerText()), await nginx.innerText());
   await p.waitForSelector('.images-table tbody tr:has-text("localhost:5055/nginx") .vuln-badge', { timeout: 15000 }).catch(() => {});
   const badges = await nginx.locator(".vuln-badge").allInnerTexts();

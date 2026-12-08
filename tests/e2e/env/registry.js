@@ -21,12 +21,32 @@ const BUNDLES = new Set([ hexOf("sha256:eee5") ]);
 //             lists an SLSA provenance
 //   ghcrapp   no referrers API: a cosign 3 signature bundle in the fallback tag
 const NO_REFERRERS = new Set([ "nginx", "ghcrapp" ]);
-const bundle = (type) => ({ mediaType: "application/vnd.oci.image.manifest.v1+json", digest: "sha256:" + "b".repeat(64), size: 100,
+const bundle = (type, digest = "sha256:" + "b".repeat(64)) => ({ mediaType: "application/vnd.oci.image.manifest.v1+json", digest, size: 100,
   artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json", ...(type ? { annotations: { "dev.sigstore.bundle.predicateType": type } } : {}) });
 const SLSA = "https://slsa.dev/provenance/v1";
+// ghcrapp's bundle can be read: its manifest, then the bundle blob with a
+// keyless certificate like Fulcio's (signer URI, OIDC issuer extension),
+// for the signer cosign 3 doesn't print
+const GHCRAPP_BUNDLE = "sha256:" + "e".repeat(64);
+const GHCRAPP_BLOB = "sha256:" + "f".repeat(64);
+const fulcioCert = (() => {
+  const os = require("os"), path = require("path"), cp = require("child_process");
+  const dir = require("fs").mkdtempSync(path.join(os.tmpdir(), "fulcio-"));
+  try {
+    cp.execFileSync("openssl", [ "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+      "-keyout", path.join(dir, "k.pem"), "-out", path.join(dir, "c.der"), "-outform", "DER", "-subj", "/O=sigstore.dev",
+      "-addext", "subjectAltName=URI:https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1",
+      "-addext", "1.3.6.1.4.1.57264.1.8=ASN1:UTF8String:https://token.actions.githubusercontent.com" ], { stdio: "ignore" });
+    return require("fs").readFileSync(path.join(dir, "c.der")).toString("base64");
+  } catch (e) {
+    return "";
+  } finally {
+    require("fs").rmSync(dir, { recursive: true, force: true });
+  }
+})();
 const FALLBACK = {
   [hexOf("sha256:ddd4")]: [ bundle(SLSA) ],
-  [hexOf("sha256:gha1")]: [ bundle("https://sigstore.dev/cosign/sign/v1") ],
+  [hexOf("sha256:gha1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", GHCRAPP_BUNDLE) ],
 };
 
 // Tag lists for newer versions (updates suite):
@@ -77,7 +97,7 @@ http.createServer((req, res) => {
     res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake"');
     return res.end();
   }
-  const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers|tags)\/(.+)$/);
+  const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers|tags|blobs)\/(.+)$/);
   if (!m) { res.statusCode = 404; return res.end(); }
   const ok = m[1].startsWith("private/") ? bearer === "Bearer p" : (bearer === "Bearer t" || bearer === "Bearer p");
   if (!ok) {
@@ -97,6 +117,18 @@ http.createServer((req, res) => {
     fs_log("tags " + m[1] + " " + (last ?? ""));
     res.setHeader("content-type", "application/json");
     return res.end(JSON.stringify({ name: m[1], tags: page }));
+  }
+  if (m[2] === "manifests" && m[3] === GHCRAPP_BUNDLE) {
+    fs_log("bundle " + m[1]);
+    res.setHeader("content-type", "application/vnd.oci.image.manifest.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
+      layers: [ { mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json", digest: GHCRAPP_BLOB, size: 100 } ] }));
+  }
+  if (m[2] === "blobs") {
+    if (m[3] !== GHCRAPP_BLOB) { res.statusCode = 404; return res.end(); }
+    res.setHeader("content-type", "application/vnd.dev.sigstore.bundle.v0.3+json");
+    return res.end(JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
+      verificationMaterial: { certificate: { rawBytes: fulcioCert } }, dsseEnvelope: { payload: "", payloadType: "application/vnd.in-toto+json", signatures: [] } }));
   }
   if (m[2] === "referrers") {
     if (NO_REFERRERS.has(m[1])) { res.statusCode = 404; res.setHeader("content-type", "application/json"); return res.end('{"errors":[{"code":"MANIFEST_UNKNOWN"}]}'); }

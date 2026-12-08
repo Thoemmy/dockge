@@ -26,56 +26,58 @@
             <p v-else-if="error" class="dk-panel__empty">{{ error }}</p>
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ volumes.length === 0 ? $t("noVolumes") : $t("noMatchingVolumes") }}</p>
 
-            <table v-else-if="!$root?.isMobile" class="volumes-table">
-                <thead>
-                    <tr>
-                        <th scope="col" class="volumes-table__check">
-                            <input type="checkbox" class="form-check-input" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :disabled="selectable.length === 0" :aria-label="$t('selectAllUnused')" @change="toggleAll">
-                        </th>
-                        <th v-for="col in columns" :key="col.key" scope="col" :class="{ num: col.key === 'size' }" :aria-sort="ariaSort(col.key)">
-                            <button type="button" class="volumes-table__sort" @click="sortBy(col.key)">{{ col.label }} <font-awesome-icon :icon="sortIcon(col.key)" aria-hidden="true" /></button>
-                        </th>
-                        <th scope="col">{{ $t("mountedIn") }}</th>
-                        <th scope="col" :aria-sort="ariaSort('backups')">
-                            <button type="button" class="volumes-table__sort" @click="sortBy('backups')">{{ $t("backups") }} <font-awesome-icon :icon="sortIcon('backups')" aria-hidden="true" /></button>
-                        </th>
-                        <th scope="col"><span class="visually-hidden">{{ $t("actions") }}</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="vol in shown" :key="vol.name" :class="{ 'volumes-table__row--selected': selected.has(vol.name) }" :data-volume="vol.name">
-                        <td class="volumes-table__check">
-                            <input
-                                type="checkbox"
-                                class="form-check-input"
-                                :checked="selected.has(vol.name)"
-                                :disabled="vol.status !== 'unused'"
-                                :title="vol.status !== 'unused' ? $t('removeVolumeInUse') : undefined"
-                                :aria-label="$t('selectVolume', [ vol.name ])"
-                                @change="toggleOne(vol.name)"
-                            >
-                        </td>
-                        <th scope="row" class="volumes-table__name">
-                            <VolumeName :volume="vol" :endpoint="endpoint" :to="volumeLink(vol.name, endpoint)" />
-                        </th>
-                        <td class="num">{{ vol.sizeBytes < 0 ? "—" : formatBytes(vol.sizeBytes) }}</td>
-                        <td><MountStatus :status="vol.status" /></td>
-                        <td class="volumes-table__mountpoint volumes-mono" :title="vol.mountpoint">{{ vol.mountpoint || "—" }}</td>
-                        <td class="volumes-table__created" :title="vol.createdAt ? localDateTime(vol.createdAt) : ''">{{ vol.createdAt ? $t("timeAgo", [ ago(vol.createdAt) ]) : "—" }}</td>
-                        <td><MountUsers :users="vol.users" :endpoint="endpoint" /></td>
-                        <td>
-                            <router-link :to="volumeLink(vol.name, endpoint, 'backups')" class="volumes-table__backups">
-                                <template v-if="vol.backups > 0">{{ $tc("backupCount", vol.backups, [ vol.backups ]) }} · {{ $t("timeAgo", [ ago(vol.lastBackup as string) ]) }}</template>
-                                <template v-else>{{ $t("noBackups") }}</template>
-                            </router-link>
-                        </td>
-                        <td class="volumes-table__actions">
-                            <DkButton size="sm" variant="outline-neutral" icon="box-archive" :disabled="!!working" :title="$t('backUpNow')" :aria-label="`${$t('backUpNow')}: ${vol.name}`" @click="backup(vol)" />
-                            <DkButton v-if="vol.status === 'unused'" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteVolume')" :aria-label="`${$t('deleteVolume')}: ${vol.name}`" @click="openDelete(vol)" />
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div v-else-if="!$root?.isMobile" class="volumes-table-wrap">
+                <table class="volumes-table volumes-table--volumes">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="volumes-table__check">
+                                <input type="checkbox" class="form-check-input" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :disabled="selectable.length === 0" :aria-label="$t('selectAllUnused')" @change="toggleAll">
+                            </th>
+                            <th v-for="col in columns" :key="col.key" scope="col" :class="{ num: col.key === 'size' }" :aria-sort="ariaSort(col.key)">
+                                <button type="button" class="volumes-table__sort" @click="sortBy(col.key)">{{ col.label }} <font-awesome-icon :icon="sortIcon(col.key)" aria-hidden="true" /></button>
+                            </th>
+                            <th scope="col">{{ $t("mountedIn") }}</th>
+                            <th scope="col" :aria-sort="ariaSort('backups')">
+                                <button type="button" class="volumes-table__sort" @click="sortBy('backups')">{{ $t("backups") }} <font-awesome-icon :icon="sortIcon('backups')" aria-hidden="true" /></button>
+                            </th>
+                            <th scope="col"><span class="visually-hidden">{{ $t("actions") }}</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="vol in shown" :key="vol.name" :class="{ 'volumes-table__row--selected': selected.has(vol.name) }" :data-volume="vol.name">
+                            <td class="volumes-table__check">
+                                <input
+                                    type="checkbox"
+                                    class="form-check-input"
+                                    :checked="selected.has(vol.name)"
+                                    :disabled="vol.status !== 'unused'"
+                                    :title="vol.status !== 'unused' ? $t('removeVolumeInUse') : undefined"
+                                    :aria-label="$t('selectVolume', [ vol.name ])"
+                                    @change="toggleOne(vol.name)"
+                                >
+                            </td>
+                            <th scope="row" class="volumes-table__name">
+                                <VolumeName :volume="vol" :endpoint="endpoint" :to="volumeLink(vol.name, endpoint)" />
+                            </th>
+                            <td class="num">{{ vol.sizeBytes < 0 ? "—" : formatBytes(vol.sizeBytes) }}</td>
+                            <td><MountStatus :status="vol.status" /></td>
+                            <td class="volumes-table__mountpoint volumes-mono" :title="vol.mountpoint">{{ vol.mountpoint || "—" }}</td>
+                            <td class="volumes-table__created" :title="vol.createdAt ? localDateTime(vol.createdAt) : ''">{{ vol.createdAt ? $t("timeAgo", [ ago(vol.createdAt) ]) : "—" }}</td>
+                            <td><MountUsers :users="vol.users" :endpoint="endpoint" /></td>
+                            <td>
+                                <router-link :to="volumeLink(vol.name, endpoint, 'backups')" class="volumes-table__backups">
+                                    <template v-if="vol.backups > 0">{{ $tc("backupCount", vol.backups, [ vol.backups ]) }} · {{ $t("timeAgo", [ ago(vol.lastBackup as string) ]) }}</template>
+                                    <template v-else>{{ $t("noBackups") }}</template>
+                                </router-link>
+                            </td>
+                            <td class="volumes-table__actions">
+                                <DkButton size="sm" variant="outline-neutral" icon="box-archive" :disabled="!!working" :title="$t('backUpNow')" :aria-label="`${$t('backUpNow')}: ${vol.name}`" @click="backup(vol)" />
+                                <DkButton v-if="vol.status === 'unused'" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteVolume')" :aria-label="`${$t('deleteVolume')}: ${vol.name}`" @click="openDelete(vol)" />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
             <ul v-else class="volume-cards">
                 <li v-for="vol in shown" :key="vol.name" class="volume-card">
@@ -104,22 +106,24 @@
                 <h2 id="binds-title" class="dk-panel__title">{{ $t("hostFolders") }} <span class="dk-panel__count">{{ binds.length }}</span></h2>
                 <span class="dk-panel__hint">{{ $t("hostFoldersHint") }}</span>
             </header>
-            <table v-if="!$root?.isMobile" class="volumes-table">
-                <thead>
-                    <tr>
-                        <th scope="col">{{ $t("hostPath") }}</th>
-                        <th scope="col">{{ $t("Status") }}</th>
-                        <th scope="col">{{ $t("mountedIn") }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="bind in binds" :key="bind.source">
-                        <th scope="row" class="volumes-mono volumes-table__path">{{ bind.source }}</th>
-                        <td><MountStatus :status="bind.status" /></td>
-                        <td><MountUsers :users="bind.users" :endpoint="endpoint" /></td>
-                    </tr>
-                </tbody>
-            </table>
+            <div v-if="!$root?.isMobile" class="volumes-table-wrap">
+                <table class="volumes-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ $t("hostPath") }}</th>
+                            <th scope="col">{{ $t("Status") }}</th>
+                            <th scope="col">{{ $t("mountedIn") }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="bind in binds" :key="bind.source">
+                            <th scope="row" class="volumes-mono volumes-table__path">{{ bind.source }}</th>
+                            <td><MountStatus :status="bind.status" /></td>
+                            <td><MountUsers :users="bind.users" :endpoint="endpoint" /></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <ul v-else class="volume-cards">
                 <li v-for="bind in binds" :key="bind.source" class="volume-card">
                     <div class="volume-card__top">
@@ -596,6 +600,13 @@ function backup(volume: VolumeInfo) {
     }
 }
 
+// A narrow window scrolls the table inside its panel, not the page; the
+// wrapper is also the containing block of the visually hidden header text
+.volumes-table-wrap {
+    position: relative;
+    overflow-x: auto;
+}
+
 .volumes-table {
     width: 100%;
     border-collapse: collapse;
@@ -630,6 +641,7 @@ function backup(volume: VolumeInfo) {
 }
 
 .volumes-table__name {
+    min-width: 14rem;
     max-width: 320px;
     font-weight: normal;
 }

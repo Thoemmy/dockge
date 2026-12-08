@@ -463,7 +463,7 @@ export interface FoundArtifacts {
  * @param digest sha256:...
  * @returns Referrer descriptors
  */
-async function referrersOf(client: RepoClient, digest: string): Promise<{ artifactType?: string; annotations?: Record<string, string> }[]> {
+async function referrersOf(client: RepoClient, digest: string): Promise<{ artifactType?: string; digest?: string; annotations?: Record<string, string> }[]> {
     const index = "application/vnd.oci.image.index.v1+json";
     let res = await client.request(`referrers/${digest}`, "GET", index);
     if (!res.ok) {
@@ -526,6 +526,119 @@ export async function findArtifacts(client: RepoClient, digest: string): Promise
         }
     }
     return found;
+}
+
+/** Fulcio's certificate extensions for the OIDC issuer: v2 (DER string), v1 (raw) */
+const ISSUER_V2_OID = Buffer.from([ 0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x01, 0x83, 0xbf, 0x30, 0x01, 0x08 ]);
+const ISSUER_V1_OID = Buffer.from([ 0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x01, 0x83, 0xbf, 0x30, 0x01, 0x01 ]);
+
+/**
+ * Read a DER length
+ * @param der Bytes
+ * @param at Offset of the length
+ * @returns Length and the offset of the content
+ */
+function derLength(der: Buffer, at: number): { length: number; start: number } {
+    const first = der[at];
+    if (first < 0x80) {
+        return { length: first,
+            start: at + 1 };
+    }
+    const count = first & 0x7f;
+    let length = 0;
+    for (let i = 1; i <= count; i++) {
+        length = length * 256 + der[at + i];
+    }
+    return { length,
+        start: at + 1 + count };
+}
+
+/**
+ * The value of a Fulcio extension: after the OID, an optional critical
+ * flag, then an OCTET STRING
+ * @param der The certificate
+ * @param oid The extension's OID, DER encoded
+ * @returns The bytes inside the OCTET STRING, or undefined
+ */
+function extensionValue(der: Buffer, oid: Buffer): Buffer | undefined {
+    const at = der.indexOf(oid);
+    if (at < 0) {
+        return undefined;
+    }
+    let pos = at + oid.length;
+    if (der[pos] === 0x01) {
+        pos += 3;
+    }
+    if (der[pos] !== 0x04) {
+        return undefined;
+    }
+    const { length, start } = derLength(der, pos + 1);
+    return der.subarray(start, start + length);
+}
+
+/**
+ * Signer and issuer from a Fulcio (keyless) certificate
+ * @param der The certificate, DER
+ * @returns Signer (its URI or e-mail) and OIDC issuer, "" where missing
+ */
+export function certificateIdentity(der: Buffer): { signer: string; issuer: string } {
+    let signer = "";
+    try {
+        const alt = new crypto.X509Certificate(der).subjectAltName ?? "";
+        signer = /(?:URI|email):([^,]+)/.exec(alt)?.[1]?.trim() ?? "";
+    } catch (e) {
+        return { signer: "",
+            issuer: "" };
+    }
+    let issuer = "";
+    const v2 = extensionValue(der, ISSUER_V2_OID);
+    if (v2 && v2[0] === 0x0c) {
+        const { length, start } = derLength(v2, 1);
+        issuer = v2.subarray(start, start + length).toString("utf-8");
+    } else {
+        issuer = extensionValue(der, ISSUER_V1_OID)?.toString("utf-8") ?? "";
+    }
+    return { signer,
+        issuer };
+}
+
+/**
+ * Signer and issuer of an image's Sigstore bundle signature: cosign 3 doesn't
+ * print them, so read the certificate from the bundle in the registry
+ * @param client Client for the image's repository
+ * @param digest sha256:...
+ * @returns Signer and issuer, "" where not found
+ */
+export async function bundleIdentity(client: RepoClient, digest: string): Promise<{ signer: string; issuer: string }> {
+    for (const ref of await referrersOf(client, digest)) {
+        if (!String(ref.artifactType ?? "").startsWith(BUNDLE_TYPE) || bundleKind(ref.annotations?.[PREDICATE_ANNOTATION]) !== "signature" || !ref.digest) {
+            continue;
+        }
+        try {
+            const manifest = await (await client.request(`manifests/${ref.digest}`, "GET", "application/vnd.oci.image.manifest.v1+json")).json() as { layers?: { digest?: string }[] };
+            const layer = manifest.layers?.[0]?.digest;
+            if (!layer) {
+                continue;
+            }
+            const res = await client.request(`blobs/${layer}`, "GET", "*/*");
+            if (!res.ok) {
+                continue;
+            }
+            const bundle = await res.json() as { verificationMaterial?: { certificate?: { rawBytes?: string }; x509CertificateChain?: { certificates?: { rawBytes?: string }[] } } };
+            const material = bundle.verificationMaterial;
+            const raw = material?.certificate?.rawBytes ?? material?.x509CertificateChain?.certificates?.[0]?.rawBytes;
+            if (raw) {
+                const identity = certificateIdentity(Buffer.from(raw, "base64"));
+                if (identity.signer) {
+                    return identity;
+                }
+            }
+        } catch (e) {
+            // Try the next one
+        }
+    }
+    return { signer: "",
+        issuer: "" };
 }
 
 /**
@@ -901,6 +1014,12 @@ export class SignatureChecker {
                     row.status = result.status;
                     row.signer = result.signer;
                     row.issuer = result.issuer;
+                    if (result.status === "verified" && rule.kind === "keyless" && !row.signer) {
+                        // cosign 3 prints no certificate details for bundles
+                        const identity = row.format === "bundle" ? await bundleIdentity(client, image.digest).catch(() => null) : null;
+                        row.signer = identity?.signer ?? "";
+                        row.issuer = identity?.issuer || rule.issuer;
+                    }
                     row.message = result.message;
                 }
                 if (found.provenance && !rule) {

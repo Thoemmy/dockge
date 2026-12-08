@@ -1162,5 +1162,20 @@
     "provRef": "Ref",
     "provCommit": "Commit",
     "provRun": "Build-Lauf",
-    "provRunOpen": "Lauf öffnen"
+    "provRunOpen": "Lauf öffnen",
+    "sigCheckOne": "Signatur prüfen",
+    "imagePullAgain": "Tag neu pullen",
+    "imageSbomAs": "SBOM herunterladen: {0}",
+    "imageCopyRef": "Referenz kopieren",
+    "imageCopyId": "Image-ID kopieren",
+    "imageVersions": "{0} Versionen",
+    "imageGroupToggle": "Versionen von {0} zeigen oder verbergen",
+    "imageGroupLatest": "Neueste: {0}",
+    "imageGroupUsed": "{0} von {1} verwendet",
+    "imageGroupUnused": "Keine verwendet",
+    "imageRemoveOlder": "Ältere unbenutzte Versionen entfernen",
+    "imageRemoveOlderMsg": "{0} ältere unbenutzte Versionen von {1} entfernen? Das gibt {2} frei.",
+    "imageRemovedOlder": "{0} Versionen entfernt, {1} frei geworden",
+    "updCheckButton": "Updates prüfen",
+    "volumeRemoved": "Volume gelöscht"
 }

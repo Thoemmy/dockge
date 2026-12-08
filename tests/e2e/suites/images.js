@@ -12,7 +12,7 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.waitForSelector(".images-table tbody tr"); await p.waitForTimeout(400);
   const rows = () => p.locator(".images-table tbody tr");
   const tile = (i) => p.locator(".tile").nth(i);
-  check("12 images", await rows().count() === 12, await rows().count());
+  check("12 images in 11 rows: nextcloud's two versions are one group", await rows().count() === 11, await rows().count());
   check("tiles: all 12 · 6.73 GB", (await tile(0).innerText()).replace(/\s+/g, " ").includes("12 6.73 GB"), await tile(0).innerText());
   check("rail item active", await p.locator(".rail__item.active[href='/images']").count() === 1, null);
   check("breadcrumb", (await p.locator(".topbar").innerText()).includes("Images"), null);
@@ -20,27 +20,57 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   check("stack link", await rows().filter({ hasText: "mariadb" }).locator("a[href='/compose/nextcloud']").count() === 1, null);
   check("stopped user: hollow dot", await rows().filter({ hasText: "paperless" }).locator(".image-users__dot--running").count() === 0, null);
   check("non-compose container by name", (await rows().filter({ hasText: "portainer-ce" }).innerText()).includes("portainer"), null);
-  check("no remove button for used images", await rows().filter({ hasText: "mariadb" }).locator("button").count() === 0, null);
+  // A repository with several versions: one row, closed while nothing needs attention
+  const group = p.locator(".images-group", { hasText: "nextcloud" });
+  const gText = (await group.innerText()).replace(/\s+/g, " ");
+  check("group: versions, size, tags, usage", gText.includes("2 versions") && gText.includes("2.39 GB") && gText.includes("29-apache") && gText.includes("28-apache") && gText.includes("1 of 2 in use"), gText);
+  check("group: closed", await group.locator(".images-group__toggle[aria-expanded=false]").count() === 1 && await p.locator(".images-table__child").count() === 0);
+  const cols = () => p.$$eval(".images-table thead th", ths => ths.map(th => Math.round(th.getBoundingClientRect().left)).join(","));
+  const colsBefore = await cols();
+  await group.locator(".images-group__toggle").click();
+  check("opening a group doesn't move the columns", await cols() === colsBefore, [ colsBefore, await cols() ]);
+  const kids = p.locator(".images-table__child");
+  check("group opened: both versions, newest first", await kids.count() === 2 && (await kids.nth(0).innerText()).includes("29-apache") && (await kids.nth(1).innerText()).includes("28-apache"), await kids.allInnerTexts());
+  await p.screenshot({ path: "img-group.png" });
+  await group.locator(".images-group__toggle").click();
+  check("group closed again", await kids.count() === 0);
+  // Row actions: the same ⋯ menu everywhere
+  const more = async text => { await rows().filter({ hasText: text }).first().locator(".image-more button").first().click(); await p.waitForTimeout(200);
+    return rows().filter({ hasText: text }).first().locator(".image-more .dropdown-menu"); };
+  const mm = await more("mariadb");
+  const mItems = (await mm.locator(".dropdown-item").allInnerTexts()).map(x => x.trim());
+  check("⋯ menu: open, pull, copy", mItems.includes("Open image page") && mItems.includes("Pull tag again") && mItems.includes("Copy reference") && mItems.includes("Copy image ID"), mItems);
+  check("⋯ menu: no remove for a used image", await mm.locator(".image-more__remove").count() === 0);
+  check("⋯ menu: no scan or signature while off", await mm.locator(".image-more__scan, .image-more__sig, .image-more__sbom").count() === 0);
+  await p.screenshot({ path: "img-more.png" });
+  await p.keyboard.press("Escape");
+  check("no update button without an update", await rows().filter({ hasText: "mariadb" }).locator(".image-update-menu").count() === 0);
+  const dots = await p.$$eval(".images-table .image-more > button", bs => bs.map(b => ({ text: b.textContent.trim(), right: Math.round(b.getBoundingClientRect().right), gap: b.querySelector("svg").classList.contains("me-1") })));
+  check("⋯ is icon-only and centred", dots.every(d => d.text === "" && !d.gap), dots[0]);
+  check("⋯ lines up on the right in every row", new Set(dots.map(d => d.right)).size === 1, dots.map(d => d.right));
+  const tb = await p.$$eval(".images-toolbar .btn", bs => bs.map(b => b.className.includes("btn-outline-neutral") || b.className.includes("btn-sm")));
+  check("toolbar: all actions are the same kind of button", tb.length >= 2 && tb.every(Boolean), tb);
+  check("one actions column: every row has ⋯", await p.locator(".images-table tbody tr:not(.images-group) .image-more").count() === 10, await p.locator(".images-table tbody tr:not(.images-group) .image-more").count());
   // filters
   await tile(2).click();
   check("unused filter: 4", await rows().count() === 4, await rows().count());
   await tile(3).click();
   check("dangling filter: 2", await rows().count() === 2, null);
   await tile(3).click();
-  check("click again: back to all", await rows().count() === 12, null);
+  check("click again: back to all", await rows().count() === 11, null);
   // sort by size
   await p.click("button:has-text('Size')");
-  check("sort by size, largest first", (await rows().first().innerText()).includes("jellyfin"), await rows().first().innerText());
+  check("sort by size, largest first: the group by its total", (await rows().first().innerText()).includes("nextcloud") && (await rows().nth(1).innerText()).includes("jellyfin"), await rows().first().innerText());
   check("aria-sort", await p.locator("th[aria-sort=descending]").innerText().then(t => t.includes("Size")), null);
   // search
   await p.fill(".images-toolbar__search input", "nextcloud");
-  check("search by name and stack", await rows().count() === 4, await rows().count());
+  check("search by name and stack, the group opened", await rows().count() === 5 && await p.locator(".images-table__child").count() === 2, await rows().count());
   await p.fill(".images-toolbar__search input", "");
   // remove one
-  await rows().filter({ hasText: "postgres" }).locator("button").click();
+  await (await more("postgres")).locator(".image-more__remove").click();
   check("remove dialog says freed size", (await p.locator(".modal").innerText()).includes("412 MB"), null);
   await p.click(".modal .btn-danger");
-  await p.waitForFunction(() => document.querySelectorAll(".images-table tbody tr").length === 11);
+  await p.waitForFunction(() => document.querySelectorAll(".images-table tbody tr").length === 10);
   check("removed: 11 left", true, null);
   // prune dangling
   await p.click("button:has-text('Clean up')");
@@ -51,14 +81,29 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.waitForSelector(".Vue-Toastification__toast:has-text(\"Removed unused\")", { timeout: 8000 });
   const toast = await p.locator(".Vue-Toastification__toast:has-text(\"Removed unused\")").innerText();
   check("toast: freed 534 MB", toast.includes("534 MB"), toast);
-  await p.waitForFunction(() => document.querySelectorAll(".images-table tbody tr").length === 9);
+  await p.waitForFunction(() => document.querySelectorAll(".images-table tbody tr").length === 8);
   check("dangling gone", true, null);
+  // Remove the older unused versions of a repository
+  await group.locator(".images-group__menu button").first().click(); await p.waitForTimeout(200);
+  await group.locator(".images-group__remove-older").click();
+  const om = await p.locator(".modal").innerText();
+  check("remove older: lists 28-apache and the size", om.includes("nextcloud:28-apache") && om.includes("1.18 GB") && !om.includes("29-apache"), om);
+  await p.click(".modal .btn-danger");
+  await p.waitForSelector(".Vue-Toastification__toast:has-text(\"Removed 1 versions\")", { timeout: 8000 });
+  await p.waitForFunction(() => document.querySelectorAll(".images-group").length === 0);
+  check("remove older: one version left, no group", await rows().filter({ hasText: "29-apache" }).count() === 1 && await rows().filter({ hasText: "28-apache" }).count() === 0);
   // update check
-  await p.click("button:has-text('Check now')");
+  await p.click("#upd-check");
   await p.waitForFunction(() => document.querySelectorAll(".upd-cell--update").length > 0, null, { timeout: 30000 });
   check("update shown after check", (await rows().filter({ has: p.locator(".upd-cell--update") }).innerText()).includes("jellyfin"), null);
   check("updates tile counts it", (await tile(4).innerText()).replace(/\s+/g, " ").includes("1 1 stack"), await tile(4).innerText());
   await p.screenshot({ path: "img-after.png" });
+  // A narrow window that isn't a phone: the table scrolls in its panel, not the page
+  await p.setViewportSize({ width: 820, height: 1000 }); await p.waitForTimeout(300);
+  check("narrow: no page scrollbar", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [ document.documentElement.scrollWidth, innerWidth ]));
+  check("narrow: the table scrolls in its panel", await p.evaluate(() => { const w = document.querySelector(".images-table-wrap"); return w && w.scrollWidth > w.clientWidth; }));
+  await p.screenshot({ path: "img-narrow.png" });
+  await p.setViewportSize({ width: 1440, height: 1000 });
   // palette
   await p.keyboard.press("Control+k"); await p.keyboard.type("images"); await p.waitForTimeout(300);
   check("palette has Images", (await p.locator("[role=option]").first().innerText()).includes("Images"), null);
@@ -68,6 +113,7 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await m.waitForSelector(".image-card"); await m.waitForTimeout(400);
   check("phone: bottom nav has Images", await m.locator(".bottom-nav a[href='/images']").count() === 1, null);
   check("phone: no horizontal scroll", await m.evaluate(() => document.documentElement.scrollWidth <= 390 && innerWidth === 390), null);
+  check("phone: ⋯ on each card", await m.locator(".image-card .image-more").count() === await m.locator(".image-card:not(.image-card--group)").count());
   await m.screenshot({ path: "img-mob.png" });
   check("no page errors", errors.length === 0, errors);
   console.log(fails ? fails + " FAILED" : "ALL PASS");

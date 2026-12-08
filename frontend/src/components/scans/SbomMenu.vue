@@ -10,59 +10,18 @@
 </template>
 
 <script setup lang="ts">
-/**
- * Download an image's SBOM, CycloneDX or SPDX. The agent lets Trivy make
- * the file first (this can take a minute), then the browser downloads it
- * with the ticket it got back (backend/sbom.ts).
- */
-import { getCurrentInstance, ref } from "vue";
-import { useI18n } from "vue-i18n";
+/** Download an image's SBOM, CycloneDX or SPDX (see sbom.ts) */
 import DkMenu from "../ui/DkMenu.vue";
 import DkMenuItem from "../ui/DkMenuItem.vue";
-import { backupTransferURL } from "../volumes/volumes";
+import { SBOM_FORMATS as FORMATS, useSbomDownload } from "./sbom";
 
 const props = defineProps<{
     endpoint: string;
     imageId: string;
 }>();
 
-const FORMATS = [
-    {
-        key: "cyclonedx",
-        label: "CycloneDX (JSON)",
-    },
-    {
-        key: "spdx",
-        label: "SPDX (JSON)",
-    },
-];
-
-const { t } = useI18n();
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const root = getCurrentInstance()?.proxy?.$root as any;
-const making = ref("");
-
-/**
- * Make and download the SBOM
- * @param format cyclonedx or spdx
- */
-function download(format: string) {
-    making.value = format;
-    root.emitAgent(props.endpoint, "sbomTicket", props.imageId, format, (res: { ok: boolean; msg?: string; ticket?: string; file?: string }) => {
-        making.value = "";
-        if (!res.ok || !res.ticket) {
-            // Trivy's own message is not a translation key
-            root.toastError(res.msg === "scansOff" ? t("scansOff") : t("sbomFailed", [ res.msg ?? "" ]));
-            return;
-        }
-        const link = document.createElement("a");
-        link.href = backupTransferURL("download", res.ticket, props.endpoint, undefined, "sbom");
-        link.download = res.file ?? `sbom-${format}.json`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    });
-}
+const { making, download: make } = useSbomDownload();
+const download = (format: string) => make(props.endpoint, props.imageId, format);
 </script>
 
 <style scoped lang="scss">

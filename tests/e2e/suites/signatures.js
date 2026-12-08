@@ -132,6 +132,12 @@ const GH = "https://token.actions.githubusercontent.com";
   await checkNow(p, [ "sha256:gha1" ]);
   const gh = (await sigs(p))["sha256:gha1"];
   check("fallback tag: signature bundle found and verified", gh?.format === "bundle" && gh.status === "verified" && !gh.provenance, gh);
+  // Keyless: cosign 3 prints no signer for a bundle; it's read from the bundle's certificate
+  const acme = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/ghcrapp", kind: "keyless", identity: "^https://github.com/acme/", issuer: GH });
+  await checkNow(p, [ "sha256:gha1" ]);
+  const gk = (await sigs(p))["sha256:gha1"];
+  check("bundle: signer and issuer from its certificate", gk?.status === "verified" && gk.signer === "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1" && gk.issuer === GH, gk);
+  await agent(p, "deleteSignatureRule", acme.status.rules.find(x => x.pattern === "localhost:5055/ghcrapp").id);
   fs.writeFileSync(IMAGES, before);
 
   // Settings page
@@ -158,6 +164,16 @@ const GH = "https://token.actions.githubusercontent.com";
 
   // Images page
   await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
+  // A narrower window with the extra columns on: the name keeps its room, the table scrolls in its panel
+  for (const w of [ 1050, 820 ]) {
+    await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(300);
+    const nameW = await p.locator(".images-table thead th").first().evaluate(th => th.getBoundingClientRect().width);
+    const rowH = await p.locator(".images-table tbody tr").first().evaluate(tr => tr.getBoundingClientRect().height);
+    check(`${w}px: name column keeps its width, rows stay low`, nameW >= 280 && rowH < 140, [ nameW, rowH ]);
+    check(`${w}px: no page scrollbar`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [ document.documentElement.scrollWidth, innerWidth ]));
+  }
+  await p.screenshot({ path: "sig-narrow.png" });
+  await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(300);
   const rowSig = async name => p.locator(`.images-table tbody tr:has-text('${name}') .images-table__sig`).innerText();
   check("images: signature column", (await p.innerText(".images-table thead")).includes("Signature"));
   check("images: verified", (await rowSig("localhost:5055/nginx")).includes("Verified"), await rowSig("localhost:5055/nginx"));

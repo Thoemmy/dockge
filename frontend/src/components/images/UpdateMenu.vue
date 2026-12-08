@@ -3,11 +3,12 @@
         v-if="actions.length > 0"
         class="image-update-menu"
         size="sm"
-        variant="outline-neutral"
-        icon="cloud-arrow-down"
+        variant="outline-primary"
+        icon="arrow-up"
         align="end"
+        floating
         :aria-label="`${$t('updUpdate')}: ${name}`"
-        :label="compact ? $t('updUpdate') : undefined"
+        :label="$t('updUpdate')"
     >
         <DkMenuItem
             v-for="action in actions"
@@ -43,8 +44,6 @@ const props = defineProps<{
     /** Display name, for the menu's label */
     name: string;
     busy?: boolean;
-    /** Phones: a button with words */
-    compact?: boolean;
 }>();
 
 const emit = defineEmits<{

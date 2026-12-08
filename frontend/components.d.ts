@@ -41,6 +41,7 @@ declare module 'vue' {
     HostPicker: typeof import('./src/components/HostPicker.vue')['default']
     Hosts: typeof import('./src/components/settings/Hosts.vue')['default']
     HostsCard: typeof import('./src/components/dashboard/HostsCard.vue')['default']
+    ImageActions: typeof import('./src/components/images/ImageActions.vue')['default']
     ImageName: typeof import('./src/components/images/ImageName.vue')['default']
     ImageUpdates: typeof import('./src/components/settings/ImageUpdates.vue')['default']
     ImageUpdatesDialog: typeof import('./src/components/dashboard/ImageUpdatesDialog.vue')['default']
