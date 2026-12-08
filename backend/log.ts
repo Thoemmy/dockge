@@ -1,3 +1,4 @@
+/* eslint-disable camelcase */
 // Console colors
 // https://stackoverflow.com/questions/9781218/how-to-change-node-jss-console-font-color
 import { intHash, isDev } from "../common/util-common";

@@ -23,15 +23,15 @@
                     </div>
 
                     <div v-if="currentTab === 'storage'" id="stack-panel-storage" role="tabpanel" aria-labelledby="stack-tab-storage">
-                        <StackFiles />
+                        <LazyStackFiles />
                     </div>
 
                     <div v-if="currentTab === 'compose'" id="stack-panel-compose" role="tabpanel" aria-labelledby="stack-tab-compose">
-                        <StackEditors />
+                        <LazyStackEditors />
                     </div>
 
                     <div v-if="currentTab === 'terminal'" id="stack-panel-terminal" role="tabpanel" aria-labelledby="stack-tab-terminal">
-                        <StackShell />
+                        <LazyStackShell />
                     </div>
                 </template>
 
@@ -51,7 +51,7 @@
                 </div>
 
                 <!-- Editing: services, files and a form for the selection -->
-                <StackEditor v-if="isEditMode" />
+                <LazyStackEditor v-if="isEditMode" />
             </template>
 
             <div v-if="!stack.isManagedByKontama && !processing" class="dk-panel dk-panel__body">
@@ -73,14 +73,14 @@
                     <font-awesome-icon :icon="outputOpen ? 'chevron-down' : 'chevron-up'" class="ms-auto" aria-hidden="true" />
                 </button>
                 <div v-show="outputOpen" id="deploy-output" class="output__body">
-                    <Terminal
+                    <ProgressTerminal
                         ref="progressTerminal"
                         class="output__terminal"
                         :name="terminalName"
                         :endpoint="endpoint"
                         :rows="progressTerminalRows"
                         @has-data="onProgressData"
-                    ></Terminal>
+                    ></ProgressTerminal>
                 </div>
             </section>
         </div>
@@ -103,11 +103,7 @@ import StackTabs from "../components/stack/StackTabs.vue";
 import StackServices from "../components/stack/StackServices.vue";
 import StackDetails from "../components/stack/StackDetails.vue";
 import StackResources from "../components/stack/StackResources.vue";
-import StackShell from "../components/stack/StackShell.vue";
-import StackEditors from "../components/stack/StackEditors.vue";
-import StackEditor from "../components/stack/StackEditor.vue";
 import StackToolbar from "../components/stack/StackToolbar.vue";
-import StackFiles from "../components/stack/StackFiles.vue";
 import StackGit from "../components/git/StackGit.vue";
 import UpdateDialog from "../components/stack/UpdateDialog.vue";
 import { countChanges, diffLines } from "../components/stack/diff";
@@ -115,7 +111,17 @@ import { normalizeRef, withTag } from "../components/images/images";
 import { STACK_CONTEXT, createStackContext } from "../components/stack/context";
 import { registerCommands } from "../components/palette/commands";
 import dotenv from "dotenv";
-import { ref } from "vue";
+import { defineAsyncComponent, ref } from "vue";
+
+// Code editor (CodeMirror) and terminal (xterm) are big: load them with the
+// tab that shows them. The names differ from the files, so the component
+// auto-import does not turn them back into static imports.
+const LazyStackEditors = defineAsyncComponent(() => import("../components/stack/StackEditors.vue"));
+const LazyStackEditor = defineAsyncComponent(() => import("../components/stack/StackEditor.vue"));
+const LazyStackShell = defineAsyncComponent(() => import("../components/stack/StackShell.vue"));
+const LazyStackFiles = defineAsyncComponent(() => import("../components/stack/StackFiles.vue"));
+// The deploy output: loaded after the page is shown, not before
+const ProgressTerminal = defineAsyncComponent(() => import("../components/Terminal.vue"));
 
 const template = `
 services:
@@ -139,13 +145,14 @@ export default {
         StackServices,
         StackDetails,
         StackResources,
-        StackShell,
-        StackEditors,
-        StackEditor,
+        LazyStackShell,
+        LazyStackEditors,
+        LazyStackEditor,
+        ProgressTerminal,
         StackToolbar,
         StackLogs,
         UpdateDialog,
-        StackFiles,
+        LazyStackFiles,
         StackGit,
     },
     provide() {

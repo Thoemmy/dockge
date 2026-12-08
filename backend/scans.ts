@@ -461,6 +461,7 @@ export class VulnScanner {
         } catch (e) {
             log.warn("scans", "Scheduled scan: " + (e instanceof Error ? e.message : e));
         }
+        await this.dropStaleCompares();
         this.timer = setTimeout(() => this.scheduleTick(), SCHEDULE_CHECK);
     }
 
@@ -533,6 +534,7 @@ export class VulnScanner {
         await this.requireEnabled();
         const { images } = await localImages();
         await this.dropGone(new Set(images.keys()));
+        await this.dropStaleCompares();
         await Settings.set("vulnScanLastRun", new Date().toISOString(), "general");
         return this.scanImages([ ...images.keys() ]);
     }
@@ -564,6 +566,17 @@ export class VulnScanner {
         if (gone.length > 0) {
             await R.knex("image_scan").whereIn("image_id", gone).delete();
             await dropPackages(gone);
+        }
+    }
+
+    /** Drop the stored update comparisons no image needs any more */
+    async dropStaleCompares() {
+        try {
+            // Imported here: update-compare imports this module
+            const { dropStaleCompares } = await import("./update-compare");
+            await dropStaleCompares();
+        } catch (e) {
+            log.warn("scans", "Dropping stale comparisons: " + (e instanceof Error ? e.message : e));
         }
     }
 
