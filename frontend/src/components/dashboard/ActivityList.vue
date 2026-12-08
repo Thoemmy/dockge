@@ -2,7 +2,7 @@
     <ul v-if="rows.length > 0" class="activity">
         <li v-for="row in rows" :key="row.key" class="activity__row">
             <time class="activity__time" :datetime="row.time" :title="row.fullTime">{{ row.shortTime }}</time>
-            <span class="activity__text"><router-link :to="row.to" class="activity__stack">{{ row.stack }}</router-link> {{ row.what }}</span>
+            <span class="activity__text"><router-link v-if="row.stack" :to="row.to" class="activity__stack">{{ row.stack }}</router-link> {{ row.what }}</span>
         </li>
     </ul>
     <p v-else class="activity__empty">{{ $t("noActivity") }}</p>
@@ -45,8 +45,9 @@ const ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "updat
  * @returns Words
  */
 function describe(entry: ActivityEntry): string {
-    let text = ACTIONS.includes(entry.action) ? t(`activity_${entry.action}`, [ entry.service ?? "" ]) : entry.action;
-    if ((entry.action === "exited" || entry.action.startsWith("git_sync") || entry.action.startsWith("git_auto_")) && entry.detail) {
+    const known = ACTIONS.includes(entry.action) || /^job_(backup|image_cleanup|stack_update)_(ok|skipped|failed)$/.test(entry.action);
+    let text = known ? t(`activity_${entry.action}`, [ entry.service ?? "" ]) : entry.action;
+    if ((entry.action === "exited" || entry.action.startsWith("git_sync") || entry.action.startsWith("git_auto_") || entry.action.startsWith("job_")) && entry.detail) {
         text += ` (${entry.detail})`;
     }
     if (entry.username) {
@@ -77,7 +78,8 @@ const rows = computed(() => {
                 }),
             stack: entry.stack,
             to: `/compose/${entry.stack}` + (entry.endpoint ? `/${entry.endpoint}` : ""),
-            what: describe(entry),
+            // Without a stack (an image cleanup, a volume's backup) the text starts the line
+            what: entry.stack ? describe(entry) : describe(entry).replace(/^./, c => c.toUpperCase()),
         };
     });
 });

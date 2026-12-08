@@ -28,6 +28,7 @@ const GlobalEnv = () => import("./components/settings/GlobalEnv.vue");
 const Hosts = () => import("./components/settings/Hosts.vue");
 const TemplateCatalogs = () => import("./components/settings/Templates.vue");
 const Registries = () => import("./components/settings/Registries.vue");
+const Jobs = () => import("./components/settings/Jobs.vue");
 const Scans = () => import("./components/settings/Scans.vue");
 const Signatures = () => import("./components/settings/Signatures.vue");
 const ImageUpdates = () => import("./components/settings/ImageUpdates.vue");
@@ -146,6 +147,10 @@ const routes = [
                             {
                                 path: "templates",
                                 component: TemplateCatalogs,
+                            },
+                            {
+                                path: "jobs",
+                                component: Jobs,
                             },
                             {
                                 path: "registries",
