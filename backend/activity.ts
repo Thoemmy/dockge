@@ -5,6 +5,7 @@
  * are kept.
  */
 import { R } from "redbean-node";
+import type { Knex } from "knex";
 import { log } from "./log";
 import { KontamaSocket } from "./util-server";
 import { Stack } from "./stack";
@@ -129,6 +130,8 @@ export interface ActivityQuery {
     limit?: number;
     stack?: string;
     category?: ActivityCategory;
+    /** Text in the stack, service, user, action or detail */
+    search?: string;
 }
 
 /**
@@ -143,6 +146,7 @@ export function activityQuery(input: unknown): ActivityQuery {
         limit: typeof q.limit === "number" ? Math.max(1, Math.min(Math.floor(q.limit), 200)) : 50,
         stack: typeof q.stack === "string" && q.stack !== "" ? q.stack.slice(0, 200) : undefined,
         category: (ACTIVITY_CATEGORIES as readonly string[]).includes(String(q.category)) ? q.category as ActivityCategory : undefined,
+        search: typeof q.search === "string" && q.search.trim() !== "" ? q.search.trim().slice(0, 100) : undefined,
     };
 }
 
@@ -176,6 +180,15 @@ export async function activityPage(query: ActivityQuery): Promise<{ entries: Act
         case "enforcement":
             q.where("action", "like", "enforce_%");
             break;
+    }
+    if (query.search) {
+        // "!" escapes, the same in SQLite and MySQL
+        const like = "%" + query.search.replace(/[!%_]/g, c => "!" + c) + "%";
+        q.where((w: Knex.QueryBuilder) => {
+            for (const column of [ "stack_name", "service", "username", "action", "detail" ]) {
+                w.orWhereRaw(`${column} LIKE ? ESCAPE '!'`, [ like ]);
+            }
+        });
     }
     const rows = await q;
     const stacks = await R.knex("activity").distinct("stack_name").whereNot("stack_name", "").orderBy("stack_name");

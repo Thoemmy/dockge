@@ -15,6 +15,7 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { actionWords, showsDetail } from "./activityText";
 
 export interface ActivityEntry {
     id: number;
@@ -32,14 +33,9 @@ const props = defineProps<{
     entries: ActivityEntry[];
     /** Display name of an endpoint, for entries from agents */
     hostName: (endpoint: string) => string;
-    /** Always show the time of day (the activity page groups entries by day) */
-    timeOnly?: boolean;
 }>();
 
 const { t, locale } = useI18n();
-
-/** Actions with their own words; others show as they are */
-const ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "update", "down", "exited", "start_service", "stop_service", "restart_service", "git_sync", "git_import", "git_auto_deployed", "git_auto_synced", "git_auto_waiting", "git_auto_failed", "git_auto_on", "git_auto_off", "enforce_blocked", "enforce_override" ];
 
 /**
  * An entry in words, without the stack name: "restarted by admin", "exited (137)"
@@ -47,9 +43,8 @@ const ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "updat
  * @returns Words
  */
 function describe(entry: ActivityEntry): string {
-    const known = ACTIONS.includes(entry.action) || /^job_(backup|image_cleanup|stack_update)_(ok|skipped|failed|blocked)$/.test(entry.action);
-    let text = known ? t(`activity_${entry.action}`, [ entry.service ?? "" ]) : entry.action;
-    if ((entry.action === "exited" || entry.action.startsWith("git_sync") || entry.action.startsWith("git_auto_") || entry.action.startsWith("job_") || entry.action.startsWith("enforce_")) && entry.detail) {
+    let text = actionWords(t, entry);
+    if (showsDetail(entry)) {
         text += ` (${entry.detail})`;
     }
     if (entry.username) {
@@ -70,7 +65,7 @@ const rows = computed(() => {
             key: `${entry.endpoint}#${entry.id}`,
             time: entry.time,
             fullTime: date.toLocaleString(locale.value),
-            shortTime: isToday || props.timeOnly
+            shortTime: isToday
                 ? date.toLocaleTimeString(locale.value, {
                     hour: "2-digit",
                     minute: "2-digit",

@@ -1383,5 +1383,14 @@
     "activityEnd": "That's all: each host keeps its newest 2000 entries.",
     "activityRefresh": "Refresh",
     "today": "Today",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "activityLead": "What happened on your hosts: actions, stacks that stopped, Git, scheduled jobs and enforcement.",
+    "activitySearch": "Search stack, user, detail…",
+    "activityExport": "Export CSV",
+    "activityColTime": "Time",
+    "activityColEvent": "Event",
+    "activityColUser": "User",
+    "activityColHost": "Host",
+    "activitySystem": "System",
+    "activityCount": "no entries | 1 entry | {n} entries"
 }
