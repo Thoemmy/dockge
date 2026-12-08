@@ -23,16 +23,64 @@ elif cmd == "prune":
         save([r for r in rows if r["ID"] in USED]); print("Total reclaimed space: 2.124GB")
     else:
         save([r for r in rows if r["Repository"] != "<none>"]); print("Total reclaimed space: 533.5MB")
-elif cmd == "pull":
-    ref = sys.argv[2]
-    repo, tag = ref.rsplit(":", 1)
-    if "missing" in ref:
-        sys.stderr.write(f"Error response from daemon: manifest for {ref} not found: manifest unknown\n"); sys.exit(1)
-    if not any(r["Repository"] == repo and r["Tag"] == tag for r in rows):
-        rows.insert(0, {"ID": "sha256:" + hashlib.sha256(ref.encode()).hexdigest()[:4], "Repository": repo, "Tag": tag,
-                        "Size": "52.1MB", "CreatedAt": "2026-12-06 09:00:00 +0100 CET"})
+elif cmd in ("pull", "composepull"):
+    # With pull-new in the work folder, a tag that is here gets a new image
+    # (enforcement suite); the old image stays, untagged if it has no other tag
+    pull_new = os.path.exists(os.environ["E2E_WORK"] + "/pull-new")
+
+    def untag_check(iid):
+        if not any(r["ID"] == iid for r in rows):
+            rows.append({"ID": iid, "Repository": "<none>", "Tag": "<none>", "Size": "52.1MB", "CreatedAt": "2026-12-01 09:00:00 +0100 CET"})
+
+    def pull(ref):
+        repo, tag = ref.rsplit(":", 1) if ":" in ref.split("/")[-1] else (ref, "latest")
+        if "missing" in ref:
+            sys.stderr.write(f"Error response from daemon: manifest for {ref} not found: manifest unknown\n"); sys.exit(1)
+        here = [r for r in rows if r["Repository"] == repo and r["Tag"] == tag]
+        if not here:
+            rows.insert(0, {"ID": "sha256:" + hashlib.sha256(ref.encode()).hexdigest()[:4], "Repository": repo, "Tag": tag,
+                            "Size": "52.1MB", "CreatedAt": "2026-12-06 09:00:00 +0100 CET"})
+        elif pull_new:
+            new_id = "sha256:" + hashlib.sha256((ref + "#new").encode()).hexdigest()[:4]
+            old_id = here[0]["ID"]
+            if old_id != new_id:
+                here[0]["ID"] = new_id
+                rows[:] = [r for r in rows if not (r["ID"] == new_id and r["Repository"] == "<none>")]
+                untag_check(old_id)
         save(rows)
-    print(f"{ref}")
+        print(f"{ref}")
+
+    if cmd == "pull":
+        pull(sys.argv[2])
+    else:
+        # docker compose pull, in a stack folder: its images, with .env substituted
+        import re
+        env = {}
+        if os.path.exists(".env"):
+            for line in open(".env"):
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.strip().split("=", 1)
+                    env[k] = v
+        for line in open("compose.yaml"):
+            m = re.match(r"\s*image:\s*[\"']?([^\"'\s#]+)", line)
+            if m:
+                pull(re.sub(r"\$\{(\w+)\}", lambda v: env.get(v.group(1), ""), m.group(1)))
+    sys.exit(0)
+elif cmd == "tag":
+    src, dst = sys.argv[2], sys.argv[3]
+    match = [r for r in rows if r["ID"] == src or f'{r["Repository"]}:{r["Tag"]}' == src]
+    if not match:
+        sys.stderr.write(f"Error response from daemon: No such image: {src}\n"); sys.exit(1)
+    iid = match[0]["ID"]
+    repo, tag = dst.rsplit(":", 1)
+    lost = [r["ID"] for r in rows if r["Repository"] == repo and r["Tag"] == tag]
+    rows = [r for r in rows if not (r["Repository"] == repo and r["Tag"] == tag) and not (r["ID"] == iid and r["Repository"] == "<none>")]
+    rows.insert(0, {**match[0], "ID": iid, "Repository": repo, "Tag": tag})
+    for old in lost:
+        if old != iid and not any(r["ID"] == old for r in rows):
+            rows.append({**match[0], "ID": old, "Repository": "<none>", "Tag": "<none>"})
+    save(rows)
+    sys.exit(0)
 def describe(ref):
     match = [r for r in rows if r["ID"] == ref or f'{r["Repository"]}:{r["Tag"]}' == ref]
     if not match:
