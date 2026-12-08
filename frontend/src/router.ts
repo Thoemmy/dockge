@@ -4,11 +4,13 @@ import Layout from "./layouts/Layout.vue";
 import Setup from "./pages/Setup.vue";
 import Dashboard from "./pages/Dashboard.vue";
 import DashboardHome from "./pages/DashboardHome.vue";
-import Console from "./pages/Console.vue";
-import Compose from "./pages/Compose.vue";
-import ContainerTerminal from "./pages/ContainerTerminal.vue";
 import Stacks from "./pages/Stacks.vue";
 
+// The stack page, the console and the container terminal bring the editor (CodeMirror, yaml)
+// and xterm: loaded when first opened, so the dashboard does not wait for them
+const Compose = () => import("./pages/Compose.vue");
+const Console = () => import("./pages/Console.vue");
+const ContainerTerminal = () => import("./pages/ContainerTerminal.vue");
 const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
 const ImageDetail = () => import("./pages/ImageDetail.vue");

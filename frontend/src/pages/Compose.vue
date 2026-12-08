@@ -89,13 +89,13 @@
 
 <script>
 import {
-    copyYAMLComments, envsubstYAML,
     getCombinedTerminalName,
     getComposeTerminalName,
     PROGRESS_TERMINAL_ROWS,
     RUNNING,
     withManagedFlag
 } from "../../../common/util-common";
+import { copyYAMLComments, envsubstYAML } from "../../../common/compose-yaml";
 import { parseDocument, Document } from "yaml";
 import StackHeader from "../components/stack/StackHeader.vue";
 import StackLogs from "../components/stack/StackLogs.vue";

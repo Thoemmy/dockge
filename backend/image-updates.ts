@@ -19,7 +19,7 @@ import dotenv from "dotenv";
 import { log } from "./log";
 import { Stack } from "./stack";
 import { KontamaServer } from "./kontama-server";
-import { envsubstYAML } from "../common/util-common";
+import { envsubstYAML } from "../common/compose-yaml";
 import { Settings } from "./settings";
 import { authorize, registryBase, registryCredentials, RegistryCredentials, RegistryLoginError } from "./registries";
 
