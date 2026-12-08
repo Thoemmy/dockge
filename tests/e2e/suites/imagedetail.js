@@ -17,6 +17,9 @@ const BASE = "http://localhost:5001";
   const agent = (p, ...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
   const waitIdle = async (p, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { const s = (await agent(p, "scanStatus")).status; if (!s.scanning && s.queued.length === 0) return true; await p.waitForTimeout(500); } return false; };
 
+  // An unused older nextcloud of its own, so the versions card doesn't depend on earlier suites (put back at the end)
+  const IMAGES = S + "/images.jsonl"; const imagesBefore = require("fs").readFileSync(IMAGES, "utf-8");
+  require("fs").appendFileSync(IMAGES, '{"ID":"sha256:old7","Repository":"nextcloud","Tag":"27-apache","Size":"1.1GB","CreatedAt":"2026-09-01 10:00:00 +0100 CET"}\n');
   const p = await login({ viewport: { width: 1440, height: 1000 } }, "/images");
   await p.waitForSelector(".images-table", { timeout: 15000 }); await p.waitForTimeout(600);
   await agent(p, "setScanSetting", "enabled", false);
@@ -46,7 +49,7 @@ const BASE = "http://localhost:5001";
   check("breadcrumb: the tag, not the ID", (await p.innerText(".topbar__crumbs")).includes("nextcloud:29-apache") && !(await p.innerText(".topbar__crumbs")).includes("aaa1"), await p.innerText(".topbar__crumbs"));
   check("header: tags, size, platform", (await p.innerText(".image-page__facts")).includes("29-apache") && (await p.innerText(".image-page__facts")).includes("linux/amd64"), await p.innerText(".image-page__facts"));
   const versions = await p.innerText("#image-versions");
-  check("versions: both nextcloud versions, this one marked, the other unused", versions.includes("29-apache") && versions.includes("this one") && versions.includes("28-apache") && versions.includes("Not used"), versions);
+  check("versions: the nextcloud versions, this one marked, an older one unused", versions.includes("29-apache") && versions.includes("this one") && versions.includes("27-apache") && versions.includes("Not used"), versions);
   check("details from the OCI labels: source link", (await p.getAttribute(".image-details__source", "href")) === "https://example.com/app");
   check("used by: running count", (await p.innerText("#image-users")).includes("1 of 1 running"), await p.innerText("#image-users"));
   for (const fold of await p.locator(".image-fold summary").all()) await fold.click();
@@ -126,15 +129,14 @@ const BASE = "http://localhost:5001";
   await p.click("#image-vulns .image-vulns__all"); await p.waitForSelector(".scan-finding");
   check("vulns card link opens the tab", p.url().includes("tab=vulns"));
 
-  // Remove an unused version from its own page (put back afterwards for later suites)
-  const IMAGES = S + "/images.jsonl"; const imagesBefore = require("fs").readFileSync(IMAGES, "utf-8");
+  // Remove an unused version from its own page
   await p.goto(BASE + "/images/" + encodeURIComponent("sha256:aaa1")); await p.waitForSelector("#image-versions");
-  await p.locator("#image-versions a", { hasText: "28-apache" }).click(); await p.waitForSelector(".image-page__title:has-text('28-apache')");
-  check("versions: link opens the other version", (await p.innerText(".image-page__title")).includes("28-apache"));
+  await p.locator("#image-versions a", { hasText: "27-apache" }).click(); await p.waitForSelector(".image-page__title:has-text('27-apache')");
+  check("versions: link opens the other version", (await p.innerText(".image-page__title")).includes("27-apache"));
   await p.click(".image-page__more button"); await p.click(".image-page__remove");
   await p.click(".dk-modal .btn-danger"); await p.waitForURL(/\/images(\?|$)/, { timeout: 10000 });
   await p.waitForSelector(".images-table tbody tr"); await p.waitForTimeout(500);
-  check("remove: back on the list, version gone", await p.locator(".images-table tbody tr:has-text('28-apache')").count() === 0);
+  check("remove: back on the list, version gone", await p.locator(".images-table tbody tr:has-text('27-apache')").count() === 0);
   require("fs").writeFileSync(IMAGES, imagesBefore);
 
   // A failing scan
