@@ -147,6 +147,37 @@
                 </div>
 
                 <div class="image-split">
+                    <!-- Versions and packages, in the column of the update card -->
+                    <div class="image-side">
+                        <!-- Other versions of the repository -->
+                        <StatusCard v-if="repo" id="image-versions" :title="$t('imageVersionsOf', [ shortName(repo) ])">
+                            <template #chip><span class="image-chip image-chip--muted">{{ $tc("imageLocalCount", repoImages.length, [ repoImages.length ]) }}</span></template>
+                            <ul class="image-versions">
+                                <li v-if="image.updateInfo?.newerTag && !localTags.has(image.updateInfo.newerTag)" class="image-versions__row">
+                                    <span class="image-versions__tag">{{ image.updateInfo.newerTag }}</span>
+                                    <span class="image-chip image-chip--new">{{ $t("imageVersionNew") }}</span>
+                                    <span class="image-versions__meta">{{ $t("imageVersionRegistry") }}</span>
+                                </li>
+                                <li v-for="other in repoImages" :key="other.id" class="image-versions__row" :class="{ 'image-versions__row--this': other.id === image.id }">
+                                    <router-link v-if="other.id !== image.id" :to="imageLink(other.id, endpoint)" class="image-versions__tag image-page__link">{{ repoTags(other) }}</router-link>
+                                    <span v-else class="image-versions__tag">{{ repoTags(other) }}</span>
+                                    <span v-if="other.id === image.id" class="image-chip image-chip--this">{{ $t("imageVersionThis") }}</span>
+                                    <span v-else-if="other.users.length === 0" class="image-chip image-chip--muted">{{ $t("imageUnused") }}</span>
+                                    <span class="image-versions__meta">{{ formatBytes(other.sizeBytes) }}</span>
+                                </li>
+                            </ul>
+                        </StatusCard>
+
+                        <!-- Packages -->
+                        <StatusCard v-if="scansOn" id="image-packages" :title="$t('sbomPackages')">
+                            <template #chip><span v-if="fullScan" class="image-chip image-chip--muted">{{ fullScan.packages }}</span></template>
+                            <template v-if="scan" #action><SbomMenu :endpoint="endpoint" :image-id="image.id" /></template>
+                            <p class="image-card__text">{{ scan ? packageSummary : $t("imagePackagesNeedScan") }}</p>
+                            <template v-if="scan" #when>{{ $t("imageSbomFormats") }}</template>
+                            <template v-if="scan" #link><button type="button" class="image-packages__all" @click="tab = 'packages'">{{ $t("sbomPackages") }} ›</button></template>
+                        </StatusCard>
+                    </div>
+
                     <!-- Details -->
                     <section class="dk-panel image-details" aria-labelledby="image-facts-title">
                         <header class="dk-panel__head">
@@ -265,36 +296,6 @@
                             </dl>
                         </details>
                     </section>
-
-                    <div class="image-side">
-                        <!-- Other versions of the repository -->
-                        <StatusCard v-if="repo" id="image-versions" :title="$t('imageVersionsOf', [ shortName(repo) ])">
-                            <template #chip><span class="image-chip image-chip--muted">{{ $tc("imageLocalCount", repoImages.length, [ repoImages.length ]) }}</span></template>
-                            <ul class="image-versions">
-                                <li v-if="image.updateInfo?.newerTag && !localTags.has(image.updateInfo.newerTag)" class="image-versions__row">
-                                    <span class="image-versions__tag">{{ image.updateInfo.newerTag }}</span>
-                                    <span class="image-chip image-chip--new">{{ $t("imageVersionNew") }}</span>
-                                    <span class="image-versions__meta">{{ $t("imageVersionRegistry") }}</span>
-                                </li>
-                                <li v-for="other in repoImages" :key="other.id" class="image-versions__row" :class="{ 'image-versions__row--this': other.id === image.id }">
-                                    <router-link v-if="other.id !== image.id" :to="imageLink(other.id, endpoint)" class="image-versions__tag image-page__link">{{ repoTags(other) }}</router-link>
-                                    <span v-else class="image-versions__tag">{{ repoTags(other) }}</span>
-                                    <span v-if="other.id === image.id" class="image-chip image-chip--this">{{ $t("imageVersionThis") }}</span>
-                                    <span v-else-if="other.users.length === 0" class="image-chip image-chip--muted">{{ $t("imageUnused") }}</span>
-                                    <span class="image-versions__meta">{{ formatBytes(other.sizeBytes) }}</span>
-                                </li>
-                            </ul>
-                        </StatusCard>
-
-                        <!-- Packages -->
-                        <StatusCard v-if="scansOn" id="image-packages" :title="$t('sbomPackages')">
-                            <template #chip><span v-if="fullScan" class="image-chip image-chip--muted">{{ fullScan.packages }}</span></template>
-                            <template v-if="scan" #action><SbomMenu :endpoint="endpoint" :image-id="image.id" /></template>
-                            <p class="image-card__text">{{ scan ? packageSummary : $t("imagePackagesNeedScan") }}</p>
-                            <template v-if="scan" #when>{{ $t("imageSbomFormats") }}</template>
-                            <template v-if="scan" #link><button type="button" class="image-packages__all" @click="tab = 'packages'">{{ $t("sbomPackages") }} ›</button></template>
-                        </StatusCard>
-                    </div>
                 </div>
             </div>
 
@@ -1057,14 +1058,27 @@ async function copy(text: string) {
     }
 }
 
+/* Same columns as the cards: versions under the update card, details beside */
 .image-split {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--dk-space-3);
     align-items: start;
 
-    @media (max-width: 991.98px) {
+    > .image-details {
+        grid-column: 2 / -1;
+    }
+
+    @media (max-width: 1399.98px) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (max-width: 767.98px) {
         grid-template-columns: minmax(0, 1fr);
+
+        > .image-details {
+            grid-column: auto;
+        }
     }
 }
 

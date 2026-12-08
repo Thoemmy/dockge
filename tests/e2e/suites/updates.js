@@ -163,6 +163,7 @@ fs.rmSync(REG_CALLS, { force: true });
   check("compare: the local image scanned first", calls.some(l => l.includes("--image-src docker") && l.endsWith("sha256:upd1")), calls);
   check("compare: manifest and platform read", read(REG_CALLS).includes("manifest kontama 1.6.0") && read(REG_CALLS).includes("manifest kontama amd64"));
   await p.locator("#image-update").screenshot({ path: path.join(S, "updates-compare-card.png") });
+  await p.screenshot({ path: path.join(S, "updates-imagepage.png"), fullPage: true });
   await p.click("#image-update .image-update__compare");
   await p.waitForSelector(".upd-compare__dialog", { timeout: 5000 }).catch(() => {});
   const fixedList = await p.locator(".upd-compare__part--fixed").innerText().catch(() => "");
