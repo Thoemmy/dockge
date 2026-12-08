@@ -37,9 +37,9 @@
             <p v-else-if="shown.length === 0" class="dk-panel__empty">{{ images.length === 0 ? $t("noImages") : $t("noMatchingImages") }}</p>
             <!-- Desktop: table -->
             <div v-else-if="!$root?.isMobile" class="images-table-wrap">
-                <table class="images-table">
+                <table class="images-table" :style="{ minWidth: `${tableMinRem}rem` }">
                     <colgroup>
-                        <col>
+                        <col class="images-col--name">
                         <col class="images-col--size">
                         <col class="images-col--created">
                         <col v-if="scansOn" class="images-col--vulns">
@@ -400,6 +400,13 @@ function checkSignatures(ids: string[] | "all") {
         }
     });
 }
+
+/**
+ * The table never gets narrower than its fixed columns plus room for the
+ * name; below that it scrolls in its panel (widths as in the style below)
+ */
+const NAME_MIN_REM = 18;
+const tableMinRem = computed(() => NAME_MIN_REM + 6.5 + 8 + 8.5 + 10 + 11 + (scansOn.value ? 9.5 : 0) + (sigOn.value ? 8 : 0));
 
 const scansOn = computed(() => scanStatus.value?.settings.enabled === true);
 const scanRemaining = computed(() => (scanStatus.value?.queued.length ?? 0) + (scanStatus.value?.scanning ? 1 : 0));
@@ -890,7 +897,6 @@ function prune() {
 
 .images-table {
     width: 100%;
-    min-width: 56rem;
     table-layout: fixed;
     border-collapse: collapse;
     font-size: var(--dk-font-size-md);
@@ -947,6 +953,7 @@ function prune() {
 }
 
 // Fixed widths: opening a group doesn't move the columns
+.images-col--name { width: auto; }
 .images-col--size { width: 6.5rem; }
 .images-col--created { width: 8rem; }
 .images-col--vulns { width: 9.5rem; }

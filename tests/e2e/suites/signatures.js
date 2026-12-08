@@ -164,6 +164,16 @@ const GH = "https://token.actions.githubusercontent.com";
 
   // Images page
   await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
+  // A narrower window with the extra columns on: the name keeps its room, the table scrolls in its panel
+  for (const w of [ 1050, 820 ]) {
+    await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(300);
+    const nameW = await p.locator(".images-table thead th").first().evaluate(th => th.getBoundingClientRect().width);
+    const rowH = await p.locator(".images-table tbody tr").first().evaluate(tr => tr.getBoundingClientRect().height);
+    check(`${w}px: name column keeps its width, rows stay low`, nameW >= 280 && rowH < 140, [ nameW, rowH ]);
+    check(`${w}px: no page scrollbar`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [ document.documentElement.scrollWidth, innerWidth ]));
+  }
+  await p.screenshot({ path: "sig-narrow.png" });
+  await p.setViewportSize({ width: 1440, height: 1000 }); await p.waitForTimeout(300);
   const rowSig = async name => p.locator(`.images-table tbody tr:has-text('${name}') .images-table__sig`).innerText();
   check("images: signature column", (await p.innerText(".images-table thead")).includes("Signature"));
   check("images: verified", (await rowSig("localhost:5055/nginx")).includes("Verified"), await rowSig("localhost:5055/nginx"));
