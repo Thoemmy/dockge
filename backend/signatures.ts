@@ -92,6 +92,13 @@ export interface SignatureRule {
     issuer: string;
     /** key: PEM public key */
     publicKey: string;
+    /**
+     * key, optional: check the build provenance keyless with this identity
+     * and issuer (projects that sign with their own key often attest with
+     * GitHub's keyless signing); "" leaves it unchecked
+     */
+    provIdentity?: string;
+    provIssuer?: string;
     /** Optional name to show */
     note: string;
 }
@@ -288,6 +295,20 @@ export function validateRule(input: unknown): SignatureRule {
             throw new ValidationError("sigRuleBadKey");
         }
         rule.publicKey = key;
+        const provIdentity = text(r.provIdentity, 500);
+        if (provIdentity) {
+            try {
+                new RegExp(provIdentity);
+            } catch (e) {
+                throw new ValidationError("sigRuleBadIdentity");
+            }
+            const provIssuer = text(r.provIssuer, 300);
+            if (!provIssuer || !/^https:\/\/[^\s]+$/.test(provIssuer)) {
+                throw new ValidationError("sigRuleBadIssuer");
+            }
+            rule.provIdentity = provIdentity;
+            rule.provIssuer = provIssuer;
+        }
     }
     return rule;
 }
@@ -1081,23 +1102,31 @@ export class SignatureChecker {
                 }
                 if (found.provenance && !rule) {
                     row.provenance_status = "present";
-                } else if (found.provenance && rule) {
+                }
+                // A key rule can name a keyless signer for the provenance
+                const provRule: SignatureRule | undefined = rule?.kind === "key" && rule.provIdentity
+                    ? { ...rule,
+                        kind: "keyless",
+                        identity: rule.provIdentity,
+                        issuer: rule.provIssuer ?? GITHUB_ISSUER }
+                    : rule;
+                if (found.provenance && provRule) {
                     // A provenance signed the other way than the rule says
                     // (keyless under a key rule, as GitHub's attestations
                     // are) can't be checked with this rule: show what it
                     // says, marked as not checked
                     const bundles = await readBundles(client, image.digest, "provenance").catch(() => []);
-                    const other = bundles.length > 0 && bundles.every(b => rule.kind === "key" ? !b.keyed && b.signer : b.keyed) ? bundles[0] : null;
+                    const other = bundles.length > 0 && bundles.every(b => provRule.kind === "key" ? !b.keyed && b.signer : b.keyed) ? bundles[0] : null;
                     if (other) {
                         row.provenance_status = "unchecked";
-                        row.provenance_message = rule.kind === "key"
-                            ? `signed keyless by ${other.signer}${other.issuer ? " (" + other.issuer + ")" : ""}; the trust rule only holds a key, so it can't check this attestation`
+                        row.provenance_message = provRule.kind === "key"
+                            ? `signed keyless by ${other.signer}${other.issuer ? " (" + other.issuer + ")" : ""}; the trust rule only holds a key, so it can't check this attestation (a keyless signer for the provenance can be added to the rule)`
                             : "signed with a key; the trust rule expects a keyless signature, so it can't check this attestation";
                         row.provenance = JSON.stringify(provenanceDetails(other.statement));
                     }
                 }
-                if (found.provenance && rule && !row.provenance_status) {
-                    const result = await runCosign(cosignImage, rule, image, client, "provenance");
+                if (found.provenance && provRule && !row.provenance_status) {
+                    const result = await runCosign(cosignImage, provRule, image, client, "provenance");
                     row.provenance_status = result.status;
                     row.provenance_message = result.message;
                     if (result.statement) {

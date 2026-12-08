@@ -16,6 +16,9 @@ export interface SignatureRule {
     identity: string;
     issuer: string;
     publicKey: string;
+    /** key rules, optional: keyless signer of the build provenance */
+    provIdentity?: string;
+    provIssuer?: string;
     note: string;
 }
 

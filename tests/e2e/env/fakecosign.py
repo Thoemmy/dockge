@@ -8,6 +8,7 @@
 #   jellyfin (a Sigstore bundle)                   Sigstore unreachable (an error, not a verdict)
 #   ghcrapp, keyless github.com/acme/, bundle      verified, without signer details (cosign 3)
 #   keyapp, keyless, bundle                        verified (cosign 3 matched the SLSA provenance)
+#   verify-attestation keyapp, keyless github.com/acme/   its provenance (acme/keyapp)
 # Every call goes to cosign-calls.log.
 import json
 import os
@@ -38,13 +39,17 @@ if "verify-attestation" in args:
     import base64
     identity = flag("--certificate-identity-regexp") or ""
     subject = "https://github.com/nginx/docker-nginx/.github/workflows/build.yml@refs/heads/main"
+    repo = "https://github.com/nginx/docker-nginx"
+    if "/keyapp@" in ref:
+        subject = "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1"
+        repo = "https://github.com/acme/keyapp"
     if "--key" not in args and re.search(identity, subject):
         statement = {"_type": "https://in-toto.io/Statement/v1", "predicateType": "https://slsa.dev/provenance/v1",
                      "subject": [{"name": ref.split("@")[0], "digest": {"sha256": ref.split(":")[-1]}}],
                      "predicate": {"buildDefinition": {"buildType": "https://actions.github.io/buildtypes/workflow/v1",
-                                                       "externalParameters": {"workflow": {"ref": "refs/heads/main", "repository": "https://github.com/nginx/docker-nginx",
+                                                       "externalParameters": {"workflow": {"ref": "refs/heads/main", "repository": repo,
                                                                                            "path": ".github/workflows/build.yml"}},
-                                                       "resolvedDependencies": [{"uri": "git+https://github.com/nginx/docker-nginx@refs/heads/main",
+                                                       "resolvedDependencies": [{"uri": "git+" + repo + "@refs/heads/main",
                                                                                  "digest": {"gitCommit": "0123456789abcdef0123456789abcdef01234567"}}]},
                                    "runDetails": {"builder": {"id": "https://github.com/actions/runner/github-hosted"},
                                                   "metadata": {"invocationId": "https://github.com/nginx/docker-nginx/actions/runs/123/attempts/1"}}}}

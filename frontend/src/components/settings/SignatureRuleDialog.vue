@@ -38,6 +38,24 @@
                 <label for="sig-rule-key" class="form-label">{{ $t("sigRuleKey") }}</label>
                 <textarea id="sig-rule-key" v-model="publicKey" class="form-control sig-rule-form__mono" rows="5" placeholder="-----BEGIN PUBLIC KEY-----&#10;…&#10;-----END PUBLIC KEY-----" required spellcheck="false" aria-describedby="sig-rule-key-hint" />
                 <p id="sig-rule-key-hint" class="sig-rule-form__hint">{{ $t("sigRuleKeyHint") }}</p>
+                <details class="sig-rule-form__prov" :open="provOpen" @toggle="provOpen = ($event.target as HTMLDetailsElement).open">
+                    <summary class="sig-rule-prov-toggle">{{ $t("sigRuleProv") }}</summary>
+                    <div class="sig-rule-form__prov-body">
+                        <p class="sig-rule-form__hint">{{ $t("sigRuleProvHint") }}</p>
+                        <div>
+                            <label for="sig-rule-prov-identity" class="form-label">{{ $t("sigRuleIdentity") }}</label>
+                            <input id="sig-rule-prov-identity" v-model="provIdentity" type="text" class="form-control sig-rule-form__mono" :placeholder="identityExample" autocomplete="off" spellcheck="false" aria-describedby="sig-rule-prov-identity-hint">
+                            <p id="sig-rule-prov-identity-hint" class="sig-rule-form__hint">{{ $t("sigRuleProvIdentityHint") }}</p>
+                        </div>
+                        <div>
+                            <label for="sig-rule-prov-issuer" class="form-label">{{ $t("sigRuleIssuer") }}</label>
+                            <div class="sig-rule-form__row">
+                                <input id="sig-rule-prov-issuer" v-model="provIssuer" type="url" class="form-control sig-rule-form__mono" placeholder="https://token.actions.githubusercontent.com" autocomplete="off" spellcheck="false">
+                                <DkButton size="sm" variant="outline-neutral" :disabled="provIssuer === GITHUB_ISSUER" @click="provIssuer = GITHUB_ISSUER">GitHub Actions</DkButton>
+                            </div>
+                        </div>
+                    </div>
+                </details>
             </div>
 
             <div>
@@ -85,12 +103,15 @@ const kind = ref<"keyless" | "key">(props.rule?.kind ?? "keyless");
 const identity = ref(props.rule?.identity ?? "");
 const issuer = ref(props.rule?.issuer ?? GITHUB_ISSUER);
 const publicKey = ref(props.rule?.publicKey ?? "");
+const provIdentity = ref(props.rule?.provIdentity ?? "");
+const provIssuer = ref(props.rule?.provIssuer || GITHUB_ISSUER);
+const provOpen = ref(!!props.rule?.provIdentity);
 const note = ref(props.rule?.note ?? "");
 const busy = ref(false);
 const error = ref("");
 
 // An error belongs to what was sent: it goes once a field changes
-watch([ pattern, kind, identity, issuer, publicKey, note ], () => {
+watch([ pattern, kind, identity, issuer, publicKey, provIdentity, provIssuer, note ], () => {
     error.value = "";
 });
 
@@ -114,6 +135,8 @@ function submit() {
         identity: identity.value.trim(),
         issuer: issuer.value.trim(),
         publicKey: publicKey.value.trim(),
+        provIdentity: kind.value === "key" ? provIdentity.value.trim() : "",
+        provIssuer: kind.value === "key" && provIdentity.value.trim() ? provIssuer.value.trim() : "",
         note: note.value.trim(),
     }, (res: { ok: boolean; msg?: string; msgi18n?: boolean; status?: SignatureCheckStatus }) => {
         busy.value = false;
@@ -155,6 +178,30 @@ function submit() {
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-xs);
     overflow-wrap: anywhere;
+}
+
+.sig-rule-form__prov {
+    margin-top: var(--dk-space-3);
+    padding: var(--dk-space-2) var(--dk-space-3);
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-sm);
+
+    summary {
+        cursor: pointer;
+        font-size: var(--dk-font-size-sm);
+        font-weight: 600;
+    }
+}
+
+.sig-rule-form__prov-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-3);
+    padding: var(--dk-space-1) 0 var(--dk-space-2);
+
+    > .sig-rule-form__hint {
+        margin: 0;
+    }
 }
 
 .sig-rule-form__full {
