@@ -31,6 +31,7 @@ function terminalTheme() {
     return theme;
 }
 import { FitAddon } from "@xterm/addon-fit";
+import "@xterm/xterm/css/xterm.css";
 import { TERMINAL_COLS, TERMINAL_ROWS } from "../../../common/util-common";
 
 export default {
