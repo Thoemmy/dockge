@@ -67,7 +67,10 @@ const FALLBACK = {
 const TAGS = {
   kontama: [ "1.4.0", "1.5.0", "1.5.2", "1.6.0", "1.7.0-rc1", "2.0.0", "2.1.0", "latest", "20240101", "v9.0.0" ],
   pg: [ "16-alpine", "17-alpine", "18-alpine", "18", "17", "latest" ],
+  // pinapp latest is 2.1.1 (and 2.1, 2): to find its version and pin it
+  pinapp: [ "2.0.0", "2.1.0", "2.1.1", "2.2.0-rc1", "2.1", "2", "1.9.0", "latest", "nightly" ],
 };
+const PINAPP_SAME = new Set([ "latest", "2.1.1", "2.1", "2" ]);
 const fs_log = (line) => require("fs").appendFileSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-calls.log"), line + "\n");
 
 // Threat feeds for the Security page (KONTAMA_KEV_URL / KONTAMA_EPSS_URL)
@@ -191,7 +194,8 @@ http.createServer((req, res) => {
     res.setHeader("content-type", "application/vnd.oci.image.config.v1+json");
     return res.end(JSON.stringify({ architecture: "amd64", os: "linux", rootfs: { type: "layers", diff_ids: [ "sha256:" + "1".repeat(64), "sha256:" + "2".repeat(64), "sha256:" + "4".repeat(64) ] } }));
   }
-  res.setHeader("docker-content-digest", digestOf(m[1]));
+  if (m[1] === "pinapp") { fs_log("digest pinapp " + m[3]); }
+  res.setHeader("docker-content-digest", m[1] === "pinapp" ? (PINAPP_SAME.has(m[3]) ? "sha256:" + hexOf("sha256:pin1") : "sha256:other") : digestOf(m[1]));
   res.end();
 }).listen(5055, () => console.log("registry up"));
 

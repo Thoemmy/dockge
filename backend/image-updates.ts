@@ -323,6 +323,106 @@ async function localDigests(image: string): Promise<string[]> {
     }
 }
 
+/** Tags asked for their digest at most, when looking for an image's version */
+const MAX_TAG_LOOKUPS = 60;
+
+export interface VersionTagSearch {
+    /** Version tags that point to the same image, the most exact first (2.1.1, 2.1, 2) */
+    tags: string[];
+    /** Tags asked, and version tags there are */
+    checked: number;
+    candidates: number;
+}
+
+/**
+ * The order to try version tags in, to find the one an image is: the hint
+ * first (the image's version label), tags with the current tag as suffix
+ * (3.20-alpine for alpine) or without one before others, and newer ones
+ * first, a floating tag (2.1) before the versions it covers (2.1.1)
+ * @param tags Version tags
+ * @param tag The image's tag, e.g. latest or alpine
+ * @param hint Version from the image's labels, "" when none
+ * @returns Sorted copy
+ */
+export function versionSearchOrder(tags: string[], tag: string, hint: string): string[] {
+    const bare = (t: string) => t.replace(/^v/, "");
+    const group = (t: string) => {
+        const v = parseVersionTag(t)!;
+        if (hint && bare(t) === bare(hint)) {
+            return 0;
+        }
+        return v.suffix === `-${tag}` ? 1 : v.suffix === "" ? 2 : 3;
+    };
+    const key = (t: string) => {
+        const n = parseVersionTag(t)!.numbers;
+        return [ 0, 1, 2, 3 ].map(i => n[i] ?? Infinity);
+    };
+    return [ ...tags ].sort((a, b) => {
+        const g = group(a) - group(b);
+        if (g !== 0) {
+            return g;
+        }
+        const ka = key(a);
+        const kb = key(b);
+        for (let i = 0; i < 4; i++) {
+            if (ka[i] !== kb[i]) {
+                return kb[i] - ka[i];
+            }
+        }
+        return a.localeCompare(b);
+    });
+}
+
+/**
+ * Which version tags of the registry are the image a floating tag (latest,
+ * stable, alpine) points to here, so it can be pinned: tags whose digest
+ * is one the local image was pulled with. Asks the tag list, then the
+ * digest of at most MAX_TAG_LOOKUPS version tags, in versionSearchOrder,
+ * and stops once an exact version (all parts, like 2.1.1) is found.
+ * @param image Image reference, e.g. foxcpp/maddy:latest
+ * @param local Digests the local image was pulled with (sha256:…)
+ * @param hint Version from the image's labels, "" when none
+ * @param fetchFn fetch, replaceable in tests
+ * @returns Matching tags and how many were asked
+ */
+export async function findVersionTags(image: string, local: string[], hint = "", fetchFn: typeof fetch = fetch): Promise<VersionTagSearch> {
+    const ref = parseImageRef(image);
+    if (ref.pinned) {
+        throw new Error("pinned to a digest");
+    }
+    if (local.length === 0) {
+        throw new Error("not pulled from a registry");
+    }
+    const creds = await registryCredentials(ref.registry);
+    const all = await remoteTags(ref, creds, fetchFn);
+    const versions = all.filter(t => t !== ref.tag && parseVersionTag(t));
+    const order = versionSearchOrder(versions, ref.tag, hint);
+    const exactParts = Math.max(0, ...versions.map(t => parseVersionTag(t)!.numbers.length));
+    const found: string[] = [];
+    let checked = 0;
+    for (let i = 0; i < order.length && checked < MAX_TAG_LOOKUPS; i += CONCURRENCY) {
+        const batch = order.slice(i, Math.min(i + CONCURRENCY, i + MAX_TAG_LOOKUPS - checked));
+        checked += batch.length;
+        const digests = await Promise.all(batch.map(t => remoteDigest({ ...ref,
+            tag: t }, creds, fetchFn).catch(() => "")));
+        batch.forEach((t, j) => {
+            if (digests[j] && local.includes(digests[j])) {
+                found.push(t);
+            }
+        });
+        if (found.some(t => parseVersionTag(t)!.numbers.length === exactParts)) {
+            break;
+        }
+    }
+    const rank = new Map(order.map((t, i) => [ t, i ]));
+    found.sort((a, b) => parseVersionTag(b)!.numbers.length - parseVersionTag(a)!.numbers.length || rank.get(a)! - rank.get(b)!);
+    return {
+        tags: found,
+        checked,
+        candidates: versions.length,
+    };
+}
+
 /**
  * Check one image
  * @param image Image as in compose.yaml

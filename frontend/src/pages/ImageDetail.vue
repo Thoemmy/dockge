@@ -54,6 +54,7 @@
                             @state="onCompare"
                         />
                         <p v-if="!image.updateInfo" class="image-card__text">{{ image.tags.length > 0 ? $t("imageUpdateNotChecked") : $t("imageUpdateNoTag") }}</p>
+                        <VersionFinder v-if="floatingRef" :endpoint="endpoint" :image-id="image.id" :image-ref="floatingRef" />
                         <p v-if="image.updateInfo?.needsLogin" class="image-card__text"><router-link :to="registriesLink" class="image-page__link">{{ $t("registries") }} ›</router-link></p>
                         <p v-if="oci.releases" class="image-card__text"><a :href="oci.releases" target="_blank" rel="noopener noreferrer" class="image-page__link image-update__notes">{{ $t("imageReleaseNotes") }} ↗</a></p>
                         <template v-if="updatesCheckedAt || !image.updateInfo" #when>{{ updatesCheckedAt ? $t("imageCheckedAgo", [ ago(updatesCheckedAt) ]) : $t("updatesNotChecked") }}</template>
@@ -510,6 +511,7 @@ import DkModal from "../components/ui/DkModal.vue";
 import StatusCard from "../components/images/StatusCard.vue";
 import UpdateMenu from "../components/images/UpdateMenu.vue";
 import UpdateCompare from "../components/images/UpdateCompare.vue";
+import VersionFinder from "../components/images/VersionFinder.vue";
 import PageTabs from "../components/PageTabs.vue";
 import { hostFromRoute } from "../components/HostPicker.vue";
 import VulnBadges from "../components/scans/VulnBadges.vue";
@@ -522,7 +524,7 @@ import ScanPackages from "../components/scans/ScanPackages.vue";
 import SbomMenu from "../components/scans/SbomMenu.vue";
 import { SEVERITIES, findingSource } from "../components/scans/scans";
 import type { ImageScan, ScanCounts, ScanStatus, ScanSummary } from "../components/scans/scans";
-import { imageLink, ociInfo, repoOf, shortId, tagOf, updateDetail } from "../components/images/images";
+import { imageLink, isVersionTag, ociInfo, repoOf, shortId, tagOf, updateDetail } from "../components/images/images";
 import type { CompareState, ImageDetails, ImageInfo } from "../components/images/images";
 import { ago, stackLink } from "../components/volumes/volumes";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
@@ -702,6 +704,11 @@ const repo = computed(() => image.value?.tags[0] ? repoOf(image.value.tags[0]) :
 const tagLabels = computed(() => (image.value?.tags ?? []).map(tag => repoOf(tag) === repo.value ? tagOf(tag) : tag));
 const currentTag = computed(() => image.value?.updateInfo ? tagOf(image.value.updateInfo.ref) : image.value?.tags[0] ? tagOf(image.value.tags[0]) : "");
 const oci = computed(() => ociInfo(image.value?.labels ?? {}));
+/** A floating tag (latest, stable) this image was pulled as, to pin to its version; "" when it has a version tag */
+const floatingRef = computed(() => {
+    const ref = image.value?.updateInfo?.ref ?? image.value?.tags[0] ?? "";
+    return ref && !isVersionTag(tagOf(ref)) && image.value?.digests.length ? ref : "";
+});
 
 // Update card
 const asInfo = computed<ImageInfo>(() => ({

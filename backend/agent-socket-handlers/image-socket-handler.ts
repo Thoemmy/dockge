@@ -2,8 +2,10 @@ import { AgentSocketHandler } from "../agent-socket-handler";
 import { KontamaServer } from "../kontama-server";
 import { callbackError, callbackResult, checkLogin, KontamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
-import { imageDetails, listImages, pruneImages, pullImage, removeImage } from "../images";
+import { imageDetails, listImages, normalizeRef, pruneImages, pullImage, removeImage } from "../images";
 import { log } from "../log";
+import { findVersionTags, stackImages } from "../image-updates";
+import { Stack } from "../stack";
 import { VulnScanner } from "../scans";
 import { SignatureChecker } from "../signatures";
 
@@ -85,6 +87,38 @@ export class ImageSocketHandler extends AgentSocketHandler {
                     ok: true,
                     msg: "imagePulled",
                     msgi18n: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // The version tags a floating tag (latest) points to here, to pin it,
+        // and the managed stacks that use the image
+        agentSocket.on("findVersionTags", async (id : unknown, ref : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof id !== "string" || id === "" || typeof ref !== "string") {
+                    throw new ValidationError("Image and tag must be strings");
+                }
+                const image = await imageDetails(id);
+                if (!image.tags.includes(ref)) {
+                    throw new ValidationError("The image has no such tag");
+                }
+                const repo = normalizeRef(ref).replace(/:[^:/]+$/, "");
+                const digests = image.digests.filter(d => normalizeRef(d.split("@")[0]) === repo + ":latest").map(d => d.split("@")[1]);
+                const search = await findVersionTags(ref, digests, image.labels["org.opencontainers.image.version"] ?? "");
+                const wanted = normalizeRef(ref);
+                const stacks: string[] = [];
+                for (const [ name, stack ] of await Stack.getStackList(server, true)) {
+                    if (stack.isManagedByKontama && stackImages(stack.composeYAML, stack.composeENV).some(item => normalizeRef(item.image) === wanted)) {
+                        stacks.push(name);
+                    }
+                }
+                callbackResult({
+                    ok: true,
+                    ...search,
+                    stacks: stacks.sort(),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

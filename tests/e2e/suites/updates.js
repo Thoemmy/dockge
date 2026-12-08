@@ -16,7 +16,12 @@ const read = f => { try { return fs.readFileSync(f, "utf-8"); } catch (e) { retu
 // 17-alpine (a new image for its tag, only a later major version)
 fs.appendFileSync(path.join(S, "images.jsonl"),
   '{"ID":"sha256:upd1","Repository":"localhost:5055/kontama","Tag":"1.5.0","Size":"515MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n' +
-  '{"ID":"sha256:upd2","Repository":"localhost:5055/pg","Tag":"17-alpine","Size":"298MB","CreatedAt":"2026-11-01 09:00:00 +0100 CET"}\n');
+  '{"ID":"sha256:upd2","Repository":"localhost:5055/pg","Tag":"17-alpine","Size":"298MB","CreatedAt":"2026-11-01 09:00:00 +0100 CET"}\n' +
+  '{"ID":"sha256:pin1","Repository":"localhost:5055/pinapp","Tag":"latest","Size":"40MB","CreatedAt":"2026-11-20 09:00:00 +0100 CET"}\n');
+// A stack with pinapp written without a tag, to pin it
+const PINSTACK = path.join(S, "dk-stacks", "pintest");
+fs.mkdirSync(PINSTACK, { recursive: true });
+fs.writeFileSync(path.join(PINSTACK, "compose.yaml"), "services:\n  app:\n    image: localhost:5055/pinapp\n");
 // A stack for the tag switch: one image written out, one from a variable
 const STACK = path.join(S, "dk-stacks", "updtest");
 fs.mkdirSync(STACK, { recursive: true });
@@ -215,7 +220,28 @@ fs.rmSync(REG_CALLS, { force: true });
   check("phone: no horizontal scroll", await m.evaluate(() => document.documentElement.scrollWidth <= 390));
   await m.screenshot({ path: path.join(S, "updates-phone.png") });
 
+  // A floating tag: find its version and pin it in the stack
+  fs.rmSync(REG_CALLS, { force: true });
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:pin1"));
+  await p.waitForSelector("#image-find-version", { timeout: 15000 }).catch(() => {});
+  check("pin: latest is up to date", (await p.locator("#image-update .image-upd-chip").innerText().catch(() => "")).includes("Up to date"));
+  check("pin: a floating tag offers to find its version", await p.locator("#image-find-version").count() === 1);
+  await p.click("#image-find-version");
+  await p.waitForSelector("#image-update .ver-find__pin", { timeout: 15000 }).catch(() => {});
+  const found = (await p.locator("#image-update .ver-find").innerText().catch(() => "")).replace(/\s+/g, " ");
+  check("pin: latest is 2.1.1 (also 2.1, 2)", found.includes("Same image as 2.1.1") && found.includes("(also 2.1, 2)"), found);
+  const asked = read(REG_CALLS).split("\n").filter(l => l.startsWith("digest pinapp ")).map(l => l.slice(14));
+  check("pin: floating tags first, rc and nightly not asked, stops at the exact version", asked.indexOf("2") < asked.indexOf("2.1.1") && !asked.includes("2.2.0-rc1") && !asked.includes("nightly") && !asked.includes("1.9.0"), asked);
+  await p.locator("#image-update").screenshot({ path: path.join(S, "updates-pin-card.png") });
+  await p.click("#image-update .ver-find__pin");
+  await p.waitForSelector("#editor-file-compose .cm-content", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  const pinned = await p.locator("#editor-file-compose .cm-content").innerText().catch(() => "");
+  check("pin: the stack editor has the version written", pinned.includes("image: localhost:5055/pinapp:2.1.1"), pinned);
+  check("pin: a version tag offers no search", await (async () => { await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1")); await p.waitForSelector(".image-page__title"); await p.waitForTimeout(500); return await p.locator("#image-find-version").count() === 0; })());
+
   fs.rmSync(STACK, { recursive: true, force: true });
+  fs.rmSync(PINSTACK, { recursive: true, force: true });
   check("no page errors", errors.length === 0, errors);
   console.log(fails ? fails + " FAILED" : "ALL PASS");
   await b.close();

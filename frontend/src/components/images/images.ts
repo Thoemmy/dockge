@@ -262,3 +262,12 @@ export interface CompareState {
     target: string | null;
     result: UpdateCompare | null;
 }
+
+/**
+ * Whether a tag is a version (1.5.0, v3, 17-alpine), as backend/image-updates.ts reads them
+ * @param tag Tag
+ * @returns false for tags like latest, stable or alpine
+ */
+export function isVersionTag(tag: string): boolean {
+    return /^(v?)(\d+(?:\.\d+){0,3})((?:[-_][0-9A-Za-z][\w.-]*)?)$/.test(tag);
+}

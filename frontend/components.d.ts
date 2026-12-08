@@ -105,6 +105,7 @@ declare module 'vue' {
     UpdateDialog: typeof import('./src/components/stack/UpdateDialog.vue')['default']
     UpdateMenu: typeof import('./src/components/images/UpdateMenu.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']
+    VersionFinder: typeof import('./src/components/images/VersionFinder.vue')['default']
     VolumeBackups: typeof import('./src/components/volumes/VolumeBackups.vue')['default']
     VolumeFiles: typeof import('./src/components/volumes/VolumeFiles.vue')['default']
     VolumeName: typeof import('./src/components/volumes/VolumeName.vue')['default']
