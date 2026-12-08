@@ -1176,5 +1176,6 @@
     "imageRemoveOlder": "Ältere unbenutzte Versionen entfernen",
     "imageRemoveOlderMsg": "{0} ältere unbenutzte Versionen von {1} entfernen? Das gibt {2} frei.",
     "imageRemovedOlder": "{0} Versionen entfernt, {1} frei geworden",
-    "updCheckButton": "Updates prüfen"
+    "updCheckButton": "Updates prüfen",
+    "volumeRemoved": "Volume gelöscht"
 }

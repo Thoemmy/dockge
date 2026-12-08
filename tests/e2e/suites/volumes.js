@@ -62,6 +62,16 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.fill("#delete-confirm", "test-vol"); await p.click(".dk-modal .modal-footer button:has-text('Delete volume')");
   await p.waitForTimeout(1500);
   check("deleted", !(await p.innerText(".volumes-table")).includes("test-vol"));
+  check("delete toast is translated", await p.locator(".Vue-Toastification__toast", { hasText: "Volume deleted" }).count() > 0 && await p.locator(".Vue-Toastification__toast", { hasText: "volumeRemoved" }).count() === 0);
+  // A narrow window that isn't a phone: the table scrolls in its panel, the names keep their room
+  for (const w of [ 1050, 820 ]) {
+    await p.setViewportSize({ width: w, height: 1000 }); await p.waitForTimeout(300);
+    check(`${w}px: no page scrollbar`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await p.evaluate(() => [ document.documentElement.scrollWidth, innerWidth ]));
+    const nameW = await p.locator(".volumes-table--volumes thead th").nth(1).evaluate(th => th.getBoundingClientRect().width);
+    check(`${w}px: name column keeps its width`, nameW >= 200, nameW);
+  }
+  await p.screenshot({ path: S + "/vol-narrow.png" });
+  await p.setViewportSize({ width: 1440, height: 1000 });
   // phone
   const m = await login({ ...require("playwright").devices["iPhone 13"] }, "/volumes");
   await m.waitForSelector(".volume-card"); await m.waitForTimeout(500);
