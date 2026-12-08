@@ -23,11 +23,8 @@ const BUNDLES = new Set([ hexOf("sha256:eee5") ]);
 //   keyapp    no referrers API: a signature bundle made with a key (no
 //             certificate) and a keyless SLSA provenance, like Arcane on GHCR
 const NO_REFERRERS = new Set([ "nginx", "ghcrapp", "keyapp" ]);
-const bundle = (type, digest = "sha256:" + "b".repeat(64)) => ({ mediaType: "application/vnd.oci.image.manifest.v1+json",
-    digest,
-    size: 100,
-    artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json",
-    ...(type ? { annotations: { "dev.sigstore.bundle.predicateType": type } } : {}) });
+const bundle = (type, digest = "sha256:" + "b".repeat(64)) => ({ mediaType: "application/vnd.oci.image.manifest.v1+json", digest, size: 100,
+  artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json", ...(type ? { annotations: { "dev.sigstore.bundle.predicateType": type } } : {}) });
 const SLSA = "https://slsa.dev/provenance/v1";
 // ghcrapp's bundle can be read: its manifest, then the bundle blob with a
 // keyless certificate like Fulcio's (signer URI, OIDC issuer extension),
@@ -36,187 +33,149 @@ const GHCRAPP_BUNDLE = "sha256:" + "e".repeat(64);
 const GHCRAPP_BLOB = "sha256:" + "f".repeat(64);
 const KEYAPP_BUNDLE = "sha256:" + "c".repeat(64);
 const KEYAPP_BLOB = "sha256:" + "d".repeat(64);
+const KEYAPP_PROV = "sha256:" + "a".repeat(64);
+const KEYAPP_PROV_BLOB = "sha256:" + "9".repeat(64);
+const KEYAPP_STATEMENT = Buffer.from(JSON.stringify({ predicateType: "https://slsa.dev/provenance/v1", predicate: {
+  buildDefinition: { externalParameters: { workflow: { repository: "https://github.com/acme/keyapp", path: ".github/workflows/release.yml", ref: "refs/heads/main" } },
+    resolvedDependencies: [ { uri: "git+https://github.com/acme/keyapp@refs/heads/main", digest: { gitCommit: "b2ab33208e8e0000000000000000000000000000" } } ] },
+  runDetails: { builder: { id: "https://github.com/actions/runner" }, metadata: { invocationId: "https://github.com/acme/keyapp/actions/runs/1" } } } })).toString("base64");
+const BLOB_OF = { [GHCRAPP_BUNDLE]: GHCRAPP_BLOB, [KEYAPP_BUNDLE]: KEYAPP_BLOB, [KEYAPP_PROV]: KEYAPP_PROV_BLOB };
 const fulcioCert = (() => {
-    const os = require("os"); const path = require("path"); const cp = require("child_process");
-    const dir = require("fs").mkdtempSync(path.join(os.tmpdir(), "fulcio-"));
-    try {
-        cp.execFileSync("openssl", [ "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
-            "-keyout", path.join(dir, "k.pem"), "-out", path.join(dir, "c.der"), "-outform", "DER", "-subj", "/O=sigstore.dev",
-            "-addext", "subjectAltName=URI:https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1",
-            "-addext", "1.3.6.1.4.1.57264.1.8=ASN1:UTF8String:https://token.actions.githubusercontent.com" ], { stdio: "ignore" });
-        return require("fs").readFileSync(path.join(dir, "c.der")).toString("base64");
-    } catch (e) {
-        return "";
-    } finally {
-        require("fs").rmSync(dir, { recursive: true,
-            force: true });
-    }
+  const os = require("os"), path = require("path"), cp = require("child_process");
+  const dir = require("fs").mkdtempSync(path.join(os.tmpdir(), "fulcio-"));
+  try {
+    cp.execFileSync("openssl", [ "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+      "-keyout", path.join(dir, "k.pem"), "-out", path.join(dir, "c.der"), "-outform", "DER", "-subj", "/O=sigstore.dev",
+      "-addext", "subjectAltName=URI:https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1",
+      "-addext", "1.3.6.1.4.1.57264.1.8=ASN1:UTF8String:https://token.actions.githubusercontent.com" ], { stdio: "ignore" });
+    return require("fs").readFileSync(path.join(dir, "c.der")).toString("base64");
+  } catch (e) {
+    return "";
+  } finally {
+    require("fs").rmSync(dir, { recursive: true, force: true });
+  }
 })();
 const FALLBACK = {
-    [hexOf("sha256:ddd4")]: [ bundle(SLSA) ],
-    [hexOf("sha256:gha1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", GHCRAPP_BUNDLE) ],
-    [hexOf("sha256:kya1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", KEYAPP_BUNDLE), bundle(SLSA) ],
+  [hexOf("sha256:ddd4")]: [ bundle(SLSA) ],
+  [hexOf("sha256:gha1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", GHCRAPP_BUNDLE) ],
+  [hexOf("sha256:kya1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", KEYAPP_BUNDLE), bundle(SLSA, KEYAPP_PROV) ],
 };
 
 // Tag lists for newer versions (updates suite):
 //   houtama 1.5.0  -> 1.6.0 in the same major, 2.1.0 later; rc, dates and latest don't count
 //   pg 17-alpine   -> only 18-alpine, a later major
 const TAGS = {
-    houtama: [ "1.4.0", "1.5.0", "1.5.2", "1.6.0", "1.7.0-rc1", "2.0.0", "2.1.0", "latest", "20240101", "v9.0.0" ],
-    pg: [ "16-alpine", "17-alpine", "18-alpine", "18", "17", "latest" ],
+  houtama: [ "1.4.0", "1.5.0", "1.5.2", "1.6.0", "1.7.0-rc1", "2.0.0", "2.1.0", "latest", "20240101", "v9.0.0" ],
+  pg: [ "16-alpine", "17-alpine", "18-alpine", "18", "17", "latest" ],
 };
 const fs_log = (line) => require("fs").appendFileSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-calls.log"), line + "\n");
 
 // Threat feeds for the Security page (HOUTAMA_KEV_URL / HOUTAMA_EPSS_URL)
 const KEV = {
-    vulnerabilities: [
-        { cveID: "CVE-2026-1001",
-            dateAdded: "2026-11-01",
-            dueDate: "2026-11-22",
-            knownRansomwareCampaignUse: "Known" },
-        { cveID: "CVE-2025-2000",
-            dateAdded: "2026-12-01",
-            dueDate: "2099-12-22",
-            knownRansomwareCampaignUse: "Unknown" },
-        { cveID: "CVE-2019-0001",
-            dateAdded: "2019-01-01",
-            dueDate: "2019-02-01",
-            knownRansomwareCampaignUse: "Unknown" },
-    ],
+  vulnerabilities: [
+    { cveID: "CVE-2026-1001", dateAdded: "2026-11-01", dueDate: "2026-11-22", knownRansomwareCampaignUse: "Known" },
+    { cveID: "CVE-2025-2000", dateAdded: "2026-12-01", dueDate: "2099-12-22", knownRansomwareCampaignUse: "Unknown" },
+    { cveID: "CVE-2019-0001", dateAdded: "2019-01-01", dueDate: "2019-02-01", knownRansomwareCampaignUse: "Unknown" },
+  ],
 };
-const EPSS = { "CVE-2026-1001": "0.94",
-    "CVE-2026-1002": "0.32",
-    "CVE-2026-1003": "0.002",
-    "CVE-2025-2001": "0.15" };
+const EPSS = { "CVE-2026-1001": "0.94", "CVE-2026-1002": "0.32", "CVE-2026-1003": "0.002", "CVE-2025-2001": "0.15" };
 const feedLog = (line) => require("fs").appendFileSync(require("path").join(process.env.E2E_WORK ?? __dirname, "feed-calls.log"), line + "\n");
 
 http.createServer((req, res) => {
-    const url = new URL(req.url, "http://localhost:5055");
-    if (url.pathname === "/kev.json") {
-        feedLog("kev");
-        res.setHeader("content-type", "application/json");
-        return res.end(JSON.stringify(KEV));
-    }
-    if (url.pathname === "/epss") {
-        const cves = (url.searchParams.get("cve") ?? "").split(",").filter(Boolean);
-        feedLog("epss " + cves.length);
-        res.setHeader("content-type", "application/json");
-        return res.end(JSON.stringify({ data: cves.filter(c => EPSS[c]).map(c => ({ cve: c,
-            epss: EPSS[c],
-            percentile: "0.9" })) }));
-    }
-    if (url.pathname === "/token") {
-        const scope = url.searchParams.get("scope") ?? "";
-        const auth = req.headers.authorization;
-        if (auth && auth !== LOGIN) {
-            res.statusCode = 401; return res.end("{\"details\":\"incorrect username or password\"}");
-        }
-        if (!auth && (scope.includes("private/") || scope === "")) {
-            res.statusCode = 401; return res.end("{\"details\":\"login required\"}");
-        }
-        res.setHeader("content-type", "application/json");
-        return res.end(JSON.stringify({ token: auth ? "p" : "t" }));
-    }
-    const bearer = req.headers.authorization;
-    if (url.pathname === "/v2/") {
-        if (bearer === "Bearer p") {
-            return res.end("{}");
-        }
-        res.statusCode = 401;
-        res.setHeader("www-authenticate", "Bearer realm=\"http://localhost:5055/token\",service=\"fake\"");
-        return res.end();
-    }
-    const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers|tags|blobs)\/(.+)$/);
-    if (!m) {
-        res.statusCode = 404; return res.end();
-    }
-    const ok = m[1].startsWith("private/") ? bearer === "Bearer p" : (bearer === "Bearer t" || bearer === "Bearer p");
-    if (!ok) {
-        res.statusCode = 401;
-        res.setHeader("www-authenticate", "Bearer realm=\"http://localhost:5055/token\",service=\"fake\",scope=\"repository:" + m[1] + ":pull\"");
-        return res.end();
-    }
-    if (m[2] === "tags") {
+  const url = new URL(req.url, "http://localhost:5055");
+  if (url.pathname === "/kev.json") {
+    feedLog("kev");
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify(KEV));
+  }
+  if (url.pathname === "/epss") {
+    const cves = (url.searchParams.get("cve") ?? "").split(",").filter(Boolean);
+    feedLog("epss " + cves.length);
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify({ data: cves.filter(c => EPSS[c]).map(c => ({ cve: c, epss: EPSS[c], percentile: "0.9" })) }));
+  }
+  if (url.pathname === "/token") {
+    const scope = url.searchParams.get("scope") ?? "";
+    const auth = req.headers.authorization;
+    if (auth && auth !== LOGIN) { res.statusCode = 401; return res.end('{"details":"incorrect username or password"}'); }
+    if (!auth && (scope.includes("private/") || scope === "")) { res.statusCode = 401; return res.end('{"details":"login required"}'); }
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify({ token: auth ? "p" : "t" }));
+  }
+  const bearer = req.headers.authorization;
+  if (url.pathname === "/v2/") {
+    if (bearer === "Bearer p") { return res.end("{}"); }
+    res.statusCode = 401;
+    res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake"');
+    return res.end();
+  }
+  const m = url.pathname.match(/^\/v2\/(.+)\/(manifests|referrers|tags|blobs)\/(.+)$/);
+  if (!m) { res.statusCode = 404; return res.end(); }
+  const ok = m[1].startsWith("private/") ? bearer === "Bearer p" : (bearer === "Bearer t" || bearer === "Bearer p");
+  if (!ok) {
+    res.statusCode = 401;
+    res.setHeader("www-authenticate", 'Bearer realm="http://localhost:5055/token",service="fake",scope="repository:' + m[1] + ':pull"');
+    return res.end();
+  }
+  if (m[2] === "tags") {
     // Four tags a page, with a Link to the next, as registries page them
-        const all = TAGS[m[1]] ?? [];
-        const last = url.searchParams.get("last");
-        const start = last ? all.indexOf(last) + 1 : 0;
-        const page = all.slice(start, start + 4);
-        if (start + 4 < all.length) {
-            res.setHeader("link", `</v2/${m[1]}/tags/list?n=4&last=${encodeURIComponent(page[page.length - 1])}>; rel="next"`);
-        }
-        fs_log("tags " + m[1] + " " + (last ?? ""));
-        res.setHeader("content-type", "application/json");
-        return res.end(JSON.stringify({ name: m[1],
-            tags: page }));
+    const all = TAGS[m[1]] ?? [];
+    const last = url.searchParams.get("last");
+    const start = last ? all.indexOf(last) + 1 : 0;
+    const page = all.slice(start, start + 4);
+    if (start + 4 < all.length) {
+      res.setHeader("link", `</v2/${m[1]}/tags/list?n=4&last=${encodeURIComponent(page[page.length - 1])}>; rel="next"`);
     }
-    if (m[2] === "manifests" && (m[3] === GHCRAPP_BUNDLE || m[3] === KEYAPP_BUNDLE)) {
-        fs_log("bundle " + m[1]);
-        res.setHeader("content-type", "application/vnd.oci.image.manifest.v1+json");
-        return res.end(JSON.stringify({ schemaVersion: 2,
-            mediaType: "application/vnd.oci.image.manifest.v1+json",
-            layers: [{ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
-                digest: m[3] === GHCRAPP_BUNDLE ? GHCRAPP_BLOB : KEYAPP_BLOB,
-                size: 100 }] }));
-    }
-    if (m[2] === "blobs") {
-        if (m[3] !== GHCRAPP_BLOB && m[3] !== KEYAPP_BLOB) {
-            res.statusCode = 404; return res.end();
-        }
-        res.setHeader("content-type", "application/vnd.dev.sigstore.bundle.v0.3+json");
-        const material = m[3] === GHCRAPP_BLOB ? { certificate: { rawBytes: fulcioCert } } : { publicKey: { hint: "keyapp" } };
-        return res.end(JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
-            verificationMaterial: material,
-            dsseEnvelope: { payload: "",
-                payloadType: "application/vnd.in-toto+json",
-                signatures: [] } }));
-    }
-    if (m[2] === "referrers") {
-        if (NO_REFERRERS.has(m[1])) {
-            res.statusCode = 404; res.setHeader("content-type", "application/json"); return res.end("{\"errors\":[{\"code\":\"MANIFEST_UNKNOWN\"}]}");
-        }
-        const hex = m[3].replace(/^sha256:/, "");
-        res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
-        return res.end(JSON.stringify({ schemaVersion: 2,
-            mediaType: "application/vnd.oci.image.index.v1+json",
-            manifests: BUNDLES.has(hex) && !require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-unsigned"))
-                ? [ bundle(), bundle(SLSA), bundle("https://spdx.dev/Document/v2.3") ] : [] }));
-    }
-    const fallback = m[2] === "manifests" && m[3].match(/^sha256-([a-f0-9]{64})$/);
-    if (fallback) {
-        if (!FALLBACK[fallback[1]]) {
-            res.statusCode = 404; return res.end();
-        }
-        res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
-        return res.end(JSON.stringify({ schemaVersion: 2,
-            mediaType: "application/vnd.oci.image.index.v1+json",
-            manifests: FALLBACK[fallback[1]] }));
-    }
-    const sig = m[3].match(/^sha256-([a-f0-9]{64})\.sig$/);
-    if (sig) {
-        if (!SIG_TAGS.has(sig[1])) {
-            res.statusCode = 404; return res.end();
-        }
-        res.setHeader("docker-content-digest", "sha256:" + "c".repeat(64));
-        return res.end();
-    }
-    res.setHeader("docker-content-digest", digestOf(m[1]));
-    res.end();
+    fs_log("tags " + m[1] + " " + (last ?? ""));
+    res.setHeader("content-type", "application/json");
+    return res.end(JSON.stringify({ name: m[1], tags: page }));
+  }
+  if (m[2] === "manifests" && BLOB_OF[m[3]]) {
+    fs_log("bundle " + m[1]);
+    res.setHeader("content-type", "application/vnd.oci.image.manifest.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
+      layers: [ { mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json", digest: BLOB_OF[m[3]], size: 100 } ] }));
+  }
+  if (m[2] === "blobs") {
+    if (!Object.values(BLOB_OF).includes(m[3])) { res.statusCode = 404; return res.end(); }
+    res.setHeader("content-type", "application/vnd.dev.sigstore.bundle.v0.3+json");
+    return res.end(JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
+      verificationMaterial: m[3] === KEYAPP_BLOB ? { publicKey: { hint: "keyapp" } } : { certificate: { rawBytes: fulcioCert } },
+      dsseEnvelope: { payload: m[3] === KEYAPP_PROV_BLOB ? KEYAPP_STATEMENT : "", payloadType: "application/vnd.in-toto+json", signatures: [] } }));
+  }
+  if (m[2] === "referrers") {
+    if (NO_REFERRERS.has(m[1])) { res.statusCode = 404; res.setHeader("content-type", "application/json"); return res.end('{"errors":[{"code":"MANIFEST_UNKNOWN"}]}'); }
+    const hex = m[3].replace(/^sha256:/, "");
+    res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json",
+      manifests: BUNDLES.has(hex) && !require("fs").existsSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-unsigned"))
+        ? [ bundle(), bundle(SLSA), bundle("https://spdx.dev/Document/v2.3") ] : [] }));
+  }
+  const fallback = m[2] === "manifests" && m[3].match(/^sha256-([a-f0-9]{64})$/);
+  if (fallback) {
+    if (!FALLBACK[fallback[1]]) { res.statusCode = 404; return res.end(); }
+    res.setHeader("content-type", "application/vnd.oci.image.index.v1+json");
+    return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.index.v1+json", manifests: FALLBACK[fallback[1]] }));
+  }
+  const sig = m[3].match(/^sha256-([a-f0-9]{64})\.sig$/);
+  if (sig) {
+    if (!SIG_TAGS.has(sig[1])) { res.statusCode = 404; return res.end(); }
+    res.setHeader("docker-content-digest", "sha256:" + "c".repeat(64));
+    return res.end();
+  }
+  res.setHeader("docker-content-digest", digestOf(m[1]));
+  res.end();
 }).listen(5055, () => console.log("registry up"));
 
 http.createServer((req, res) => {
-    if (req.headers.authorization !== LOGIN) {
-        res.statusCode = 401;
-        res.setHeader("www-authenticate", "Basic realm=\"fake\"");
-        return res.end();
-    }
-    const m = req.url.match(/^\/v2\/(.+)\/manifests\/(.+)$/);
-    if (req.url === "/v2/") {
-        return res.end("{}");
-    }
-    if (!m) {
-        res.statusCode = 404; return res.end();
-    }
-    res.setHeader("docker-content-digest", "sha256:new");
-    res.end();
+  if (req.headers.authorization !== LOGIN) {
+    res.statusCode = 401;
+    res.setHeader("www-authenticate", 'Basic realm="fake"');
+    return res.end();
+  }
+  const m = req.url.match(/^\/v2\/(.+)\/manifests\/(.+)$/);
+  if (req.url === "/v2/") { return res.end("{}"); }
+  if (!m) { res.statusCode = 404; return res.end(); }
+  res.setHeader("docker-content-digest", "sha256:new");
+  res.end();
 }).listen(5056, () => console.log("basic registry up"));

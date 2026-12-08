@@ -46,7 +46,7 @@ import { ValidationError } from "./util-server";
 
 export const DEFAULT_COSIGN_IMAGE = "ghcr.io/sigstore/cosign/cosign:v3.0.4";
 export const SIGNATURE_STATUSES = [ "verified", "signed", "invalid", "unsigned", "local", "error" ] as const;
-export const PROVENANCE_STATUSES = [ "verified", "present", "invalid", "error" ] as const;
+export const PROVENANCE_STATUSES = [ "verified", "present", "unchecked", "invalid", "error" ] as const;
 export type ProvenanceStatus = typeof PROVENANCE_STATUSES[number];
 
 /** Annotation on a bundle referrer naming what it holds */
@@ -602,18 +602,29 @@ export function certificateIdentity(der: Buffer): { signer: string; issuer: stri
         issuer };
 }
 
+/** What a Sigstore bundle in the registry says about itself */
+export interface BundleInfo {
+    /** From its certificate (keyless), "" when signed with a key */
+    signer: string;
+    issuer: string;
+    /** Signed with a key: no certificate, a public key hint */
+    keyed: boolean;
+    /** The in-toto statement of an attestation, {} for others */
+    statement: Record<string, unknown>;
+}
+
 /**
- * Signer and issuer of an image's Sigstore bundle signature: cosign 3 doesn't
- * print them, so read the certificate from the bundle in the registry
+ * Read an image's bundles of one kind from the registry: cosign 3 prints no
+ * certificate details, and only the bundle tells keyless from key signing
  * @param client Client for the image's repository
  * @param digest sha256:...
- * @returns Signer and issuer, "" where not found; keyOnly when every
- * signature bundle that could be read was signed with a key (no certificate)
+ * @param kind signature or provenance
+ * @returns The bundles that could be read
  */
-export async function bundleIdentity(client: RepoClient, digest: string): Promise<{ signer: string; issuer: string; keyOnly: boolean }> {
-    let keyed = false;
+export async function readBundles(client: RepoClient, digest: string, kind: "signature" | "provenance"): Promise<BundleInfo[]> {
+    const found: BundleInfo[] = [];
     for (const ref of await referrersOf(client, digest)) {
-        if (!String(ref.artifactType ?? "").startsWith(BUNDLE_TYPE) || bundleKind(ref.annotations?.[PREDICATE_ANNOTATION]) !== "signature" || !ref.digest) {
+        if (!String(ref.artifactType ?? "").startsWith(BUNDLE_TYPE) || bundleKind(ref.annotations?.[PREDICATE_ANNOTATION]) !== kind || !ref.digest) {
             continue;
         }
         try {
@@ -626,25 +637,45 @@ export async function bundleIdentity(client: RepoClient, digest: string): Promis
             if (!res.ok) {
                 continue;
             }
-            const bundle = await res.json() as { verificationMaterial?: { certificate?: { rawBytes?: string }; x509CertificateChain?: { certificates?: { rawBytes?: string }[] }; publicKey?: unknown } };
+            const bundle = await res.json() as {
+                verificationMaterial?: { certificate?: { rawBytes?: string }; x509CertificateChain?: { certificates?: { rawBytes?: string }[] }; publicKey?: unknown };
+                dsseEnvelope?: { payload?: string };
+            };
             const material = bundle.verificationMaterial;
             const raw = material?.certificate?.rawBytes ?? material?.x509CertificateChain?.certificates?.[0]?.rawBytes;
-            if (raw) {
-                const identity = certificateIdentity(Buffer.from(raw, "base64"));
-                if (identity.signer) {
-                    return { ...identity,
-                        keyOnly: false };
-                }
-            } else if (material?.publicKey) {
-                keyed = true;
+            const identity = raw ? certificateIdentity(Buffer.from(raw, "base64")) : { signer: "",
+                issuer: "" };
+            let statement: Record<string, unknown> = {};
+            try {
+                statement = bundle.dsseEnvelope?.payload ? JSON.parse(Buffer.from(bundle.dsseEnvelope.payload, "base64").toString("utf-8")) : {};
+            } catch (e) {
+                // Not an in-toto statement
             }
+            found.push({ ...identity,
+                keyed: !raw && !!material?.publicKey,
+                statement });
         } catch (e) {
             // Try the next one
         }
     }
-    return { signer: "",
-        issuer: "",
-        keyOnly: keyed };
+    return found;
+}
+
+/**
+ * Signer and issuer of an image's Sigstore bundle signature
+ * @param client Client for the image's repository
+ * @param digest sha256:...
+ * @returns Signer and issuer, "" where not found; keyOnly when every
+ * signature bundle that could be read was signed with a key (no certificate)
+ */
+export async function bundleIdentity(client: RepoClient, digest: string): Promise<{ signer: string; issuer: string; keyOnly: boolean }> {
+    const bundles = await readBundles(client, digest, "signature");
+    const keyless = bundles.find(b => b.signer);
+    return {
+        signer: keyless?.signer ?? "",
+        issuer: keyless?.issuer ?? "",
+        keyOnly: !keyless && bundles.some(b => b.keyed),
+    };
 }
 
 /** Why a keyless rule can't pass when the signatures were made with a key */
@@ -1044,6 +1075,21 @@ export class SignatureChecker {
                 if (found.provenance && !rule) {
                     row.provenance_status = "present";
                 } else if (found.provenance && rule) {
+                    // A provenance signed the other way than the rule says
+                    // (keyless under a key rule, as GitHub's attestations
+                    // are) can't be checked with this rule: show what it
+                    // says, marked as not checked
+                    const bundles = await readBundles(client, image.digest, "provenance").catch(() => []);
+                    const other = bundles.length > 0 && bundles.every(b => rule.kind === "key" ? !b.keyed && b.signer : b.keyed) ? bundles[0] : null;
+                    if (other) {
+                        row.provenance_status = "unchecked";
+                        row.provenance_message = rule.kind === "key"
+                            ? `signed keyless by ${other.signer}${other.issuer ? " (" + other.issuer + ")" : ""}; the trust rule only holds a key, so it can't check this attestation`
+                            : "signed with a key; the trust rule expects a keyless signature, so it can't check this attestation";
+                        row.provenance = JSON.stringify(provenanceDetails(other.statement));
+                    }
+                }
+                if (found.provenance && rule && !row.provenance_status) {
                     const result = await runCosign(cosignImage, rule, image, client, "provenance");
                     row.provenance_status = result.status;
                     row.provenance_message = result.message;

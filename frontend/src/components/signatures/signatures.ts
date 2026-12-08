@@ -37,7 +37,7 @@ export interface ImageSignature {
 /** Who built an image, from an SLSA provenance attestation */
 export interface ImageProvenance {
     /** verified, present (no rule applies, not checked), invalid, error */
-    status: "verified" | "present" | "invalid" | "error";
+    status: "verified" | "present" | "unchecked" | "invalid" | "error";
     repository: string;
     workflow: string;
     ref: string;
