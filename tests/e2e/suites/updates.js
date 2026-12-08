@@ -207,6 +207,18 @@ fs.rmSync(REG_CALLS, { force: true });
   check("compare with the pulled 1.6.0: fixes all 5", (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).includes("Fixes 5"));
   fs.rmSync(path.join(S, "registry-kontama-local"), { force: true });
   await p.keyboard.press("Escape");
+
+  // Stale comparisons are dropped (on scan all and every hour): one for an
+  // image that is no image's update target, and one older than 30 days
+  const DB = path.join(S, "dk-data", "kontama.db");
+  const sql = (q, args = []) => new Promise((res, rej) => { const db = new (require("@louislam/sqlite3").Database)(DB);
+    db.all(q, args, (e, rows) => { db.close(); e ? rej(e) : res(rows); }); });
+  await sql("INSERT INTO update_scan (ref, digest, platform, scanned_at, trivy_version, findings) VALUES (?, 'sha256:x', '', ?, '', '[]'), (?, 'sha256:y', '', ?, '', '[]')",
+    [ "localhost:5055/gone:9.9.9", new Date().toISOString(), "localhost:5055/old:1.0.0", "2026-01-01T00:00:00.000Z" ]);
+  await agent(p, "scanImages", "all");
+  await p.waitForTimeout(1500);
+  const kept = (await sql("SELECT ref FROM update_scan")).map(r => r.ref);
+  check("stale comparisons dropped, the needed one kept", kept.includes("localhost:5055/kontama:1.6.0") && !kept.includes("localhost:5055/gone:9.9.9") && !kept.includes("localhost:5055/old:1.0.0"), kept);
   await agent(p, "setScanSetting", "enabled", false);
   await p.reload(); await p.waitForSelector(".image-page__title");
   await p.waitForTimeout(500);

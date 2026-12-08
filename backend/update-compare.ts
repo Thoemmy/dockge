@@ -16,7 +16,7 @@ import childProcessAsync from "promisify-child-process";
 import { R } from "redbean-node";
 import { log } from "./log";
 import { ValidationError } from "./util-server";
-import { imageDetails } from "./images";
+import { imageDetails, listImages } from "./images";
 import { MANIFEST_TYPES, parseImageRef } from "./image-updates";
 import type { ImageRef } from "./image-updates";
 import { authorize, registryBase, registryCredentials, RegistryCredentials, RegistryLoginError } from "./registries";
@@ -28,6 +28,8 @@ const TIMEOUT = 15_000;
 const CURRENT_SCAN_MAX_AGE = 12 * 3600_000;
 /** A scan of the same remote digest younger than this is used again */
 const REMOTE_SCAN_MAX_AGE = 12 * 3600_000;
+/** Comparisons older than this are dropped */
+const COMPARE_MAX_AGE = 30 * 24 * 3600_000;
 
 /** One vulnerability of the comparison, by CVE */
 export interface CompareFinding {
@@ -457,4 +459,29 @@ async function runCompare(id: string, ref: string, target: string, platform: str
         total_bytes: size.totalBytes,
     }).onConflict("ref").merge();
     log.info("update-compare", `Scanned ${target} from the registry in ${Math.round((Date.now() - started) / 1000)} s: ${report.findings.length} findings`);
+}
+
+/**
+ * Drop the stored comparisons no image needs any more: those of a newer image
+ * that is no image's update target now (updated, or the image removed), and
+ * those older than 30 days.
+ * @returns How many were dropped
+ */
+export async function dropStaleCompares(): Promise<number> {
+    const rows: { ref: string; scanned_at: string }[] = await R.knex("update_scan").select("ref", "scanned_at");
+    if (rows.length === 0) {
+        return 0;
+    }
+    const { images } = await listImages();
+    const targets = new Set(images.map(image => compareTarget(image.updateInfo)).filter(Boolean));
+    const stale = rows
+        .filter(row => !targets.has(row.ref) || !(Date.now() - Date.parse(row.scanned_at) < COMPARE_MAX_AGE))
+        .map(row => row.ref);
+    for (let i = 0; i < stale.length; i += 200) {
+        await R.knex("update_scan").whereIn("ref", stale.slice(i, i + 200)).delete();
+    }
+    if (stale.length > 0) {
+        log.info("update-compare", `Dropped ${stale.length} stale comparisons`);
+    }
+    return stale.length;
 }
