@@ -4,7 +4,7 @@
  * Trivy runs in its own short-lived container (aquasec/trivy), started with
  * the Docker socket, so it reads the images straight from the local engine:
  * nothing is pulled and no registry login is needed. Its vulnerability
- * database is kept in the volume houtama-trivy-cache. One scan runs at a
+ * database is kept in the volume kontama-trivy-cache. One scan runs at a
  * time; the latest result of each image (by image ID) is stored in the table
  * image_scan, and rows of images that are gone are dropped.
  *
@@ -17,7 +17,7 @@ import { R } from "redbean-node";
 import { log } from "./log";
 import { Settings } from "./settings";
 import { Stack } from "./stack";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { stackImages } from "./image-updates";
 import { ValidationError } from "./util-server";
 import { feedStatus, threatInfo, updateThreatData } from "./threat-intel";
@@ -31,7 +31,7 @@ export type ScanSchedule = typeof SCAN_SCHEDULES[number];
 export const SEVERITIES = [ "critical", "high", "medium", "low", "unknown" ] as const;
 export type Severity = typeof SEVERITIES[number];
 
-const CACHE_VOLUME = "houtama-trivy-cache";
+const CACHE_VOLUME = "kontama-trivy-cache";
 /** The first scan downloads the database, so allow plenty of time */
 const SCAN_TIMEOUT = 20 * 60_000;
 const FIRST_SCHEDULE_CHECK = 5 * 60_000;
@@ -395,7 +395,7 @@ export class VulnScanner {
     protected running: Promise<void> | null = null;
     protected timer: NodeJS.Timeout | null = null;
 
-    constructor(protected server: HoutamaServer) {
+    constructor(protected server: KontamaServer) {
         VulnScanner.instance = this;
     }
 
@@ -760,7 +760,7 @@ export class VulnScanner {
         ]);
         const report: Record<string, { counts: ScanCounts; images: number; scanned: number }> = {};
         for (const [ name, stack ] of stackList) {
-            if (!stack.isManagedByHoutama) {
+            if (!stack.isManagedByKontama) {
                 continue;
             }
             const ids = new Set(stackImages(stack.composeYAML, stack.composeENV)

@@ -66,7 +66,7 @@
 
 <script setup lang="ts">
 /**
- * Settings → Signatures, per host: whether Houtama checks image signatures,
+ * Settings → Signatures, per host: whether Kontama checks image signatures,
  * the trust rules (who must have signed which images), the cosign image,
  * and check all now.
  */

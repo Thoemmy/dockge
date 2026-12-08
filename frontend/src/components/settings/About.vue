@@ -1,12 +1,12 @@
 <template>
-    <SettingsCard title="Houtama">
+    <SettingsCard title="Kontama">
         <div class="about">
             <img class="about__logo" src="/icon.svg" width="72" height="72" alt="">
             <div class="about__text">
                 <i18n-t keypath="basedOnDockge" tag="p" class="about__credit">
                     <a href="https://github.com/louislam/dockge" target="_blank" rel="noopener">Dockge</a>
                 </i18n-t>
-                <a class="update-link" href="https://github.com/Thoemmy/houtama/releases" target="_blank" rel="noopener">{{ $t("Check Update On GitHub") }}</a>
+                <a class="update-link" href="https://github.com/Thoemmy/kontama/releases" target="_blank" rel="noopener">{{ $t("Check Update On GitHub") }}</a>
             </div>
         </div>
         <SettingsRow :label="$t('Version')">
@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts">
-/** Settings → About: versions and where Houtama comes from */
+/** Settings → About: versions and where Kontama comes from */
 import SettingsCard from "./SettingsCard.vue";
 import SettingsRow from "./SettingsRow.vue";
 </script>

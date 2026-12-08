@@ -12,15 +12,15 @@ const REG_CALLS = path.join(S, "registry-calls.log");
 const DOCKER_CALLS = path.join(S, "docker-calls.log");
 const read = f => { try { return fs.readFileSync(f, "utf-8"); } catch (e) { return ""; } };
 
-// Two more images: houtama 1.5.0 (up to date, newer versions out) and pg
+// Two more images: kontama 1.5.0 (up to date, newer versions out) and pg
 // 17-alpine (a new image for its tag, only a later major version)
 fs.appendFileSync(path.join(S, "images.jsonl"),
-  '{"ID":"sha256:upd1","Repository":"localhost:5055/houtama","Tag":"1.5.0","Size":"515MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n' +
+  '{"ID":"sha256:upd1","Repository":"localhost:5055/kontama","Tag":"1.5.0","Size":"515MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n' +
   '{"ID":"sha256:upd2","Repository":"localhost:5055/pg","Tag":"17-alpine","Size":"298MB","CreatedAt":"2026-11-01 09:00:00 +0100 CET"}\n');
 // A stack for the tag switch: one image written out, one from a variable
 const STACK = path.join(S, "dk-stacks", "updtest");
 fs.mkdirSync(STACK, { recursive: true });
-fs.writeFileSync(path.join(STACK, "compose.yaml"), "services:\n  app:\n    image: localhost:5055/houtama:1.5.0  # the app\n  other:\n    image: ${REG}/houtama:1.5.0\n");
+fs.writeFileSync(path.join(STACK, "compose.yaml"), "services:\n  app:\n    image: localhost:5055/kontama:1.5.0  # the app\n  other:\n    image: ${REG}/kontama:1.5.0\n");
 fs.writeFileSync(path.join(STACK, ".env"), "REG=localhost:5055\n");
 fs.rmSync(REG_CALLS, { force: true });
 
@@ -40,7 +40,7 @@ fs.rmSync(REG_CALLS, { force: true });
   await p.waitForSelector(".images-table");
 
   // Pulled since the last check: the list checks them by itself
-  const unchecked = async () => (await agent(p, "imageList")).images.filter(i => i.tags.some(t => /houtama:1\.5\.0|pg:17-alpine/.test(t)) && !i.updateInfo).length;
+  const unchecked = async () => (await agent(p, "imageList")).images.filter(i => i.tags.some(t => /kontama:1\.5\.0|pg:17-alpine/.test(t)) && !i.updateInfo).length;
   for (let i = 0; i < 40 && await unchecked() > 0; i++) await p.waitForTimeout(250);
   check("new images checked in the background", await unchecked() === 0);
   fs.rmSync(REG_CALLS, { force: true });
@@ -49,8 +49,8 @@ fs.rmSync(REG_CALLS, { force: true });
   await agent(p, "checkImageUpdates");
   const list = (await agent(p, "imageList")).images;
   const info = tag => list.find(i => i.tags.includes(tag))?.updateInfo;
-  const h = info("localhost:5055/houtama:1.5.0"), pg = info("localhost:5055/pg:17-alpine");
-  check("unused image checked: houtama up to date", h?.status === "current", h);
+  const h = info("localhost:5055/kontama:1.5.0"), pg = info("localhost:5055/pg:17-alpine");
+  check("unused image checked: kontama up to date", h?.status === "current", h);
   check("newer tag in the same major: 1.6.0, not rc or date", h?.newerTag === "1.6.0", h);
   check("later major: 2.1.0", h?.newerMajor === "2.1.0", h);
   check("new image for 17-alpine, no newer 17.x", pg?.status === "update" && !pg.newerTag, pg);
@@ -58,16 +58,16 @@ fs.rmSync(REG_CALLS, { force: true });
   check("stack image still checked: jellyfin update", info("localhost:5055/jellyfin:latest")?.status === "update", info("localhost:5055/jellyfin:latest"));
   check("not a version: nginx:alpine has no tag list", info("localhost:5055/nginx:alpine")?.status === "current" && !info("localhost:5055/nginx:alpine")?.newerMajor, info("localhost:5055/nginx:alpine"));
   check("not pulled from a registry: unknown", info("nextcloud:29-apache")?.status === "unknown", info("nextcloud:29-apache"));
-  const tagCalls = read(REG_CALLS).split("\n").filter(l => l.startsWith("tags houtama"));
+  const tagCalls = read(REG_CALLS).split("\n").filter(l => l.startsWith("tags kontama"));
   check("tag list read page by page (3 pages)", tagCalls.length === 3, tagCalls);
-  check("update flag: houtama, pg, jellyfin", list.filter(i => i.update).length === 3, list.filter(i => i.update).map(i => i.tags));
+  check("update flag: kontama, pg, jellyfin", list.filter(i => i.update).length === 3, list.filter(i => i.update).map(i => i.tags));
 
   // Images page
   await p.reload(); await p.waitForSelector(".images-table");
-  await p.waitForSelector(".images-table tbody tr:has-text('houtama') .upd-cell--newer");
+  await p.waitForSelector(".images-table tbody tr:has-text('kontama') .upd-cell--newer");
   check("column header", (await p.innerText(".images-table thead")).includes("Update"));
-  check("houtama: 1.6.0 and the major", (await cell(p, "houtama")).includes("1.6.0") && (await cell(p, "houtama")).includes("2.1.0"), await cell(p, "houtama"));
-  check("houtama: tooltip says what you have", ((await row(p, "houtama").locator(".upd-cell").getAttribute("title")) ?? "").includes("you have 1.5.0"));
+  check("kontama: 1.6.0 and the major", (await cell(p, "kontama")).includes("1.6.0") && (await cell(p, "kontama")).includes("2.1.0"), await cell(p, "kontama"));
+  check("kontama: tooltip says what you have", ((await row(p, "kontama").locator(".upd-cell").getAttribute("title")) ?? "").includes("you have 1.5.0"));
   check("pg: new image and 18-alpine", (await cell(p, "localhost:5055/pg")).includes("New image") && (await cell(p, "localhost:5055/pg")).includes("18-alpine"), await cell(p, "localhost:5055/pg"));
   check("nginx: up to date", (await cell(p, "localhost:5055/nginx")).includes("Up to date"), await cell(p, "localhost:5055/nginx"));
   check("docker hub image not pulled here: built locally", (await cell(p, "29-apache")).includes("Built locally"), await cell(p, "29-apache"));
@@ -84,8 +84,8 @@ fs.rmSync(REG_CALLS, { force: true });
   // Menus
   const menu = async text => { await row(p, text).first().locator(".image-update-menu button").first().click(); await p.waitForTimeout(200);
     const items = await row(p, text).first().locator(".image-update-action").allInnerTexts(); return items.map(s => s.trim()); };
-  const hItems = await menu("houtama");
-  check("unused houtama: pull 1.6.0 and 2.1.0", hItems.length === 2 && hItems[0] === "Pull 1.6.0" && hItems[1].startsWith("Pull 2.1.0"), hItems);
+  const hItems = await menu("kontama");
+  check("unused kontama: pull 1.6.0 and 2.1.0", hItems.length === 2 && hItems[0] === "Pull 1.6.0" && hItems[1].startsWith("Pull 2.1.0"), hItems);
   await p.screenshot({ path: path.join(S, "updates-menu.png") });
   await p.keyboard.press("Escape");
   const pgItems = await menu("localhost:5055/pg");
@@ -96,12 +96,12 @@ fs.rmSync(REG_CALLS, { force: true });
   await p.keyboard.press("Escape");
 
   // Pull 1.6.0
-  await menu("houtama");
-  await row(p, "houtama").first().locator(".image-update-action", { hasText: "Pull 1.6.0" }).click();
-  await p.waitForSelector(".Vue-Toastification__toast:has-text('Pulled localhost:5055/houtama:1.6.0')", { timeout: 15000 });
-  check("docker pull ran", read(DOCKER_CALLS).includes("pull localhost:5055/houtama:1.6.0"));
+  await menu("kontama");
+  await row(p, "kontama").first().locator(".image-update-action", { hasText: "Pull 1.6.0" }).click();
+  await p.waitForSelector(".Vue-Toastification__toast:has-text('Pulled localhost:5055/kontama:1.6.0')", { timeout: 15000 });
+  check("docker pull ran", read(DOCKER_CALLS).includes("pull localhost:5055/kontama:1.6.0"));
   await p.waitForSelector(".images-table tbody tr:has-text('1.6.0') .image-tag:has-text('1.6.0')", { timeout: 10000 });
-  const newRow = row(p, "localhost:5055/houtama").filter({ has: p.locator(".image-tag", { hasText: "1.6.0" }) });
+  const newRow = row(p, "localhost:5055/kontama").filter({ has: p.locator(".image-tag", { hasText: "1.6.0" }) });
   const newCell = (await newRow.locator(".upd-cell").innerText()).replace(/\s+/g, " ");
   check("pulled 1.6.0 rechecked: up to date, major 2.1.0", newCell.includes("Up to date") && newCell.includes("2.1.0"), newCell);
   const bad = await agent(p, "pullImage", "--help");
@@ -121,17 +121,17 @@ fs.rmSync(REG_CALLS, { force: true });
   check("stack page starts the update", started === "dialog" || started === "up", started);
 
   // Switch a stack to a newer version: the editor gets the change to review
-  await p.goto(BASE + "/compose/updtest?edit=1&retag=" + encodeURIComponent("localhost:5055/houtama:1.5.0") + "&tag=1.6.0");
+  await p.goto(BASE + "/compose/updtest?edit=1&retag=" + encodeURIComponent("localhost:5055/kontama:1.5.0") + "&tag=1.6.0");
   await p.waitForSelector("#editor-file-compose .cm-content", { timeout: 15000 });
   await p.waitForTimeout(500);
   const yaml = await p.locator("#editor-file-compose .cm-content").innerText();
-  check("retag: written-out image changed, comment kept", /image: localhost:5055\/houtama:1\.6\.0\s+# the app/.test(yaml), yaml);
-  check("retag: image from a variable left alone", yaml.includes("${REG}/houtama:1.5.0"), yaml);
+  check("retag: written-out image changed, comment kept", /image: localhost:5055\/kontama:1\.6\.0\s+# the app/.test(yaml), yaml);
+  check("retag: image from a variable left alone", yaml.includes("${REG}/kontama:1.5.0"), yaml);
   check("retag: toast tells to review", await p.locator(".Vue-Toastification__toast", { hasText: "Review the change" }).count() > 0);
   check("retag: query cleared", !p.url().includes("retag="), p.url());
-  check("retag: file not saved yet", read(path.join(STACK, "compose.yaml")).includes("houtama:1.5.0  # the app"));
+  check("retag: file not saved yet", read(path.join(STACK, "compose.yaml")).includes("kontama:1.5.0  # the app"));
   await p.screenshot({ path: path.join(S, "updates-retag.png") });
-  await p.goto(BASE + "/compose/demo?edit=1&retag=" + encodeURIComponent("localhost:5055/houtama:1.5.0") + "&tag=1.6.0");
+  await p.goto(BASE + "/compose/demo?edit=1&retag=" + encodeURIComponent("localhost:5055/kontama:1.5.0") + "&tag=1.6.0");
   await p.waitForSelector(".Vue-Toastification__toast:has-text(\"isn't written out\")", { timeout: 15000 }).catch(() => {});
   check("retag: not in the stack says so", await p.locator(".Vue-Toastification__toast", { hasText: "isn't written out" }).count() > 0);
 

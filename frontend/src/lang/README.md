@@ -1,6 +1,6 @@
 # Translations
 
-A simple guide on how to translate Houtama into your language.
+A simple guide on how to translate Kontama into your language.
 
 ## How to Translate
 

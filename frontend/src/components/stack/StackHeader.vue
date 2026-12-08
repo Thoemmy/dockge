@@ -25,12 +25,12 @@
                 </span>
             </h1>
 
-            <div v-if="!ctx.isAdd && (urls.length > 0 || ctx.stack.isManagedByHoutama)" class="stack-head__meta">
+            <div v-if="!ctx.isAdd && (urls.length > 0 || ctx.stack.isManagedByKontama)" class="stack-head__meta">
                 <a v-for="item in urls" :key="item.url" :href="item.url" target="_blank" rel="noopener" class="stack-head__link">
                     {{ item.display }}
                     <font-awesome-icon icon="arrow-up-right-from-square" aria-hidden="true" />
                 </a>
-                <span v-if="ctx.stack.isManagedByHoutama && ctx.stack.composeFileName" class="stack-head__file">{{ ctx.stack.composeFileName }}</span>
+                <span v-if="ctx.stack.isManagedByKontama && ctx.stack.composeFileName" class="stack-head__file">{{ ctx.stack.composeFileName }}</span>
                 <span v-if="!ctx.isEditMode && serviceCount > 0 && !degraded && upCount > 0" class="stack-head__summary">
                     {{ $t("upSummary", [ upCount, serviceCount ]) }}
                 </span>
@@ -38,7 +38,7 @@
         </div>
 
         <!-- Phones: the actions are in the bar at the bottom and the ⋯ menu at the top (pages/Compose.vue) -->
-        <StackToolbar v-if="ctx.stack.isManagedByHoutama && !$root.isMobile" class="stack-head__actions" />
+        <StackToolbar v-if="ctx.stack.isManagedByKontama && !$root.isMobile" class="stack-head__actions" />
     </div>
 </template>
 

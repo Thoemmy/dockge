@@ -34,7 +34,7 @@
 <script setup lang="ts">
 /**
  * Add a repository (URL, branch, token), or change one's branch or token.
- * Houtama tries the repository before saving, so a wrong URL or token shows here.
+ * Kontama tries the repository before saving, so a wrong URL or token shows here.
  */
 import { getCurrentInstance, ref } from "vue";
 import { useI18n } from "vue-i18n";

@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { imageDetails, listImages, pruneImages, pullImage, removeImage } from "../images";
 import { log } from "../log";
@@ -9,7 +9,7 @@ import { SignatureChecker } from "../signatures";
 
 /** The Images page, per host (each agent answers for its own) */
 export class ImageSocketHandler extends AgentSocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
+    create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket) {
 
         // All images with size, age, users and update state
         agentSocket.on("imageList", async (callback) => {

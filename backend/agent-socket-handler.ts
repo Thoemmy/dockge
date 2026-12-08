@@ -1,7 +1,7 @@
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { AgentSocket } from "../common/agent-socket";
-import { HoutamaSocket } from "./util-server";
+import { KontamaSocket } from "./util-server";
 
 export abstract class AgentSocketHandler {
-    abstract create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket): void;
+    abstract create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket): void;
 }

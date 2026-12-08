@@ -1,6 +1,6 @@
 name: Docker Image - Nightly
 
-# Every merge to master pushes ghcr.io/thoemmy/houtama:nightly (amd64 and
+# Every merge to master pushes ghcr.io/thoemmy/kontama:nightly (amd64 and
 # arm64 only, to keep it quick). Can also be started by hand.
 on:
   push:
@@ -60,7 +60,7 @@ jobs:
       - name: Image name
         id: image
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/houtama
+          IMAGE: ghcr.io/${{ github.repository_owner }}/kontama
         run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
@@ -77,9 +77,9 @@ jobs:
           cache-from: type=gha,scope=nightly
           cache-to: type=gha,mode=max,scope=nightly
 
-      # Keyless cosign signature (Sigstore). Houtama shows it as verified
+      # Keyless cosign signature (Sigstore). Kontama shows it as verified
       # with a trust rule such as ghcr.io/thoemmy/* signed by
-      # ^https://github.com/Thoemmy/houtama/. cosign 2 stores it as a
+      # ^https://github.com/Thoemmy/kontama/. cosign 2 stores it as a
       # sha256-<digest>.sig tag next to the image.
       - name: Install cosign
         uses: sigstore/cosign-installer@v3

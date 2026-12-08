@@ -96,7 +96,7 @@ const ctx = useStackContext();
 const { t } = useI18n();
 
 // The chosen range is remembered in this browser
-const RANGE_KEY = "dockgeStatsRange";
+const RANGE_KEY = "kontama.statsRange";
 const stored = localStorage.getItem(RANGE_KEY);
 const range = ref<StatsRange>(stored === "24h" || stored === "7d" ? stored : "1h");
 watch(range, value => localStorage.setItem(RANGE_KEY, value));
@@ -206,7 +206,7 @@ const chart = computed(() => {
     const history = details.value.history;
     const interval = details.value.interval * 1000;
 
-    // All sample times; a missing stretch (Houtama wasn't running) gets a
+    // All sample times; a missing stretch (Kontama wasn't running) gets a
     // time without values, so the lines break there
     const seen = new Set<number>();
     for (const list of Object.values(history)) {

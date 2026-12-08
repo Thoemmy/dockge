@@ -1,12 +1,12 @@
 /**
  * Registry logins of this host.
  *
- * Houtama keeps no passwords of its own: a login runs `docker login`, which
+ * Kontama keeps no passwords of its own: a login runs `docker login`, which
  * stores it in Docker's config.json (or in the credential helper that file
  * names). `docker compose pull`, the image update check and later the
  * vulnerability scanner all read the same file, so one login serves them all.
  *
- * In the Houtama container that file lives in the data folder
+ * In the Kontama container that file lives in the data folder
  * (data/docker/config.json), so logins survive an update of the container,
  * unless DOCKER_CONFIG is set or /root/.docker/config.json is mounted.
  */
@@ -52,11 +52,11 @@ export function dockerConfigDir(): string {
 }
 
 /**
- * At start: in the Houtama container, keep Docker's config.json in the data
+ * At start: in the Kontama container, keep Docker's config.json in the data
  * folder, so registry logins survive a new container. Left alone when
  * DOCKER_CONFIG is set, when /root/.docker/config.json exists (mounted, as
  * the compose example used to suggest), and outside a container.
- * @param dataDir Houtama's data folder
+ * @param dataDir Kontama's data folder
  */
 export function initDockerConfig(dataDir: string) {
     if (process.env.DOCKER_CONFIG) {
@@ -79,7 +79,7 @@ export function initDockerConfig(dataDir: string) {
 }
 
 /**
- * Registry host as Houtama shows it, from a config.json key or user input
+ * Registry host as Kontama shows it, from a config.json key or user input
  * @param key e.g. https://index.docker.io/v1/, https://ghcr.io, ghcr.io
  * @returns e.g. docker.io, ghcr.io
  */

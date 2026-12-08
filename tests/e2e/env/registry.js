@@ -62,15 +62,15 @@ const FALLBACK = {
 };
 
 // Tag lists for newer versions (updates suite):
-//   houtama 1.5.0  -> 1.6.0 in the same major, 2.1.0 later; rc, dates and latest don't count
+//   kontama 1.5.0  -> 1.6.0 in the same major, 2.1.0 later; rc, dates and latest don't count
 //   pg 17-alpine   -> only 18-alpine, a later major
 const TAGS = {
-  houtama: [ "1.4.0", "1.5.0", "1.5.2", "1.6.0", "1.7.0-rc1", "2.0.0", "2.1.0", "latest", "20240101", "v9.0.0" ],
+  kontama: [ "1.4.0", "1.5.0", "1.5.2", "1.6.0", "1.7.0-rc1", "2.0.0", "2.1.0", "latest", "20240101", "v9.0.0" ],
   pg: [ "16-alpine", "17-alpine", "18-alpine", "18", "17", "latest" ],
 };
 const fs_log = (line) => require("fs").appendFileSync(require("path").join(process.env.E2E_WORK ?? __dirname, "registry-calls.log"), line + "\n");
 
-// Threat feeds for the Security page (HOUTAMA_KEV_URL / HOUTAMA_EPSS_URL)
+// Threat feeds for the Security page (KONTAMA_KEV_URL / KONTAMA_EPSS_URL)
 const KEV = {
   vulnerabilities: [
     { cveID: "CVE-2026-1001", dateAdded: "2026-11-01", dueDate: "2026-11-22", knownRansomwareCampaignUse: "Known" },

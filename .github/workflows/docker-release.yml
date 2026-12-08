@@ -1,7 +1,7 @@
 name: Docker Image - Release
 
 # Publishing a GitHub release (tag v1.6.0) builds the image and pushes it to
-# ghcr.io/thoemmy/houtama as 1.6.0, and also as 1 and latest when it is the
+# ghcr.io/thoemmy/kontama as 1.6.0, and also as 1 and latest when it is the
 # latest release. A pre-release is pushed as its version, and as beta when
 # it is the newest pre-release. GitHub's releases decide this, so building a
 # release again by hand (or publishing a fix for an older version) never
@@ -85,7 +85,7 @@ jobs:
         id: tags
         env:
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ghcr.io/${{ github.repository_owner }}/houtama
+          IMAGE: ghcr.io/${{ github.repository_owner }}/kontama
           VERSION: ${{ steps.version.outputs.version }}
           MAJOR: ${{ steps.version.outputs.major }}
         run: |
@@ -117,9 +117,9 @@ jobs:
           cache-from: type=gha,scope=release
           cache-to: type=gha,mode=max,scope=release
 
-      # Keyless cosign signature (Sigstore). Houtama shows it as verified
+      # Keyless cosign signature (Sigstore). Kontama shows it as verified
       # with a trust rule such as ghcr.io/thoemmy/* signed by
-      # ^https://github.com/Thoemmy/houtama/. cosign 2 stores it as a
+      # ^https://github.com/Thoemmy/kontama/. cosign 2 stores it as a
       # sha256-<digest>.sig tag next to the image.
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
@@ -128,16 +128,16 @@ jobs:
 
       - name: Sign the image
         env:
-          IMAGE: ghcr.io/${{ github.repository_owner }}/houtama
+          IMAGE: ghcr.io/${{ github.repository_owner }}/kontama
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE,,}@$DIGEST"
 
       # SLSA build provenance: which repository, commit and workflow run
       # built this digest. Stored with GitHub (gh attestation verify) and as a
-      # Sigstore bundle next to the image, where Houtama checks it.
+      # Sigstore bundle next to the image, where Kontama checks it.
       - name: Attest build provenance
         uses: actions/attest@v4
         with:
-          subject-name: ghcr.io/thoemmy/houtama
+          subject-name: ghcr.io/thoemmy/kontama
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true

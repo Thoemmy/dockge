@@ -1,12 +1,12 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { createNetwork, listNetworks, NetworkOptions, pruneNetworks, removeNetwork } from "../networks";
 
 /** The Networks page, per host (each agent answers for its own) */
 export class NetworkSocketHandler extends AgentSocketHandler {
-    create(socket : HoutamaSocket, _server : HoutamaServer, agentSocket : AgentSocket) {
+    create(socket : KontamaSocket, _server : KontamaServer, agentSocket : AgentSocket) {
         agentSocket.on("networkList", async (callback) => {
             try {
                 checkLogin(socket);

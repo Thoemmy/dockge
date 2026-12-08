@@ -1,12 +1,12 @@
 import { SocketHandler } from "../socket-handler.js";
-import { HoutamaServer } from "../houtama-server";
+import { KontamaServer } from "../kontama-server";
 import { log } from "../log";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { LooseObject } from "../../common/util-common";
 
 export class ManageAgentSocketHandler extends SocketHandler {
 
-    create(socket : HoutamaSocket, server : HoutamaServer) {
+    create(socket : KontamaSocket, server : KontamaServer) {
         // addAgent
         socket.on("addAgent", async (requestData : unknown, callback : unknown) => {
             try {

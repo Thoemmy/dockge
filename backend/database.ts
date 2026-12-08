@@ -1,6 +1,6 @@
 import { log } from "./log";
 import { R } from "redbean-node";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import fs from "fs";
 import path from "path";
 import knex from "knex";
@@ -22,7 +22,7 @@ interface DBConfig {
 
 export class Database {
     /**
-     * SQLite file path (Default: ./data/houtama.db, or ./data/dockge.db when it exists)
+     * SQLite file path (Default: ./data/kontama.db)
      * @type {string}
      */
     static sqlitePath : string;
@@ -33,14 +33,14 @@ export class Database {
 
     static knexMigrationsPath = "./backend/migrations";
 
-    private static server : HoutamaServer;
+    private static server : KontamaServer;
 
     /**
      * Use for decode the auth object
      */
     jwtSecret? : string;
 
-    static async init(server : HoutamaServer) {
+    static async init(server : KontamaServer) {
         this.server = server;
 
         log.debug("server", "Connecting to the database");
@@ -108,9 +108,7 @@ export class Database {
         log.info("db", `Database Type: ${dbConfig.type}`);
 
         if (dbConfig.type === "sqlite") {
-            // dockge.db from before the rename stays in use; new installs get houtama.db
-            const oldPath = path.join(this.server.config.dataDir, "dockge.db");
-            this.sqlitePath = fs.existsSync(oldPath) ? oldPath : path.join(this.server.config.dataDir, "houtama.db");
+            this.sqlitePath = path.join(this.server.config.dataDir, "kontama.db");
             Dialect.prototype._driver = () => sqlite;
 
             config = {
@@ -191,7 +189,7 @@ export class Database {
                 // Allow missing patch files for downgrade or testing pr.
                 if (e.message.includes("the following files are missing:")) {
                     log.warn("db", e.message);
-                    log.warn("db", "Database migration failed, you may be downgrading Houtama.");
+                    log.warn("db", "Database migration failed, you may be downgrading Kontama.");
                 } else {
                     log.error("db", "Database migration failed");
                     throw e;

@@ -8,7 +8,7 @@ import childProcessAsync from "promisify-child-process";
 import { log } from "./log";
 import { parseBytes } from "./stack-details";
 import { ValidationError } from "./util-server";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { checkVolumeName, listBackups, VolumeBackup } from "./volume-backups";
 
 export interface MountUser {
@@ -161,7 +161,7 @@ async function volumeSizes(fresh = false): Promise<Map<string, number>> {
  * @param fresh Measure sizes now
  * @returns List
  */
-export async function listVolumes(server: HoutamaServer, fresh = false): Promise<VolumeList> {
+export async function listVolumes(server: KontamaServer, fresh = false): Promise<VolumeList> {
     const names = await childProcessAsync.spawn("docker", [ "volume", "ls", "-q" ], {
         encoding: "utf-8",
     });
@@ -209,7 +209,7 @@ export async function listVolumes(server: HoutamaServer, fresh = false): Promise
     }).sort((a, b) => a.name.localeCompare(b.name));
 
     const binds: BindMount[] = [ ...mounts.binds.entries() ]
-        // The Docker socket is how Houtama itself works, not storage
+        // The Docker socket is how Kontama itself works, not storage
         .filter(([ source ]) => !source.endsWith("docker.sock"))
         .map(([ source, users ]) => ({
             source,
@@ -282,7 +282,7 @@ export async function removeVolume(name: unknown): Promise<void> {
  * @param project Stack name
  * @returns Volumes
  */
-export async function volumesOfStack(server: HoutamaServer, project: string): Promise<VolumeInfo[]> {
+export async function volumesOfStack(server: KontamaServer, project: string): Promise<VolumeInfo[]> {
     const { volumes } = await listVolumes(server);
     return volumes.filter(volume => volume.project === project || volume.users.some(user => user.project === project));
 }
@@ -293,7 +293,7 @@ export async function volumesOfStack(server: HoutamaServer, project: string): Pr
  * @param name Volume
  * @returns Volume
  */
-export async function volumeDetail(server: HoutamaServer, name: unknown): Promise<VolumeInfo> {
+export async function volumeDetail(server: KontamaServer, name: unknown): Promise<VolumeInfo> {
     checkVolumeName(name);
     const { volumes } = await listVolumes(server);
     const volume = volumes.find(item => item.name === name);
@@ -311,7 +311,7 @@ export async function volumeDetail(server: HoutamaServer, name: unknown): Promis
  * @param names Volumes, or "unused"
  * @returns Removed names, bytes freed (as last measured) and failures
  */
-export async function removeVolumes(server: HoutamaServer, names: unknown): Promise<{ removed: string[]; freedBytes: number; failed: { name: string; msg: string }[] }> {
+export async function removeVolumes(server: KontamaServer, names: unknown): Promise<{ removed: string[]; freedBytes: number; failed: { name: string; msg: string }[] }> {
     const { volumes } = await listVolumes(server);
     let targets: VolumeInfo[];
     if (names === "unused") {

@@ -66,7 +66,7 @@ import { useStackContext } from "./context";
 
 type View = "split" | "yaml" | "form" | "diff";
 
-const VIEW_KEY = "dockge.editorView";
+const VIEW_KEY = "kontama.editorView";
 
 const ctx = useStackContext();
 const { t } = useI18n();

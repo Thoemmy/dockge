@@ -2,8 +2,8 @@
 
 ## Reporting a Vulnerability
 
-1. Please report security issues to https://github.com/Thoemmy/houtama/security/advisories/new.
-1. Please also create an empty security issue to alert the maintainer, as GitHub Advisories do not send a notification, I probably will miss it without this. https://github.com/Thoemmy/houtama/issues/new?assignees=&labels=help&template=security.md
+1. Please report security issues to https://github.com/Thoemmy/kontama/security/advisories/new.
+1. Please also create an empty security issue to alert the maintainer, as GitHub Advisories do not send a notification, I probably will miss it without this. https://github.com/Thoemmy/kontama/issues/new?assignees=&labels=help&template=security.md
 
 Do not use the public issue tracker or discuss it in public as it will cause more damage.
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fresh test repos and no Git state in Dockge
+# Fresh test repos and no Git state in Kontama
 S="${E2E_WORK:?E2E_WORK is not set}"
 cd "$S" && V="env NODE_PATH=${E2E_REPO:?}/node_modules node vl.js"
 for id in $($V gitRepoList | grep -o '"id": [0-9]*' | grep -o '[0-9]*'); do $V gitRemoveRepo $id >/dev/null; done

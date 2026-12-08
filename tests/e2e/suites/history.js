@@ -29,7 +29,7 @@ const S = process.env.E2E_WORK;
   p.on("pageerror", e => errors.push(e.message));
   await p.goto("http://localhost:5001/compose/nextcloud");
   await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", "Sh0tsPassw0rd!x"); await p.click("button[type=submit]");
-  await p.waitForSelector(".resources__range"); await p.evaluate(() => localStorage.removeItem("dockgeStatsRange"));
+  await p.waitForSelector(".resources__range"); await p.evaluate(() => localStorage.removeItem("kontama.statsRange"));
   await p.reload(); await p.waitForSelector(".resources .chart, .resources svg", { timeout: 15000 });
   const btns = await p.$$eval(".resources__range button", x => x.map(e => [ e.innerText.trim(), e.getAttribute("aria-pressed") ]));
   check("switch with 1 h chosen", JSON.stringify(btns) === JSON.stringify([ [ "1 h", "true" ], [ "24 h", "false" ], [ "7 d", "false" ] ]), btns);

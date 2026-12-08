@@ -13,7 +13,7 @@ export interface JWTDecoded {
     h? : string;
 }
 
-export interface HoutamaSocket extends Socket {
+export interface KontamaSocket extends Socket {
     userID: number;
     consoleTerminal? : Terminal;
     instanceManager : AgentManager;
@@ -39,7 +39,7 @@ export interface Config extends Arguments {
     stacksDir : string;
 }
 
-export function checkLogin(socket : HoutamaSocket) {
+export function checkLogin(socket : KontamaSocket) {
     if (!socket.userID) {
         throw new Error("You are not logged in.");
     }
@@ -83,7 +83,7 @@ export function callbackResult(result : unknown, callback : unknown) {
     callback(result);
 }
 
-export async function doubleCheckPassword(socket : HoutamaSocket, currentPassword : unknown) {
+export async function doubleCheckPassword(socket : KontamaSocket, currentPassword : unknown) {
     if (typeof currentPassword !== "string") {
         throw new Error("Wrong data type?");
     }

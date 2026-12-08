@@ -1,4 +1,4 @@
-name: Node.js CI - Houtama
+name: Node.js CI - Kontama
 
 on:
   push:

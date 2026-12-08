@@ -18,7 +18,7 @@ import { parse as parseYAML } from "yaml";
 import dotenv from "dotenv";
 import { log } from "./log";
 import { Stack } from "./stack";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { envsubstYAML } from "../common/util-common";
 import { Settings } from "./settings";
 import { authorize, registryBase, registryCredentials, RegistryCredentials, RegistryLoginError } from "./registries";
@@ -435,7 +435,7 @@ export class ImageUpdateChecker {
     /** Images being checked because the list found them without a result */
     protected missing = new Set<string>();
 
-    constructor(protected server: HoutamaServer) {
+    constructor(protected server: KontamaServer) {
         ImageUpdateChecker.instance = this;
     }
 
@@ -487,7 +487,7 @@ export class ImageUpdateChecker {
         const stackList = await Stack.getStackList(this.server, true);
         const stacks: Record<string, { service: string; image: string }[]> = {};
         for (const [ name, stack ] of stackList) {
-            if (stack.isManagedByHoutama) {
+            if (stack.isManagedByKontama) {
                 stacks[name] = stackImages(stack.composeYAML, stack.composeENV);
             }
         }

@@ -10,7 +10,7 @@
 
             <!-- Endpoint -->
             <div class="mt-3">
-                <label for="stack-agent" class="form-label">{{ $t("houtamaAgent") }}</label>
+                <label for="stack-agent" class="form-label">{{ $t("kontamaAgent") }}</label>
                 <select id="stack-agent" v-model="ctx.stack.endpoint" class="form-select">
                     <option v-for="(agent, agentEndpoint) in $root.agentList" :key="agentEndpoint" :value="agentEndpoint" :disabled="$root.agentStatusList[agentEndpoint] != 'online'">
                         ({{ $t($root.agentStatusList[agentEndpoint] ?? 'connecting') }}) {{ (agent.name !== '') ? agent.name : agent.url || $t("Current") }}

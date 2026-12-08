@@ -10,7 +10,7 @@ import github from "@actions/github";
 
         const issue = {
             owner: "Thoemmy",
-            repo: "houtama",
+            repo: "kontama",
             number: issueNumber,
         };
 

@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { dockerConfigDir, listRegistries, loginRegistry, logoutRegistry, normalizeServer, testRegistry } from "../registries";
 import { ImageUpdateChecker, parseImageRef } from "../image-updates";
@@ -36,7 +36,7 @@ function registriesNeedingLogin(loggedIn: Set<string>): { server: string; images
 
 /** Settings → Registries, per host (each agent answers for its own logins) */
 export class RegistrySocketHandler extends AgentSocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
+    create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket) {
 
         // Logins of this host, where Docker keeps them, and registries that want one
         agentSocket.on("registryList", async (callback) => {

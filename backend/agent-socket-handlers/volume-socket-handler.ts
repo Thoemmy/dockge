@@ -1,6 +1,6 @@
 import { AgentSocketHandler } from "../agent-socket-handler";
-import { HoutamaServer } from "../houtama-server";
-import { callbackError, callbackResult, checkLogin, HoutamaSocket, ValidationError } from "../util-server";
+import { KontamaServer } from "../kontama-server";
+import { callbackError, callbackResult, checkLogin, KontamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { createVolume, listVolumes, removeVolume, removeVolumes, volumeDetail, volumesOfStack } from "../volumes";
 import { deleteVolumePath, listVolumeFiles, makeVolumeFolder, readVolumeFile, renameVolumePath, volumePath, writeVolumeFile } from "../volume-files";
@@ -9,7 +9,7 @@ import { createTicket } from "../backup-transfer";
 
 /** The Volumes page and volume backups, per host (each agent answers for its own) */
 export class VolumeSocketHandler extends AgentSocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer, agentSocket : AgentSocket) {
+    create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket) {
         const terminalName = (volume : string) => `volume-${socket.endpoint}-${volume}`;
 
         // All volumes and bind mounts; fresh: measure sizes now

@@ -1,6 +1,6 @@
 # UI tests
 
-Browser tests for the web interface, written with Playwright. They run against a real Houtama server, with a **fake `docker`**, so no Docker is needed and nothing on your machine is touched.
+Browser tests for the web interface, written with Playwright. They run against a real Kontama server, with a **fake `docker`**, so no Docker is needed and nothing on your machine is touched.
 
 ## Run them
 

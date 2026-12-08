@@ -17,7 +17,7 @@ for (let i = 0; i < 118; i++) {
 }
 await import(process.env.E2E_REPO + "/backend/index.ts");
 
-// Test only: 7 days of 5-minute blocks, with a quiet night and a gap (Dockge was down)
+// Test only: 7 days of 5-minute blocks, with a quiet night and a gap (Kontama was down)
 const redbean = await import(process.env.E2E_REPO + "/node_modules/redbean-node/dist/redbean-node.js");
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const R = (redbean as any).R ?? (redbean as any).default.R;

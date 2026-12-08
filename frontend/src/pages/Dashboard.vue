@@ -21,7 +21,7 @@
                     </ol>
                 </nav>
 
-                <DkButton v-if="hasNewVersion" href="https://github.com/Thoemmy/houtama/releases" target="_blank" variant="warning" size="sm" icon="arrow-alt-circle-up">
+                <DkButton v-if="hasNewVersion" href="https://github.com/Thoemmy/kontama/releases" target="_blank" variant="warning" size="sm" icon="arrow-alt-circle-up">
                     {{ $t("newUpdate") }}
                 </DkButton>
                 <DkButton size="sm" icon="arrows-rotate" @click="scanFolder">

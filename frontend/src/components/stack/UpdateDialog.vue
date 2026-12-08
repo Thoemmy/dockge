@@ -21,7 +21,7 @@ import { ago } from "../volumes/volumes";
 import type { VolumeInfo } from "../volumes/volumes";
 import { formatBytes } from "./stackDetails";
 
-const STORAGE_KEY = "dockge.backupBeforeUpdate";
+const STORAGE_KEY = "kontama.backupBeforeUpdate";
 
 const props = defineProps<{
     modelValue: boolean;

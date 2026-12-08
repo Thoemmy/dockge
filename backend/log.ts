@@ -61,7 +61,7 @@ const consoleLevelColors : Record<string, string> = {
 class Logger {
 
     /**
-     * HOUTAMA_HIDE_LOG=debug_monitor,info_monitor (or DOCKGE_HIDE_LOG)
+     * KONTAMA_HIDE_LOG=debug_monitor,info_monitor
      *
      * Example:
      *  [
@@ -93,7 +93,7 @@ class Logger {
                 }
             }
 
-            this.debug("server", "HOUTAMA_HIDE_LOG is set");
+            this.debug("server", "KONTAMA_HIDE_LOG is set");
             this.debug("server", this.hideLog);
         }
     }

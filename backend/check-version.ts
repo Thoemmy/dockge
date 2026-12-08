@@ -5,8 +5,8 @@ import { Settings } from "./settings";
 
 // How much time in ms to wait between update checks
 const UPDATE_CHECKER_INTERVAL_MS = 1000 * 60 * 60 * 48;
-// Houtama's releases on GitHub (no release yet: no update is shown)
-const CHECK_URL = "https://api.github.com/repos/Thoemmy/houtama/releases?per_page=20";
+// Kontama's releases on GitHub (no release yet: no update is shown)
+const CHECK_URL = "https://api.github.com/repos/Thoemmy/kontama/releases?per_page=20";
 
 class CheckVersion {
     version = packageJSON.version;
@@ -22,7 +22,7 @@ class CheckVersion {
             log.debug("update-checker", "Retrieving latest versions");
 
             try {
-                const res = await fetch(CHECK_URL, { headers: { "user-agent": "Houtama" } });
+                const res = await fetch(CHECK_URL, { headers: { "user-agent": "Kontama" } });
                 if (!res.ok) {
                     throw new Error(`HTTP ${res.status}`);
                 }

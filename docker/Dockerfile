@@ -21,8 +21,8 @@ RUN npm ci --omit=dev
 ############################################
 FROM louislam/dockge:base AS release
 # Links the image on ghcr.io to the repository (shown on its page, same visibility)
-LABEL org.opencontainers.image.source="https://github.com/Thoemmy/houtama"
-LABEL org.opencontainers.image.description="Houtama: a self-hosted manager for Docker compose stacks"
+LABEL org.opencontainers.image.source="https://github.com/Thoemmy/kontama"
+LABEL org.opencontainers.image.description="Kontama: a self-hosted manager for Docker compose stacks"
 LABEL org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 COPY --chown=node:node --from=build_healthcheck /app/extra/healthcheck /app/extra/healthcheck

@@ -1,7 +1,7 @@
 // @ts-ignore
 import composerize from "composerize";
 import { SocketHandler } from "../socket-handler.js";
-import { HoutamaServer } from "../houtama-server";
+import { KontamaServer } from "../kontama-server";
 import { log } from "../log";
 import { R } from "redbean-node";
 import { loginRateLimiter, twoFaRateLimiter } from "../rate-limiter";
@@ -11,7 +11,7 @@ import {
     callbackError,
     callbackResult,
     checkLogin,
-    HoutamaSocket,
+    KontamaSocket,
     doubleCheckPassword,
     JWTDecoded,
     ValidationError
@@ -24,7 +24,7 @@ import fs, { promises as fsAsync } from "fs";
 import path from "path";
 
 export class MainSocketHandler extends SocketHandler {
-    create(socket : HoutamaSocket, server : HoutamaServer) {
+    create(socket : KontamaSocket, server : KontamaServer) {
 
         // ***************************
         // Public Socket API
@@ -38,7 +38,7 @@ export class MainSocketHandler extends SocketHandler {
                 }
 
                 if ((await R.knex("user").count("id as count").first()).count !== 0) {
-                    throw new Error("Houtama has been initialized. If you want to run setup again, please delete the database.");
+                    throw new Error("Kontama has been initialized. If you want to run setup again, please delete the database.");
                 }
 
                 const user = R.dispense("user");

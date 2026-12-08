@@ -10,7 +10,7 @@
  *
  *     GET /api/sbom/download/<ticket>?endpoint=<agent>
  *
- *   The Houtama the browser talks to relays the download to that agent, as
+ *   The Kontama the browser talks to relays the download to that agent, as
  *   with volume backups (backup-transfer.ts). Making the file first keeps
  *   the HTTP request short, so reverse proxies don't cut it off.
  */
@@ -20,14 +20,14 @@ import express, { Express, Request, Response, Router as ExpressRouter } from "ex
 import { R } from "redbean-node";
 import type { Knex } from "knex";
 import { Router } from "./router";
-import { HoutamaServer } from "./houtama-server";
+import { KontamaServer } from "./kontama-server";
 import { log } from "./log";
 import { relayDownload } from "./backup-transfer";
 import { ValidationError } from "./util-server";
 
 const TICKET_MS = 5 * 60 * 1000;
 const SBOM_TIMEOUT = 20 * 60_000;
-const CACHE_VOLUME = "houtama-trivy-cache";
+const CACHE_VOLUME = "kontama-trivy-cache";
 /** Most packages returned by a search */
 const SEARCH_LIMIT = 500;
 
@@ -296,7 +296,7 @@ export function sbomFileName(name: string, format: SbomFormat): string {
 }
 
 export class SbomRouter extends Router {
-    create(_app: Express, _server: HoutamaServer): ExpressRouter {
+    create(_app: Express, _server: KontamaServer): ExpressRouter {
         const router = express.Router();
         router.get("/api/sbom/download/:ticket", async (req: Request, res: Response) => {
             const endpoint = typeof req.query.endpoint === "string" ? req.query.endpoint : "";
