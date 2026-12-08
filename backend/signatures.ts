@@ -607,9 +607,11 @@ export function certificateIdentity(der: Buffer): { signer: string; issuer: stri
  * print them, so read the certificate from the bundle in the registry
  * @param client Client for the image's repository
  * @param digest sha256:...
- * @returns Signer and issuer, "" where not found
+ * @returns Signer and issuer, "" where not found; keyOnly when every
+ * signature bundle that could be read was signed with a key (no certificate)
  */
-export async function bundleIdentity(client: RepoClient, digest: string): Promise<{ signer: string; issuer: string }> {
+export async function bundleIdentity(client: RepoClient, digest: string): Promise<{ signer: string; issuer: string; keyOnly: boolean }> {
+    let keyed = false;
     for (const ref of await referrersOf(client, digest)) {
         if (!String(ref.artifactType ?? "").startsWith(BUNDLE_TYPE) || bundleKind(ref.annotations?.[PREDICATE_ANNOTATION]) !== "signature" || !ref.digest) {
             continue;
@@ -624,22 +626,29 @@ export async function bundleIdentity(client: RepoClient, digest: string): Promis
             if (!res.ok) {
                 continue;
             }
-            const bundle = await res.json() as { verificationMaterial?: { certificate?: { rawBytes?: string }; x509CertificateChain?: { certificates?: { rawBytes?: string }[] } } };
+            const bundle = await res.json() as { verificationMaterial?: { certificate?: { rawBytes?: string }; x509CertificateChain?: { certificates?: { rawBytes?: string }[] }; publicKey?: unknown } };
             const material = bundle.verificationMaterial;
             const raw = material?.certificate?.rawBytes ?? material?.x509CertificateChain?.certificates?.[0]?.rawBytes;
             if (raw) {
                 const identity = certificateIdentity(Buffer.from(raw, "base64"));
                 if (identity.signer) {
-                    return identity;
+                    return { ...identity,
+                        keyOnly: false };
                 }
+            } else if (material?.publicKey) {
+                keyed = true;
             }
         } catch (e) {
             // Try the next one
         }
     }
     return { signer: "",
-        issuer: "" };
+        issuer: "",
+        keyOnly: keyed };
 }
+
+/** Why a keyless rule can't pass when the signatures were made with a key */
+export const KEY_SIGNED_MESSAGE = "the image's signatures were made with a key, but the trust rule expects a keyless signature (cosign only matched another attestation, such as the build provenance)";
 
 /**
  * The major version of a cosign image, from its tag
@@ -1014,13 +1023,23 @@ export class SignatureChecker {
                     row.status = result.status;
                     row.signer = result.signer;
                     row.issuer = result.issuer;
-                    if (result.status === "verified" && rule.kind === "keyless" && !row.signer) {
-                        // cosign 3 prints no certificate details for bundles
-                        const identity = row.format === "bundle" ? await bundleIdentity(client, image.digest).catch(() => null) : null;
-                        row.signer = identity?.signer ?? "";
-                        row.issuer = identity?.issuer || rule.issuer;
-                    }
                     row.message = result.message;
+                    if (result.status === "verified" && rule.kind === "keyless" && !row.signer) {
+                        // cosign 3 prints no certificate details for bundles,
+                        // and its keyless verify also accepts an attestation
+                        // bundle (a build provenance) as a signature: only a
+                        // signature bundle with a certificate counts
+                        const identity = row.format === "bundle" ? await bundleIdentity(client, image.digest).catch(() => null) : null;
+                        if (identity?.keyOnly) {
+                            row.status = "invalid";
+                            row.signer = "";
+                            row.issuer = "";
+                            row.message = KEY_SIGNED_MESSAGE;
+                        } else {
+                            row.signer = identity?.signer ?? "";
+                            row.issuer = identity?.issuer || rule.issuer;
+                        }
+                    }
                 }
                 if (found.provenance && !rule) {
                     row.provenance_status = "present";
