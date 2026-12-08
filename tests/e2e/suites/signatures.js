@@ -138,6 +138,42 @@ const GH = "https://token.actions.githubusercontent.com";
   const gk = (await sigs(p))["sha256:gha1"];
   check("bundle: signer and issuer from its certificate", gk?.status === "verified" && gk.signer === "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1" && gk.issuer === GH, gk);
   await agent(p, "deleteSignatureRule", acme.status.rules.find(x => x.pattern === "localhost:5055/ghcrapp").id);
+  // Signed with a key, plus a keyless provenance (Arcane): cosign 3's keyless
+  // verify passes on the provenance, which must not count as the signature
+  fs.appendFileSync(IMAGES, '{"ID":"sha256:kya1","Repository":"localhost:5055/keyapp","Tag":"1","Size":"10MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n');
+  const kr = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/keyapp", kind: "keyless", identity: "^https://github.com/acme/", issuer: GH });
+  await checkNow(p, [ "sha256:kya1" ]);
+  const ky = (await sigs(p))["sha256:kya1"];
+  check("key-signed bundle under a keyless rule: not verified", ky?.status === "invalid" && /made with a key/.test(ky.message) && !ky.signer && !ky.issuer, ky);
+  await agent(p, "deleteSignatureRule", kr.status.rules.find(x => x.pattern === "localhost:5055/keyapp").id);
+  // A key rule verifies the signature; the keyless provenance can't be checked with a key
+  const kk = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/keyapp", kind: "key", publicKey: GOOD_KEY });
+  const attestBefore = attestCalls().length;
+  await checkNow(p, [ "sha256:kya1" ]);
+  const kv = (await sigs(p))["sha256:kya1"];
+  check("key rule: signature verified with the key", kv?.status === "verified" && kv.signer === "key", kv);
+  check("key rule: keyless provenance not checked, details from the bundle", kv?.provenance?.status === "unchecked" && /signed keyless by https:\/\/github.com\/acme\/app\//.test(kv.provenance.message) && kv.provenance.repository === "https://github.com/acme/keyapp" && kv.provenance.commit.startsWith("b2ab332"), kv?.provenance);
+  check("key rule: no verify-attestation run for it", attestCalls().length === attestBefore, attestCalls().slice(attestBefore));
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:kya1")); await p.waitForSelector(".image-prov__state", { timeout: 10000 });
+  check("image page: provenance shown as not checked", (await p.innerText(".image-prov__state")).includes("Not checked") && (await p.innerText(".image-sig")).includes("unverified"), await p.innerText(".image-sig"));
+  // The key rule can name a keyless signer for the provenance
+  const badProv = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/keyapp", kind: "key", publicKey: GOOD_KEY, provIdentity: "(", provIssuer: GH });
+  check("provenance signer: bad expression refused", !badProv.ok && badProv.msg === "sigRuleBadIdentity", badProv);
+  const kid = kk.status.rules.find(x => x.pattern === "localhost:5055/keyapp").id;
+  await agent(p, "saveSignatureRule", { id: kid, pattern: "localhost:5055/keyapp", kind: "key", publicKey: GOOD_KEY, provIdentity: "^https://github.com/acme/", provIssuer: GH });
+  const attestBefore2 = attestCalls().length;
+  await checkNow(p, [ "sha256:kya1" ]);
+  const kp = (await sigs(p))["sha256:kya1"];
+  const att2 = attestCalls().slice(attestBefore2).join("\n");
+  check("key rule + provenance signer: signature by key, provenance verified keyless", kp?.status === "verified" && kp.signer === "key" && kp.provenance?.status === "verified" && kp.provenance.repository === "https://github.com/acme/keyapp", kp);
+  check("key rule + provenance signer: verify-attestation keyless, without the key", att2.includes("--certificate-identity-regexp ^https://github.com/acme/") && !att2.includes("--key"), att2);
+  await p.goto(BASE + "/settings/signatures"); await p.waitForSelector(".sig-rule[data-rule='localhost:5055/keyapp']", { timeout: 10000 });
+  check("rule list: provenance signer shown", (await p.innerText(".sig-rule[data-rule='localhost:5055/keyapp']")).includes("provenance: ^https://github.com/acme/"));
+  await p.locator(".sig-rule[data-rule='localhost:5055/keyapp'] .sig-rule-edit").click(); await p.waitForSelector("#sig-rule-prov-identity");
+  check("dialog: provenance section open and prefilled", await p.locator(".sig-rule-form__prov").evaluate(d => d.open) && (await p.inputValue("#sig-rule-prov-identity")) === "^https://github.com/acme/" && (await p.inputValue("#sig-rule-prov-issuer")) === GH);
+  await p.screenshot({ path: S + "/signatures-dialog-prov.png" });
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  await agent(p, "deleteSignatureRule", kid);
   fs.writeFileSync(IMAGES, before);
 
   // Settings page

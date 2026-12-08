@@ -465,6 +465,7 @@ const prov = computed(() => signature.value?.provenance ?? null);
 const PROV_ICON = {
     verified: "check-circle",
     present: "circle-info",
+    unchecked: "circle-info",
     invalid: "times-circle",
     error: "triangle-exclamation",
 };
@@ -890,7 +891,8 @@ async function copy(text: string) {
         color: var(--dk-color-status-active);
     }
 
-    &--present {
+    &--present,
+    &--unchecked {
         color: var(--dk-color-text);
     }
 

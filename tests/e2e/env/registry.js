@@ -20,7 +20,9 @@ const BUNDLES = new Set([ hexOf("sha256:eee5") ]);
 //   nginx     no referrers API, like GHCR: the fallback tag sha256-<hex>
 //             lists an SLSA provenance
 //   ghcrapp   no referrers API: a cosign 3 signature bundle in the fallback tag
-const NO_REFERRERS = new Set([ "nginx", "ghcrapp" ]);
+//   keyapp    no referrers API: a signature bundle made with a key (no
+//             certificate) and a keyless SLSA provenance, like Arcane on GHCR
+const NO_REFERRERS = new Set([ "nginx", "ghcrapp", "keyapp" ]);
 const bundle = (type, digest = "sha256:" + "b".repeat(64)) => ({ mediaType: "application/vnd.oci.image.manifest.v1+json", digest, size: 100,
   artifactType: "application/vnd.dev.sigstore.bundle.v0.3+json", ...(type ? { annotations: { "dev.sigstore.bundle.predicateType": type } } : {}) });
 const SLSA = "https://slsa.dev/provenance/v1";
@@ -29,6 +31,15 @@ const SLSA = "https://slsa.dev/provenance/v1";
 // for the signer cosign 3 doesn't print
 const GHCRAPP_BUNDLE = "sha256:" + "e".repeat(64);
 const GHCRAPP_BLOB = "sha256:" + "f".repeat(64);
+const KEYAPP_BUNDLE = "sha256:" + "c".repeat(64);
+const KEYAPP_BLOB = "sha256:" + "d".repeat(64);
+const KEYAPP_PROV = "sha256:" + "a".repeat(64);
+const KEYAPP_PROV_BLOB = "sha256:" + "9".repeat(64);
+const KEYAPP_STATEMENT = Buffer.from(JSON.stringify({ predicateType: "https://slsa.dev/provenance/v1", predicate: {
+  buildDefinition: { externalParameters: { workflow: { repository: "https://github.com/acme/keyapp", path: ".github/workflows/release.yml", ref: "refs/heads/main" } },
+    resolvedDependencies: [ { uri: "git+https://github.com/acme/keyapp@refs/heads/main", digest: { gitCommit: "b2ab33208e8e0000000000000000000000000000" } } ] },
+  runDetails: { builder: { id: "https://github.com/actions/runner" }, metadata: { invocationId: "https://github.com/acme/keyapp/actions/runs/1" } } } })).toString("base64");
+const BLOB_OF = { [GHCRAPP_BUNDLE]: GHCRAPP_BLOB, [KEYAPP_BUNDLE]: KEYAPP_BLOB, [KEYAPP_PROV]: KEYAPP_PROV_BLOB };
 const fulcioCert = (() => {
   const os = require("os"), path = require("path"), cp = require("child_process");
   const dir = require("fs").mkdtempSync(path.join(os.tmpdir(), "fulcio-"));
@@ -47,6 +58,7 @@ const fulcioCert = (() => {
 const FALLBACK = {
   [hexOf("sha256:ddd4")]: [ bundle(SLSA) ],
   [hexOf("sha256:gha1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", GHCRAPP_BUNDLE) ],
+  [hexOf("sha256:kya1")]: [ bundle("https://sigstore.dev/cosign/sign/v1", KEYAPP_BUNDLE), bundle(SLSA, KEYAPP_PROV) ],
 };
 
 // Tag lists for newer versions (updates suite):
@@ -118,17 +130,18 @@ http.createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     return res.end(JSON.stringify({ name: m[1], tags: page }));
   }
-  if (m[2] === "manifests" && m[3] === GHCRAPP_BUNDLE) {
+  if (m[2] === "manifests" && BLOB_OF[m[3]]) {
     fs_log("bundle " + m[1]);
     res.setHeader("content-type", "application/vnd.oci.image.manifest.v1+json");
     return res.end(JSON.stringify({ schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
-      layers: [ { mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json", digest: GHCRAPP_BLOB, size: 100 } ] }));
+      layers: [ { mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json", digest: BLOB_OF[m[3]], size: 100 } ] }));
   }
   if (m[2] === "blobs") {
-    if (m[3] !== GHCRAPP_BLOB) { res.statusCode = 404; return res.end(); }
+    if (!Object.values(BLOB_OF).includes(m[3])) { res.statusCode = 404; return res.end(); }
     res.setHeader("content-type", "application/vnd.dev.sigstore.bundle.v0.3+json");
     return res.end(JSON.stringify({ mediaType: "application/vnd.dev.sigstore.bundle.v0.3+json",
-      verificationMaterial: { certificate: { rawBytes: fulcioCert } }, dsseEnvelope: { payload: "", payloadType: "application/vnd.in-toto+json", signatures: [] } }));
+      verificationMaterial: m[3] === KEYAPP_BLOB ? { publicKey: { hint: "keyapp" } } : { certificate: { rawBytes: fulcioCert } },
+      dsseEnvelope: { payload: m[3] === KEYAPP_PROV_BLOB ? KEYAPP_STATEMENT : "", payloadType: "application/vnd.in-toto+json", signatures: [] } }));
   }
   if (m[2] === "referrers") {
     if (NO_REFERRERS.has(m[1])) { res.statusCode = 404; res.setHeader("content-type", "application/json"); return res.end('{"errors":[{"code":"MANIFEST_UNKNOWN"}]}'); }

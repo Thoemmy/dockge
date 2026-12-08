@@ -16,6 +16,9 @@ export interface SignatureRule {
     identity: string;
     issuer: string;
     publicKey: string;
+    /** key rules, optional: keyless signer of the build provenance */
+    provIdentity?: string;
+    provIssuer?: string;
     note: string;
 }
 
@@ -37,7 +40,7 @@ export interface ImageSignature {
 /** Who built an image, from an SLSA provenance attestation */
 export interface ImageProvenance {
     /** verified, present (no rule applies, not checked), invalid, error */
-    status: "verified" | "present" | "invalid" | "error";
+    status: "verified" | "present" | "unchecked" | "invalid" | "error";
     repository: string;
     workflow: string;
     ref: string;
