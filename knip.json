@@ -1,5 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "backend/migrations/*.ts",
+    "extra/*.ts",
+    "tests/e2e/suites/*.js",
+    "tests/e2e/env/**/*.{js,mts}"
+  ],
+  "ignoreDependencies": ["bootstrap"],
+  "ignoreExportsUsedInFile": true,
   "tags": [
     "-lintignore"
   ]
