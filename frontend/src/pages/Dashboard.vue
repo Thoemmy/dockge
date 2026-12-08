@@ -118,7 +118,7 @@ export default {
                     { label: this.$t("images"),
                         to: hostQuery ? `/images?host=${encodeURIComponent(hostQuery)}` : "/images" },
                     ...(this.$root.agentCount > 1 ? [{ label: host(hostQuery) }] : []),
-                    { label: id.startsWith("sha256:") ? id.slice(7, 19) : id },
+                    { label: this.$root.pageCrumb || (id.startsWith("sha256:") ? id.slice(7, 19) : id) },
                 ];
             }
             // A volume's page: under Volumes, on its host

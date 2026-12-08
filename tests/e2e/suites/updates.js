@@ -138,8 +138,9 @@ fs.rmSync(REG_CALLS, { force: true });
   // Image page
   await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1"));
   await p.waitForSelector(".image-page__title", { timeout: 15000 });
-  await p.waitForSelector(".image-page__update", { timeout: 10000 }).catch(() => {});
-  check("image page: update in the header", (await p.locator(".image-page__update").innerText().catch(() => "")).includes("1.6.0"));
+  await p.waitForSelector("#image-update .image-big__new", { timeout: 10000 }).catch(() => {});
+  const upd = await p.locator("#image-update").innerText().catch(() => "");
+  check("image page: update card with the newer version and its menu", upd.includes("1.5.0") && upd.includes("1.6.0") && await p.locator("#image-update .image-update-menu").count() === 1, upd);
 
   // Phone
   const m = await login({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, "/images");

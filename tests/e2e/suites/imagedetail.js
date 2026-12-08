@@ -40,6 +40,16 @@ const BASE = "http://localhost:5001";
   await p.waitForSelector(".image-facts", { timeout: 10000 }); await p.waitForTimeout(500);
   check("list link opens the page", p.url().includes("/images/sha256%3Aaaa1") || p.url().includes("/images/sha256:aaa1"), p.url());
   check("title: first tag", (await p.innerText(".image-page__title")) === "nextcloud:28-apache" || (await p.innerText(".image-page__title")).startsWith("nextcloud:"), await p.innerText(".image-page__title"));
+  check("cards: update, vulnerabilities, origin, used by", await p.locator("#image-update").count() === 1 && await p.locator("#image-vulns").count() === 1 && await p.locator("#image-origin").count() === 1 && await p.locator("#image-users").count() === 1);
+  check("cards: scans and signatures off as dashed cards with a link", (await p.innerText("#image-vulns")).includes("Turn on in the settings") && (await p.innerText("#image-origin")).includes("Turn on in the settings")
+    && await p.locator("#image-vulns.status-card--off, #image-origin.status-card--off").count() === 2);
+  check("breadcrumb: the tag, not the ID", (await p.innerText(".topbar__crumbs")).includes("nextcloud:29-apache") && !(await p.innerText(".topbar__crumbs")).includes("aaa1"), await p.innerText(".topbar__crumbs"));
+  check("header: tags, size, platform", (await p.innerText(".image-page__facts")).includes("29-apache") && (await p.innerText(".image-page__facts")).includes("linux/amd64"), await p.innerText(".image-page__facts"));
+  const versions = await p.innerText("#image-versions");
+  check("versions: both nextcloud versions, this one marked, the other unused", versions.includes("29-apache") && versions.includes("this one") && versions.includes("28-apache") && versions.includes("Not used"), versions);
+  check("details from the OCI labels: source link", (await p.getAttribute(".image-details__source", "href")) === "https://example.com/app");
+  check("used by: running count", (await p.innerText("#image-users")).includes("1 of 1 running"), await p.innerText("#image-users"));
+  for (const fold of await p.locator(".image-fold summary").all()) await fold.click();
   const facts = await p.innerText("#image-panel-overview");
   check("overview: id, size, platform", facts.includes("sha256:aaa1") && facts.includes("linux/amd64") && /1\.\d+ GB|1\.\d+ GiB|GB/.test(facts), facts.slice(0, 400));
   check("overview: config", facts.includes("/entrypoint.sh apache2-foreground") && facts.includes("www-data") && facts.includes("80/tcp") && facts.includes("APP_HOME"), facts);
@@ -73,7 +83,7 @@ const BASE = "http://localhost:5001";
   check("scan finishes", await waitIdle(p));
   await p.waitForSelector(".scan-finding", { timeout: 15000 });
   check("vulns: findings shown", await p.locator(".scan-finding").count() > 0);
-  check("vulns: badges in the header", await p.locator(".image-page__badges .vuln-badges, .image-page__badges [class*=vuln]").count() > 0);
+  check("vulns: badges in the summary", await p.locator(".image-scan__summary .vuln-badges").count() > 0);
   await p.fill(".scan-search", "nothing-like-this"); await p.waitForTimeout(200);
   check("vulns: search filters", await p.locator(".scan-finding").count() === 0);
   await p.fill(".scan-search", "");
@@ -106,6 +116,26 @@ const BASE = "http://localhost:5001";
   const [ dl ] = await Promise.all([ p.waitForEvent("download", { timeout: 20000 }), p.click(".sbom-cyclonedx") ]);
   check("SBOM download from the page", /\.cdx\.json$/.test(dl.suggestedFilename()), dl.suggestedFilename());
   await p.screenshot({ path: S + "/imagedetail-packages.png", fullPage: true });
+
+  // The overview after the scan: tiles, fixable, packages card
+  await p.click("#image-tab-overview"); await p.waitForSelector("#image-vulns .sev-tile");
+  const vc = await p.innerText("#image-vulns");
+  check("vulns card: tiles and fixable", await p.locator("#image-vulns .sev-tile").count() === 5 && vc.includes("fixable") && vc.includes("All findings"), vc);
+  check("packages card: SBOM menu", await p.locator("#image-packages .sbom-menu").count() === 1);
+  await p.screenshot({ path: S + "/imagedetail-overview-scanned.png", fullPage: true });
+  await p.click("#image-vulns .image-vulns__all"); await p.waitForSelector(".scan-finding");
+  check("vulns card link opens the tab", p.url().includes("tab=vulns"));
+
+  // Remove an unused version from its own page (put back afterwards for later suites)
+  const IMAGES = S + "/images.jsonl"; const imagesBefore = require("fs").readFileSync(IMAGES, "utf-8");
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:aaa1")); await p.waitForSelector("#image-versions");
+  await p.locator("#image-versions a", { hasText: "28-apache" }).click(); await p.waitForSelector(".image-page__title:has-text('28-apache')");
+  check("versions: link opens the other version", (await p.innerText(".image-page__title")).includes("28-apache"));
+  await p.click(".image-page__more button"); await p.click(".image-page__remove");
+  await p.click(".dk-modal .btn-danger"); await p.waitForURL(/\/images(\?|$)/, { timeout: 10000 });
+  await p.waitForSelector(".images-table tbody tr"); await p.waitForTimeout(500);
+  check("remove: back on the list, version gone", await p.locator(".images-table tbody tr:has-text('28-apache')").count() === 0);
+  require("fs").writeFileSync(IMAGES, imagesBefore);
 
   // A failing scan
   await p.goto(BASE + "/images/" + encodeURIComponent("sha256:fff6") + "?tab=vulns"); await p.waitForSelector("#image-scan", { timeout: 10000 });

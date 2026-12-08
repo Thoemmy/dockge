@@ -149,3 +149,84 @@ export interface ImageDetails {
     update: boolean;
     updateInfo: ImageUpdateInfo | null;
 }
+
+/** What an image says about itself in its OCI labels (org.opencontainers.image.*) */
+export interface OciInfo {
+    title: string;
+    description: string;
+    version: string;
+    /** Link to the source repository, only http(s) */
+    source: string;
+    /** Release notes of the source repository, GitHub and GitLab only */
+    releases: string;
+    revision: string;
+    license: string;
+    vendor: string;
+    /** The image it was built on */
+    base: string;
+}
+
+/**
+ * Read the OCI labels of an image
+ * @param labels The image's labels
+ * @returns What it says; "" for each label it doesn't set
+ */
+export function ociInfo(labels: Record<string, string>): OciInfo {
+    const get = (key: string) => (labels[`org.opencontainers.image.${key}`] ?? "").trim();
+    let source = get("source") || get("url");
+    if (!/^https?:\/\//i.test(source)) {
+        source = "";
+    }
+    source = source.replace(/\.git$/, "").replace(/\/+$/, "");
+    const forge = /^https:\/\/(github\.com|gitlab\.com)\/[^/]+\/[^/]+$/i.test(source);
+    return {
+        title: get("title"),
+        description: get("description"),
+        version: get("version"),
+        source,
+        releases: forge ? `${source}/releases` : "",
+        revision: get("revision"),
+        license: get("licenses"),
+        vendor: get("vendor"),
+        base: get("base.name"),
+    };
+}
+
+/**
+ * The repository of an image reference, without the tag
+ * @param ref repo:tag
+ * @returns repo
+ */
+export function repoOf(ref: string): string {
+    const name = ref.split("@")[0];
+    const colon = name.lastIndexOf(":");
+    return colon > name.lastIndexOf("/") ? name.slice(0, colon) : name;
+}
+
+/**
+ * An update check in sentences: a newer version, a new image for the tag,
+ * up to date, or why it can't be told; and a later major version
+ * @param info The check
+ * @param t vue-i18n's t
+ * @returns One sentence each
+ */
+export function updateDetail(info: ImageUpdateInfo, t: (key: string, args?: unknown[]) => string): string[] {
+    const lines: string[] = [];
+    const tag = tagOf(info.ref);
+    if (info.newerTag) {
+        lines.push(t("updNewerDetail", [ info.newerTag, tag ]));
+    }
+    if (info.status === "update") {
+        lines.push(t("updNewImageDetail", [ tag ]));
+    } else if (info.status === "current" && !info.newerTag) {
+        lines.push(t("updCurrentDetail", [ tag ]));
+    } else if (info.status === "unknown") {
+        lines.push(info.reason?.includes("pinned") ? t("updPinnedDetail") : t("updLocalDetail"));
+    } else if (info.status === "error") {
+        lines.push(info.needsLogin ? t("updNeedsLoginDetail", [ info.reason ?? "" ]) : t("updErrorDetail", [ info.reason ?? "" ]));
+    }
+    if (info.newerMajor) {
+        lines.push(t("updMajorDetail", [ info.newerMajor ]));
+    }
+    return lines;
+}
