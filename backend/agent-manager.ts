@@ -199,8 +199,8 @@ export class AgentManager {
         client.on("info", (res) => {
             log.debug("agent-manager", res);
 
-            // Disconnect if the version is lower than 1.4.0
-            if (!isDev && semver.satisfies(res.version, "< 1.4.0")) {
+            // Kontama counts its versions from 1.0.0; a Dockge agent needs at least 1.4.0
+            if (!isDev && res.app !== "kontama" && semver.satisfies(res.version, "< 1.4.0")) {
                 this.socket.emit("agentStatus", {
                     endpoint: endpoint,
                     status: "offline",
