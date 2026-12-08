@@ -3,7 +3,7 @@
         v-if="actions.length > 0"
         class="image-update-menu"
         size="sm"
-        variant="outline-primary"
+        :variant="variant ?? 'outline-primary'"
         icon="arrow-up"
         align="end"
         floating
@@ -34,6 +34,7 @@
 import { computed, getCurrentInstance } from "vue";
 import { useI18n } from "vue-i18n";
 import DkMenu from "../ui/DkMenu.vue";
+import type { ButtonVariant } from "../ui/DkButton.vue";
 import DkMenuItem from "../ui/DkMenuItem.vue";
 import { tagOf, withTag } from "./images";
 import type { ImageInfo } from "./images";
@@ -44,6 +45,8 @@ const props = defineProps<{
     /** Display name, for the menu's label */
     name: string;
     busy?: boolean;
+    /** Button look; outline-primary by default */
+    variant?: ButtonVariant;
 }>();
 
 const emit = defineEmits<{

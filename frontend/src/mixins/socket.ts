@@ -35,6 +35,8 @@ export default defineComponent({
             envTemplate: "",
             stackNameTemplate: "",
             endpointTemplate: "",
+            // A detail page's own name for the last breadcrumb (an image's tag instead of its ID)
+            pageCrumb: "",
 
             stackList: {},
 

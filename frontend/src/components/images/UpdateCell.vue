@@ -27,7 +27,7 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
-import { tagOf } from "./images";
+import { updateDetail } from "./images";
 import type { ImageUpdateInfo } from "./images";
 
 const props = defineProps<{
@@ -61,30 +61,7 @@ const unknownLabel = computed(() => {
 });
 
 /** The full story, for the tooltip */
-const detail = computed(() => {
-    const info = props.info;
-    if (!info) {
-        return "";
-    }
-    const lines: string[] = [];
-    const tag = tagOf(info.ref);
-    if (info.newerTag) {
-        lines.push(t("updNewerDetail", [ info.newerTag, tag ]));
-    }
-    if (info.status === "update") {
-        lines.push(t("updNewImageDetail", [ tag ]));
-    } else if (info.status === "current" && !info.newerTag) {
-        lines.push(t("updCurrentDetail", [ tag ]));
-    } else if (info.status === "unknown") {
-        lines.push(info.reason?.includes("pinned") ? t("updPinnedDetail") : t("updLocalDetail"));
-    } else if (info.status === "error") {
-        lines.push(info.needsLogin ? t("updNeedsLoginDetail", [ info.reason ?? "" ]) : t("updErrorDetail", [ info.reason ?? "" ]));
-    }
-    if (info.newerMajor) {
-        lines.push(t("updMajorDetail", [ info.newerMajor ]));
-    }
-    return lines.join("\n");
-});
+const detail = computed(() => props.info ? updateDetail(props.info, t).join("\n") : "");
 </script>
 
 <style scoped lang="scss">

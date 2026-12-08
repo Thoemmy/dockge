@@ -116,7 +116,7 @@
                                 <td :title="row.image.createdAt ? localDateTime(row.image.createdAt) : $t('createdUnknown')">{{ row.image.createdAt ? ago(row.image.createdAt) : "—" }}</td>
                                 <td v-if="scansOn"><ScanCell :state="stateOf(row.image)" :summary="scans[row.image.id]" :error="scanStatus?.errors[row.image.id]" :name="displayName(row.image)" @open="findings = row.image" /></td>
                                 <td v-if="sigOn" class="images-table__sig">
-                                    <router-link :to="imageLink(row.image.id, endpoint)" class="images-table__sig-link"><SignatureBadge :signature="signatures[row.image.id]" :checking="sigQueued(row.image)" /></router-link>
+                                    <router-link :to="imageLink(row.image.id, endpoint, 'origin')" class="images-table__sig-link"><SignatureBadge :signature="signatures[row.image.id]" :checking="sigQueued(row.image)" /></router-link>
                                 </td>
                                 <td class="images-table__update"><UpdateCell v-if="!row.image.dangling" :info="row.image.updateInfo" /><span v-else class="images-muted">–</span></td>
                                 <td><ImageUsers :image="row.image" :endpoint="endpoint" /></td>

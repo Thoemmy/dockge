@@ -71,7 +71,7 @@ elif [[ "$1" == "volume" ]]; then
 elif [[ "$1" == "system" && "$2" == "df" ]]; then
   python3 $E2E_WORK/fakevol.py df; exit $?
 elif [[ "$1" == "run" ]]; then
-  if [[ " $* " == *" --image-src docker "* ]]; then python3 $E2E_WORK/fakescan.py "$@"; exit $?; fi
+  if [[ " $* " == *" --image-src docker "* || " $* " == *" --image-src remote "* ]]; then python3 $E2E_WORK/fakescan.py "$@"; exit $?; fi
   if [[ ( " $* " == *" verify "* || " $* " == *" verify-attestation "* ) && " $* " == *"cosign"* ]]; then python3 $E2E_WORK/fakecosign.py "$@"; exit $?; fi
   if [[ " $* " == *":/v "* || " $* " == *":/v:ro "* ]]; then python3 $E2E_WORK/fakevolrun.py "$@"; exit $?; fi
   if [[ " $* " == *" --mount "* ]]; then python3 $E2E_WORK/fakemount.py "$@"; exit $?; fi
@@ -158,6 +158,7 @@ elif [[ "$1" == "image" && "$2" == "inspect" ]]; then
     localhost:5055/jellyfin:latest) echo '["localhost:5055/jellyfin@sha256:old"]' ;;
     localhost:5055/private/app:1) echo '["localhost:5055/private/app@sha256:old"]' ;;
     localhost:5055/kontama:*) echo '["localhost:5055/kontama@sha256:new"]' ;;
+    localhost:5055/pinapp|localhost:5055/pinapp:*) echo '["localhost:5055/pinapp@sha256:af96082079026bb7293799a43bc6150041ae8bb6ee471119263685ff1d10b1ef"]' ;;
     localhost:5055/pg:17-alpine) echo '["localhost:5055/pg@sha256:old"]' ;;
     *) echo '[]' ;;
   esac

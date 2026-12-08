@@ -6,6 +6,10 @@
 #                                         of Debian in the first two layers, 30
 #                                         of npm in the third
 # Layers are those of fakeimg.py's inspect: sha256:111…, 222…, 333…
+#   sha256:upd1 (kontama:1.5.0)           2 critical, 2 high, 1 medium
+#   localhost:5055/kontama:1.6.0          from the registry (--image-src
+#                                         remote): 1 high still there, 1 new
+#                                         medium, so the update fixes 4
 #   anything else                         no findings
 # With --list-all-pkgs each result also lists its packages; with
 # --format cyclonedx or spdx-json it prints an SBOM instead.
@@ -43,7 +47,20 @@ def vuln(vid, pkg, installed, fixed, severity, title, at=1):
 
 
 results = []
-if target == "sha256:ddd4":
+if target == "sha256:upd1":
+    results = [{"Target": "localhost:5055/kontama:1.5.0 (alpine 3.20.3)", "Class": "os-pkgs", "Type": "alpine", "Vulnerabilities": [
+        vuln("CVE-2026-2001", "openssl", "3.3.2-r0", "3.3.2-r1", "CRITICAL", "openssl: remote code execution"),
+        vuln("CVE-2026-2002", "libssh", "0.10.6-r0", "0.10.6-r1", "CRITICAL", "libssh: authentication bypass"),
+        vuln("CVE-2026-2003", "curl", "8.10.1-r0", "", "HIGH", "curl: header injection"),
+        vuln("CVE-2026-2004", "libxml2", "2.12.7-r0", "2.12.7-r1", "HIGH", "libxml2: use after free"),
+        vuln("CVE-2026-2005", "busybox", "1.36.1-r29", "1.36.1-r30", "MEDIUM", "busybox: out of bounds read"),
+    ]}]
+elif target == "localhost:5055/kontama:1.6.0":
+    results = [{"Target": "localhost:5055/kontama:1.6.0 (alpine 3.21.0)", "Class": "os-pkgs", "Type": "alpine", "Vulnerabilities": [
+        vuln("CVE-2026-2003", "curl", "8.11.0-r0", "", "HIGH", "curl: header injection"),
+        vuln("CVE-2026-2006", "musl", "1.2.5-r8", "", "MEDIUM", "musl: stack overflow in iconv"),
+    ]}]
+elif target == "sha256:ddd4":
     results = [
         {"Target": "localhost:5055/nginx:alpine (alpine 3.20.3)", "Class": "os-pkgs", "Type": "alpine", "Vulnerabilities": [
             vuln("CVE-2026-1001", "openssl", "3.3.2-r0", "3.3.2-r1", "CRITICAL", "openssl: remote code execution in TLS handshake"),

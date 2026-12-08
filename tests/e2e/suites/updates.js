@@ -16,7 +16,12 @@ const read = f => { try { return fs.readFileSync(f, "utf-8"); } catch (e) { retu
 // 17-alpine (a new image for its tag, only a later major version)
 fs.appendFileSync(path.join(S, "images.jsonl"),
   '{"ID":"sha256:upd1","Repository":"localhost:5055/kontama","Tag":"1.5.0","Size":"515MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n' +
-  '{"ID":"sha256:upd2","Repository":"localhost:5055/pg","Tag":"17-alpine","Size":"298MB","CreatedAt":"2026-11-01 09:00:00 +0100 CET"}\n');
+  '{"ID":"sha256:upd2","Repository":"localhost:5055/pg","Tag":"17-alpine","Size":"298MB","CreatedAt":"2026-11-01 09:00:00 +0100 CET"}\n' +
+  '{"ID":"sha256:pin1","Repository":"localhost:5055/pinapp","Tag":"latest","Size":"40MB","CreatedAt":"2026-11-20 09:00:00 +0100 CET"}\n');
+// A stack with pinapp written without a tag, to pin it
+const PINSTACK = path.join(S, "dk-stacks", "pintest");
+fs.mkdirSync(PINSTACK, { recursive: true });
+fs.writeFileSync(path.join(PINSTACK, "compose.yaml"), "services:\n  app:\n    image: localhost:5055/pinapp\n");
 // A stack for the tag switch: one image written out, one from a variable
 const STACK = path.join(S, "dk-stacks", "updtest");
 fs.mkdirSync(STACK, { recursive: true });
@@ -135,11 +140,77 @@ fs.rmSync(REG_CALLS, { force: true });
   await p.waitForSelector(".Vue-Toastification__toast:has-text(\"isn't written out\")", { timeout: 15000 }).catch(() => {});
   check("retag: not in the stack says so", await p.locator(".Vue-Toastification__toast", { hasText: "isn't written out" }).count() > 0);
 
-  // Image page
+  // Image page, with scans on for the update comparison
+  await agent(p, "setScanSetting", "enabled", true);
   await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1"));
   await p.waitForSelector(".image-page__title", { timeout: 15000 });
-  await p.waitForSelector(".image-page__update", { timeout: 10000 }).catch(() => {});
-  check("image page: update in the header", (await p.locator(".image-page__update").innerText().catch(() => "")).includes("1.6.0"));
+  await p.waitForSelector("#image-update .image-big__new", { timeout: 10000 }).catch(() => {});
+  const upd = await p.locator("#image-update").innerText().catch(() => "");
+  check("image page: update card with the newer version and its menu", upd.includes("1.5.0") && upd.includes("1.6.0") && await p.locator("#image-update .image-update-menu").count() === 1, upd);
+  check("image page: update chip in the accent colour", await p.locator("#image-update .image-upd-chip.upd-cell--newer").count() === 1
+    && await p.evaluate(() => getComputedStyle(document.querySelector("#image-update .image-upd-chip")).color !== getComputedStyle(document.querySelector("#image-update .status-card__when")).color));
+  check("compare: no link before comparing", await p.locator("#image-update .image-update__compare").count() === 0);
+
+  // What the update fixes: 1.6.0 scanned from the registry, compared with 1.5.0
+  const SCAN_CALLS = path.join(S, "scan-calls.log");
+  fs.rmSync(SCAN_CALLS, { force: true });
+  await p.click("#image-compare");
+  await p.waitForSelector("#image-update .upd-compare__running", { timeout: 5000 }).catch(() => {});
+  check("compare: says it runs", await p.locator("#image-update .upd-compare__running").count() === 1);
+  await p.waitForSelector("#image-update .upd-compare__summary", { timeout: 20000 }).catch(() => {});
+  const summary = (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).replace(/\s+/g, " ");
+  check("compare: fixes 4 (2 critical), 1 new", summary.includes("Fixes 4 (2 critical)") && summary.includes("1 new"), summary);
+  await p.waitForSelector("#image-vulns .image-chip--bad", { timeout: 5000 }).catch(() => {});
+  check("compare: the vulnerabilities card shows the new scan of this image", (await p.locator("#image-vulns .status-card__head").innerText().catch(() => "")).includes("2 critical"));
+  check("compare: cards stay plain, the chip shows it", await p.evaluate(() => getComputedStyle(document.querySelector("#image-update")).boxShadow === "none"));
+  const size = await p.locator("#image-update .upd-compare__size").innerText().catch(() => "");
+  check("compare: download size of the new layer only", size.includes("12.5 MB") && size.includes("62.5 MB"), size);
+  const calls = read(SCAN_CALLS).split("\n").filter(Boolean);
+  const remote = calls.find(l => l.includes("--image-src remote")) ?? "";
+  check("compare: scanned from the registry for this platform", remote.endsWith("localhost:5055/kontama:1.6.0") && remote.includes("--platform linux/amd64") && remote.includes("--insecure") && !remote.includes("docker.sock"), calls);
+  check("compare: the local image scanned first", calls.some(l => l.includes("--image-src docker") && l.endsWith("sha256:upd1")), calls);
+  check("compare: manifest and platform read", read(REG_CALLS).includes("manifest kontama 1.6.0") && read(REG_CALLS).includes("manifest kontama amd64"));
+  await p.locator("#image-update").screenshot({ path: path.join(S, "updates-compare-card.png") });
+  await p.screenshot({ path: path.join(S, "updates-imagepage.png"), fullPage: true });
+  await p.click("#image-update .image-update__compare");
+  await p.waitForSelector(".upd-compare__dialog", { timeout: 5000 }).catch(() => {});
+  check("compare dialog: fits the window, scrolls", await p.locator(".modal-dialog-scrollable .upd-compare__dialog").count() === 1);
+  const fixedList = await p.locator(".upd-compare__part--fixed").innerText().catch(() => "");
+  const addedList = await p.locator(".upd-compare__part--added").innerText().catch(() => "");
+  check("compare dialog: fixed CVEs, critical first", fixedList.includes("(4)") && fixedList.indexOf("CVE-2026-200") > 0 && /Critical[\s\S]*CVE-2026-200[12][\s\S]*Critical/.test(fixedList) && !fixedList.includes("CVE-2026-2003"), fixedList);
+  check("compare dialog: the new one", addedList.includes("CVE-2026-2006") && addedList.includes("musl") && !addedList.includes("CVE-2026-2003"), addedList);
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: path.join(S, "updates-compare.png") });
+  await p.setViewportSize({ width: 1440, height: 340 }); await p.waitForTimeout(300);
+  const low = await p.evaluate(() => { const b = document.querySelector(".dk-modal .modal-body"); const c = document.querySelector(".dk-modal .modal-content");
+    return b && c ? { sh: b.scrollHeight, ch: b.clientHeight, bottom: c.getBoundingClientRect().bottom, h: innerHeight } : null; }).catch(e => e.message);
+  check("compare dialog: in a low window the list scrolls inside", low && low.sh > low.ch && low.bottom <= low.h, low);
+  await p.screenshot({ path: path.join(S, "updates-compare-low.png") });
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await p.keyboard.press("Escape");
+  // Again: the same digest is not scanned twice
+  const before = read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length;
+  await p.reload(); await p.waitForSelector("#image-update .upd-compare__summary", { timeout: 15000 }).catch(() => {});
+  check("compare: kept after reload", (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).includes("Fixes 4"));
+  await p.click("#image-update .image-update__compare");
+  await p.click("#image-compare-again");
+  await p.waitForTimeout(2500);
+  check("compare again: same digest, no new remote scan", read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length === before);
+  check("compare dialog: says it counts by CVE", (await p.locator(".upd-compare__counted").innerText().catch(() => "")).includes("5 in 1.5.0, 2 in 1.6.0"));
+  // 1.6.0 is pulled and the same as in the registry: its own scan is used
+  fs.writeFileSync(path.join(S, "registry-kontama-local"), "");
+  const pulledId = "sha256:" + require("crypto").createHash("sha256").update("localhost:5055/kontama:1.6.0").digest("hex").slice(0, 4);
+  await p.click("#image-compare-again");
+  await p.waitForFunction(() => !document.querySelector(".upd-compare__running") && document.querySelector(".upd-compare__summary")?.innerText.includes("Fixes 5"), null, { timeout: 15000 }).catch(() => {});
+  check("compare with the pulled 1.6.0: its scan, no remote scan", read(SCAN_CALLS).split("\n").filter(l => l.includes("--image-src remote")).length === before
+    && read(SCAN_CALLS).split("\n").some(l => l.includes("--image-src docker") && l.endsWith(pulledId)), read(SCAN_CALLS));
+  check("compare with the pulled 1.6.0: fixes all 5", (await p.locator("#image-update .upd-compare__summary").innerText().catch(() => "")).includes("Fixes 5"));
+  fs.rmSync(path.join(S, "registry-kontama-local"), { force: true });
+  await p.keyboard.press("Escape");
+  await agent(p, "setScanSetting", "enabled", false);
+  await p.reload(); await p.waitForSelector(".image-page__title");
+  await p.waitForTimeout(500);
+  check("compare: hidden with scans off", await p.locator("#image-compare, #image-update .upd-compare").count() === 0);
 
   // Phone
   const m = await login({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, "/images");
@@ -149,7 +220,42 @@ fs.rmSync(REG_CALLS, { force: true });
   check("phone: no horizontal scroll", await m.evaluate(() => document.documentElement.scrollWidth <= 390));
   await m.screenshot({ path: path.join(S, "updates-phone.png") });
 
+  // A floating tag: find its version and pin it in the stack
+  fs.rmSync(REG_CALLS, { force: true });
+  await p.goto(BASE + "/images/" + encodeURIComponent("sha256:pin1"));
+  await p.waitForSelector("#image-find-version", { timeout: 15000 }).catch(() => {});
+  check("pin: latest is up to date", (await p.locator("#image-update .image-upd-chip").innerText().catch(() => "")).includes("Up to date"));
+  check("pin: a floating tag offers to find its version", await p.locator("#image-find-version").count() === 1);
+  await p.click("#image-find-version");
+  await p.waitForSelector("#image-update .ver-find__pin", { timeout: 15000 }).catch(() => {});
+  const found = (await p.locator("#image-update .ver-find").innerText().catch(() => "")).replace(/\s+/g, " ");
+  check("pin: latest is 2.1.1 (also 2.1, 2)", found.includes("Same image as 2.1.1") && found.includes("(also 2.1, 2)"), found);
+  const asked = read(REG_CALLS).split("\n").filter(l => l.startsWith("digest pinapp ")).map(l => l.slice(14));
+  check("pin: floating tags first, rc and nightly not asked, stops at the exact version", asked.indexOf("2") < asked.indexOf("2.1.1") && !asked.includes("2.2.0-rc1") && !asked.includes("nightly") && !asked.includes("1.9.0"), asked);
+  await p.locator("#image-update").screenshot({ path: path.join(S, "updates-pin-card.png") });
+  await p.click("#image-update .ver-find__pin");
+  await p.waitForSelector("#editor-file-compose .cm-content", { timeout: 15000 }).catch(() => {});
+  await p.waitForTimeout(800);
+  const pinned = await p.locator("#editor-file-compose .cm-content").innerText().catch(() => "");
+  check("pin: the stack editor has the version written", pinned.includes("image: localhost:5055/pinapp:2.1.1"), pinned);
+  check("pin: a version tag offers no search", await (async () => { await p.goto(BASE + "/images/" + encodeURIComponent("sha256:upd1")); await p.waitForSelector(".image-page__title"); await p.waitForTimeout(500); return await p.locator("#image-find-version").count() === 0; })());
+
+  // The stack's details list its images, linked to their pages
+  await p.goto(BASE + "/compose/updtest");
+  await p.waitForSelector(".stack-images__ref[href]", { timeout: 15000 }).catch(() => {});
+  const imgRows = await p.locator(".stack-images__row").allInnerTexts();
+  check("stack details: one row per image, with both services and the newer version", imgRows.length === 1 && /app, other/.test(imgRows[0]) && imgRows[0].includes("1.6.0"), imgRows);
+  check("stack details: the image links to its page", (await p.locator(".stack-images__ref").first().getAttribute("href") ?? "").includes("/images/sha256%3Aupd1"));
+  await p.locator(".stack-images__ref").first().click();
+  await p.waitForSelector(".image-page__facts", { timeout: 10000 }).catch(() => {});
+  check("stack details: the link opens the image page", (await p.innerText(".image-page__title").catch(() => "")).includes("kontama:1.5.0"), [ p.url(), await p.innerText(".image-page__title").catch(e => e.message.slice(0, 200)) ]);
+
+  await p.goto(BASE + "/compose/nextcloud");
+  await p.waitForSelector(".stack-images__ref[href]", { timeout: 15000 }).catch(() => {});
+  await p.locator("section[aria-labelledby=stack-details-title]").screenshot({ path: path.join(S, "updates-stack-images.png") }).catch(() => {});
+
   fs.rmSync(STACK, { recursive: true, force: true });
+  fs.rmSync(PINSTACK, { recursive: true, force: true });
   check("no page errors", errors.length === 0, errors);
   console.log(fails ? fails + " FAILED" : "ALL PASS");
   await b.close();

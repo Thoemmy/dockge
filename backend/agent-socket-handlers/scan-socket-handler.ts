@@ -5,6 +5,7 @@ import { AgentSocket } from "../../common/agent-socket";
 import { scanSettings, setScanSetting, VulnScanner } from "../scans";
 import { createSbomTicket, imagePackages, SBOM_FORMATS, searchPackages } from "../sbom";
 import type { SbomFormat } from "../sbom";
+import { compareState, startCompare } from "../update-compare";
 
 /**
  * Vulnerability scans, per host (each agent scans its own images and keeps
@@ -72,6 +73,38 @@ export class ScanSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     scan: await VulnScanner.instance.imageScan(id),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // What the update of an image fixes and adds, as far as compared
+        agentSocket.on("updateCompare", async (id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof id !== "string" || id === "") {
+                    throw new ValidationError("Image ID must be a string");
+                }
+                callbackResult({
+                    ok: true,
+                    compare: await compareState(id),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Scan the newer image from the registry and compare; answers at once
+        agentSocket.on("compareUpdate", async (id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                if (typeof id !== "string" || id === "") {
+                    throw new ValidationError("Image ID must be a string");
+                }
+                callbackResult({
+                    ok: true,
+                    compare: await startCompare(id),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);
