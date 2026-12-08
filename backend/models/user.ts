@@ -42,5 +42,3 @@ export class User extends BeanModel {
     }
 
 }
-
-export default User;

@@ -182,15 +182,6 @@ export async function searchPackages(query: string): Promise<{ matches: PackageM
         more: matches.length > SEARCH_LIMIT };
 }
 
-/**
- * Number of packages per scanned image
- * @returns By image ID
- */
-export async function packageCounts(): Promise<Map<string, number>> {
-    const rows = await R.knex("image_package").select("image_id").count({ n: "*" }).groupBy("image_id");
-    return new Map(rows.map((row: { image_id: string; n: number | string }) => [ row.image_id, Number(row.n) ]));
-}
-
 // Downloads
 
 interface SbomTicket {

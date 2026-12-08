@@ -49,21 +49,6 @@ export const CREATED_STACK = 2;
 export const RUNNING = 3;
 export const EXITED = 4;
 
-export function statusName(status : number) : string {
-    switch (status) {
-        case CREATED_FILE:
-            return "draft";
-        case CREATED_STACK:
-            return "created_stack";
-        case RUNNING:
-            return "running";
-        case EXITED:
-            return "exited";
-        default:
-            return "unknown";
-    }
-}
-
 export function statusNameShort(status : number) : string {
     switch (status) {
         case CREATED_FILE:
@@ -76,21 +61,6 @@ export function statusNameShort(status : number) : string {
             return "exited";
         default:
             return "?";
-    }
-}
-
-export function statusColor(status : number) : string {
-    switch (status) {
-        case CREATED_FILE:
-            return "dark";
-        case CREATED_STACK:
-            return "dark";
-        case RUNNING:
-            return "primary";
-        case EXITED:
-            return "danger";
-        default:
-            return "secondary";
     }
 }
 
@@ -200,10 +170,6 @@ export function getComposeTerminalName(endpoint : string, stack : string) {
 
 export function getCombinedTerminalName(endpoint : string, stack : string) {
     return "combined-" + endpoint + "-" + stack;
-}
-
-export function getContainerTerminalName(endpoint : string, container : string) {
-    return "container-" + endpoint + "-" + container;
 }
 
 export function getContainerExecTerminalName(endpoint : string, stackName : string, container : string, index : number) {

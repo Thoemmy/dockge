@@ -32,7 +32,7 @@ import { TerminalSocketHandler } from "./agent-socket-handlers/terminal-socket-h
 import { Stack } from "./stack";
 import { Cron } from "croner";
 import gracefulShutdown from "http-graceful-shutdown";
-import User from "./models/user";
+import { User } from "./models/user";
 import childProcessAsync from "promisify-child-process";
 import { AgentManager } from "./agent-manager";
 import { AgentProxySocketHandler } from "./socket-handlers/agent-proxy-socket-handler";

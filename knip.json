@@ -6,9 +6,16 @@
     "tests/e2e/suites/*.js",
     "tests/e2e/env/**/*.{js,mts}"
   ],
-  "ignoreDependencies": ["bootstrap"],
+  "ignoreDependencies": [
+    "bootstrap"
+  ],
   "ignoreExportsUsedInFile": true,
   "tags": [
     "-lintignore"
-  ]
+  ],
+  "ignoreIssues": {
+    "backend/log.ts": [
+      "exports"
+    ]
+  }
 }

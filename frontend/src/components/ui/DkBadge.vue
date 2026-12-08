@@ -11,9 +11,8 @@
  *   <DkBadge tone="danger">exited</DkBadge>
  *   <DkBadge tone="secondary" :href="url" target="_blank">8080</DkBadge>
  *
- * `tone` accepts the colour names returned by statusColor() in util-common
- * (primary, danger, warning, secondary, dark, ...), so stack status can be
- * passed through directly.
+ * `tone` accepts Bootstrap colour names (primary, danger, warning, secondary,
+ * dark, ...).
  */
 import { computed } from "vue";
 
