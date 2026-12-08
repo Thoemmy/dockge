@@ -141,6 +141,10 @@ fs.rmSync(REG_CALLS, { force: true });
   await p.waitForSelector("#image-update .image-big__new", { timeout: 10000 }).catch(() => {});
   const upd = await p.locator("#image-update").innerText().catch(() => "");
   check("image page: update card with the newer version and its menu", upd.includes("1.5.0") && upd.includes("1.6.0") && await p.locator("#image-update .image-update-menu").count() === 1, upd);
+  check("image page: update chip in the accent colour", await p.locator("#image-update .image-upd-chip.upd-cell--newer").count() === 1
+    && await p.evaluate(() => getComputedStyle(document.querySelector("#image-update .image-upd-chip")).color !== getComputedStyle(document.querySelector("#image-update .status-card__when")).color));
+  await p.click("#image-update .status-card__link a");
+  check("versions link: the versions card lights up", await p.locator("#image-versions.image-flash").count() === 1 && (await p.innerText("#image-versions")).includes("1.6.0"), await p.innerText("#image-versions").catch(() => ""));
 
   // Phone
   const m = await login({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, "/images");

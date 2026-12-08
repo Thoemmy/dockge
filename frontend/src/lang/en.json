@@ -1193,7 +1193,7 @@
     "volumeRemoved": "Volume deleted",
     "imageBuiltAgo": "built {0} ago",
     "imageCheck": "Check",
-    "imageCheckedAgo": "Checked {0}",
+    "imageCheckedAgo": "Checked {0} ago",
     "imageUpdateNotChecked": "Not checked yet. Check to compare it with its registry.",
     "imageUpdateNoTag": "No tag, so there is nothing to compare with.",
     "imageReleaseNotes": "Release notes",

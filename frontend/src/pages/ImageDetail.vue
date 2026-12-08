@@ -35,7 +35,7 @@
                 <div class="image-cards">
                     <!-- Update -->
                     <StatusCard id="image-update" :title="$t('updUpdate')" :tone="image.update ? 'attn' : ''">
-                        <template #chip><UpdateCell :info="image.updateInfo" compact class="image-chip" /></template>
+                        <template #chip><UpdateCell :info="image.updateInfo" compact class="image-upd-chip" /></template>
                         <template #action>
                             <UpdateMenu v-if="updateActions" :image="asInfo" :endpoint="endpoint" :name="title" :busy="!!pulling" @pull="pull" />
                             <DkButton v-else-if="image.tags.length > 0" id="image-update-check" size="sm" variant="outline-neutral" :loading="checkingUpdates" :disabled="checkingUpdates" @click="checkUpdates">{{ $t("imageCheck") }}</DkButton>
@@ -758,8 +758,16 @@ const shortRepo = (url: string) => url.replace(/^https?:\/\/(www\.)?github\.com\
  * @param elementId Its id
  */
 function scrollTo(elementId: string) {
-    document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth",
+    const el = document.getElementById(elementId);
+    if (!el) {
+        return;
+    }
+    el.scrollIntoView({ behavior: "smooth",
         block: "center" });
+    // Show which card is meant, also when it was already in view
+    el.classList.remove("image-flash");
+    void el.offsetWidth;
+    el.classList.add("image-flash");
 }
 
 // Vulnerabilities and packages
@@ -1098,9 +1106,13 @@ async function copy(text: string) {
     }
 }
 
-/* UpdateCell as a chip */
-.upd-cell.image-chip {
+/* UpdateCell as a chip, in its own colour */
+.image-upd-chip {
+    padding: 0 8px;
+    border-radius: var(--dk-radius-pill);
     background: color-mix(in srgb, currentcolor 14%, transparent);
+    line-height: 1.7;
+    white-space: nowrap;
 }
 
 .image-card__text {
@@ -1138,6 +1150,18 @@ async function copy(text: string) {
 
 .image-big__new {
     color: var(--dk-color-accent-text);
+}
+
+/* A card a link pointed to */
+.image-flash {
+    animation: image-flash 1.4s ease-out;
+}
+
+@keyframes image-flash {
+    0%, 30% {
+        border-color: var(--dk-color-accent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--dk-color-accent) 35%, transparent);
+    }
 }
 
 /* Severity tiles */
