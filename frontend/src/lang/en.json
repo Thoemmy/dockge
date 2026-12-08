@@ -355,6 +355,7 @@
     "noMatchingImages": "No images match.",
     "size": "Size",
     "created": "Created",
+    "createdUnknown": "The image records no creation time (reproducible build)",
     "usedBy": "Used by",
     "removeImage": "Remove image",
     "removeImageTags": "It has {0} tags; all of them are removed.",

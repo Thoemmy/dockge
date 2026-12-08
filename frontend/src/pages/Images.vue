@@ -95,7 +95,7 @@
                                     </div>
                                 </th>
                                 <td class="num">{{ formatBytes(sum(row.group.images)) }}</td>
-                                <td :title="localDateTime(newest(row.group).createdAt)">{{ newest(row.group).createdAt ? ago(newest(row.group).createdAt) : "—" }}</td>
+                                <td :title="newest(row.group).createdAt ? localDateTime(newest(row.group).createdAt) : $t('createdUnknown')">{{ newest(row.group).createdAt ? ago(newest(row.group).createdAt) : "—" }}</td>
                                 <td v-if="scansOn"><ScanCell :state="stateOf(newest(row.group))" :summary="scans[newest(row.group).id]" :error="scanStatus?.errors[newest(row.group).id]" :name="displayName(newest(row.group))" @open="findings = newest(row.group)" /></td>
                                 <td v-if="sigOn" class="images-table__sig"><SignatureBadge :signature="signatures[newest(row.group).id]" :checking="sigQueued(newest(row.group))" /></td>
                                 <td class="images-table__update"><UpdateCell :info="newest(row.group).updateInfo" /></td>
@@ -113,7 +113,7 @@
                                     <ImageName :image="row.image" :endpoint="endpoint" />
                                 </th>
                                 <td class="num">{{ formatBytes(row.image.sizeBytes) }}</td>
-                                <td :title="row.image.createdAt ? localDateTime(row.image.createdAt) : ''">{{ row.image.createdAt ? ago(row.image.createdAt) : "—" }}</td>
+                                <td :title="row.image.createdAt ? localDateTime(row.image.createdAt) : $t('createdUnknown')">{{ row.image.createdAt ? ago(row.image.createdAt) : "—" }}</td>
                                 <td v-if="scansOn"><ScanCell :state="stateOf(row.image)" :summary="scans[row.image.id]" :error="scanStatus?.errors[row.image.id]" :name="displayName(row.image)" @open="findings = row.image" /></td>
                                 <td v-if="sigOn" class="images-table__sig">
                                     <router-link :to="imageLink(row.image.id, endpoint)" class="images-table__sig-link"><SignatureBadge :signature="signatures[row.image.id]" :checking="sigQueued(row.image)" /></router-link>

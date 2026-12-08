@@ -225,8 +225,22 @@ export function dockerTime(text: string): string {
     if (!match) {
         return "";
     }
-    const date = new Date(`${match[1]}T${match[2]}${match[3]}:${match[4]}`);
-    return isNaN(date.getTime()) ? "" : date.toISOString();
+    return realTime(`${match[1]}T${match[2]}${match[3]}:${match[4]}`);
+}
+
+/**
+ * A creation time as ISO, or "" when the image didn't record a real one.
+ * Reproducible builds (ko, distroless, Nix, …) set it to the zero time
+ * (0001-01-01 or 1970-01-01), which would read as "2025 years ago".
+ * @param text Any date docker prints or Created from docker image inspect
+ * @returns ISO time or ""
+ */
+export function realTime(text: string): string {
+    const date = new Date(text);
+    if (isNaN(date.getTime()) || date.getUTCFullYear() < 1980) {
+        return "";
+    }
+    return date.toISOString();
 }
 
 /**
@@ -430,7 +444,7 @@ export async function imageDetails(id: string): Promise<ImageDetails> {
     const layers = history.map(line => ({
         id: String(line.ID ?? ""),
         createdBy: cleanStep(String(line.CreatedBy ?? "")),
-        createdAt: dockerTime(String(line.CreatedAt ?? "")) || String(line.CreatedAt ?? ""),
+        createdAt: dockerTime(String(line.CreatedAt ?? "")),
         sizeBytes: parseBytes(String(line.Size ?? "")),
         comment: String(line.Comment ?? ""),
         diffId: "",
@@ -442,7 +456,7 @@ export async function imageDetails(id: string): Promise<ImageDetails> {
         id: imageId,
         tags,
         digests: strings(obj.RepoDigests),
-        createdAt: String(obj.Created ?? ""),
+        createdAt: realTime(String(obj.Created ?? "")),
         architecture: String(obj.Architecture ?? ""),
         os: String(obj.Os ?? ""),
         variant: String(obj.Variant ?? ""),

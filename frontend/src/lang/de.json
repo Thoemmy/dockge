@@ -355,6 +355,7 @@
     "noMatchingImages": "Keine passenden Images.",
     "size": "Größe",
     "created": "Erstellt",
+    "createdUnknown": "Das Image enthält keine Erstellzeit (reproduzierbarer Build)",
     "usedBy": "Verwendet von",
     "removeImage": "Image entfernen",
     "removeImageTags": "Es hat {0} Tags; alle werden entfernt.",

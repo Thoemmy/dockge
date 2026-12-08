@@ -1,4 +1,6 @@
 const { chromium } = require("playwright");
+const fs = require("fs");
+const IMAGES = process.env.E2E_WORK + "/images.jsonl";
 let fails = 0;
 const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
 (async () => {
@@ -108,6 +110,20 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
   await p.keyboard.press("Control+k"); await p.keyboard.type("images"); await p.waitForTimeout(300);
   check("palette has Images", (await p.locator("[role=option]").first().innerText()).includes("Images"), null);
   await p.keyboard.press("Escape");
+  // Reproducible builds (ko, distroless) record the zero time: no "2025 y ago"
+  const imagesBefore = fs.readFileSync(IMAGES, "utf-8");
+  fs.appendFileSync(IMAGES, '{"ID":"sha256:zero1","Repository":"ghcr.io/sigstore/cosign/cosign","Tag":"v3.0.4","Size":"135MB","CreatedAt":"0001-01-01 00:00:00 +0000 UTC"}\n');
+  await p.reload(); await p.waitForSelector(".images-table tbody tr"); await p.waitForTimeout(400);
+  const zero = rows().filter({ hasText: "cosign" });
+  const zText = (await zero.innerText()).replace(/\s+/g, " ");
+  check("zero creation time: shown as unknown, not years ago", zText.includes("—") && !/y ago|years/.test(zText), zText);
+  check("zero creation time: tooltip says why", ((await zero.locator("td[title*='reproducible']").count()) === 1), null);
+  await p.goto("http://localhost:5001/images/" + encodeURIComponent("sha256:zero1"));
+  await p.waitForSelector("dd[title*='reproducible']", { timeout: 10000 }).catch(() => {});
+  const dText = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+  check("image page: zero creation time unknown", !/\d{3,} y ago|years ago/.test(dText) && await p.locator("dd[title*='reproducible']").count() === 1, dText.slice(0, 400));
+  fs.writeFileSync(IMAGES, imagesBefore);
+  await p.goto("http://localhost:5001/images");
   // phone
   const m = await login({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, "/images");
   await m.waitForSelector(".image-card"); await m.waitForTimeout(400);
