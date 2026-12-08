@@ -48,6 +48,8 @@ import DkModal from "./ui/DkModal.vue";
 import UpdateDialog from "./stack/UpdateDialog.vue";
 import type { VolumeInfo } from "./volumes/volumes";
 import { RUNNING } from "../../../common/util-common";
+import { handleBlocked } from "./enforcement/enforcement";
+import type { BlockedAction } from "./enforcement/enforcement";
 
 const props = defineProps<{
     stack: { name: string; endpoint?: string; status: number };
@@ -76,9 +78,22 @@ function run(action: Action | "updateStack", ...extra: unknown[]) {
     busy.value = true;
     root.emitAgent(endpoint.value, action, props.stack.name, ...extra, (res: { ok: boolean; msg?: string }) => {
         busy.value = false;
+        // Enforcement blocked images: the dialog offers to go ahead anyway
+        const gated = GATED[action];
+        if (gated && handleBlocked(res, gated, () => run(action, { ...(extra[0] as object ?? {}),
+            force: true }))) {
+            return;
+        }
         root.toastRes(res);
     });
 }
+
+/** Actions enforcement may block, and what the dialog calls them */
+const GATED: Partial<Record<Action | "updateStack", BlockedAction>> = {
+    startStack: "start",
+    restartStack: "restart",
+    updateStack: "update",
+};
 
 /** Update: when the stack has volumes, ask whether to back them up first */
 function update() {

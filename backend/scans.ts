@@ -371,7 +371,7 @@ export async function runTrivyRemote(ref: string, platform: string, trivyImage: 
  * The tagged images of this host
  * @returns Image ID and a name per image, and every repo:tag (normalized) to its ID
  */
-async function localImages(): Promise<{ images: Map<string, string>; byRef: Map<string, string> }> {
+export async function localImages(): Promise<{ images: Map<string, string>; byRef: Map<string, string> }> {
     const res = await childProcessAsync.spawn("docker", [ "image", "ls", "--no-trunc", "--format", "json" ], {
         encoding: "utf-8",
         maxBuffer: 32 * 1024 * 1024,
@@ -649,6 +649,25 @@ export class VulnScanner {
         await R.knex("image_scan").insert(row).onConflict("image_id").merge();
         await storePackages(id, packages);
         log.info("scans", `Scanned ${ref} in ${Math.round((Date.now() - started) / 1000)} s: ${report.findings.length} findings, ${packages.length} packages`);
+    }
+
+    /**
+     * The stored scan of an image, or a scan made now when there is none
+     * (for enforcement, which waits for it)
+     * @param id Image ID
+     * @param ref Name to show
+     * @returns Scan
+     */
+    async ensureScan(id: string, ref: string): Promise<ImageScan> {
+        let scan = await this.imageScan(id);
+        if (!scan) {
+            await this.scanNow(id, ref);
+            scan = await this.imageScan(id);
+        }
+        if (!scan) {
+            throw new Error("no scan result");
+        }
+        return scan;
     }
 
     /**

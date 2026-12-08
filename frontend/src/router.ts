@@ -31,6 +31,7 @@ const Registries = () => import("./components/settings/Registries.vue");
 const Jobs = () => import("./components/settings/Jobs.vue");
 const Scans = () => import("./components/settings/Scans.vue");
 const Signatures = () => import("./components/settings/Signatures.vue");
+const Enforcement = () => import("./components/settings/Enforcement.vue");
 const ImageUpdates = () => import("./components/settings/ImageUpdates.vue");
 import About from "./components/settings/About.vue";
 
@@ -167,6 +168,10 @@ const routes = [
                             {
                                 path: "signatures",
                                 component: Signatures,
+                            },
+                            {
+                                path: "enforcement",
+                                component: Enforcement,
                             },
                             {
                                 path: "globalEnv",

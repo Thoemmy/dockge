@@ -57,7 +57,15 @@ export function callbackError(error : unknown, callback : unknown) {
         return;
     }
 
-    if (error instanceof Error) {
+    if (error instanceof Error && Array.isArray((error as { blocked?: unknown }).blocked)) {
+        // Enforcement: the images that failed, for the dialog that offers to deploy anyway
+        callback({
+            ok: false,
+            msg: error.message,
+            msgi18n: true,
+            blocked: (error as unknown as { blocked: unknown[] }).blocked,
+        });
+    } else if (error instanceof Error) {
         callback({
             ok: false,
             msg: error.message,

@@ -502,6 +502,7 @@
  * layers (docker image history), and, once scanned, vulnerabilities and
  * packages with the SBOM download.
  */
+import { handleBlocked } from "../components/enforcement/enforcement";
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -785,11 +786,16 @@ const pulling = ref<string | null>(null);
  * Pull an image (this tag again, a new image for it, or a newer version)
  * @param ref repo:tag
  */
-function pull(ref: string) {
+function pull(ref: string, force = false) {
     pulling.value = ref;
     root.toastSuccess(t("updPulling", [ ref ]));
-    root.emitAgent(endpoint.value, "pullImage", ref, (res: { ok: boolean; msg?: string; msgi18n?: boolean }) => {
+    root.emitAgent(endpoint.value, "pullImage", ref, { force }, (res: { ok: boolean; msg?: string; msgi18n?: boolean }) => {
         pulling.value = null;
+        // Enforcement kept the old image: the dialog offers to use the new one anyway
+        if (handleBlocked(res, "pull", () => pull(ref, true))) {
+            load();
+            return;
+        }
         root.toastRes(res.ok ? { ...res,
             msg: t("imagePulled", [ ref ]),
             msgi18n: false } : res);

@@ -131,7 +131,7 @@
                                         :sig-queued="sigQueued(row.image)"
                                         :pulling="pulling !== null"
                                         :busy="busy"
-                                        @pull="pull"
+                                        @pull="pull($event)"
                                         @scan="scan([ row.image.id ])"
                                         @sign="checkSignatures([ row.image.id ])"
                                         @remove="removeTarget = row.image"
@@ -186,7 +186,7 @@
                                 :sig-queued="sigQueued(row.image)"
                                 :pulling="pulling !== null"
                                 :busy="busy"
-                                @pull="pull"
+                                @pull="pull($event)"
                                 @scan="scan([ row.image.id ])"
                                 @sign="checkSignatures([ row.image.id ])"
                                 @remove="removeTarget = row.image"
@@ -290,6 +290,7 @@
  * newer one is out. Versions of one repository are grouped. Each row has
  * the same actions: Update when there is one, the rest in its ⋯ menu.
  */
+import { handleBlocked } from "../components/enforcement/enforcement";
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -466,11 +467,16 @@ const pulling = ref<string | null>(null);
  * Pull an image (a new image for its tag, or a newer version), then reload
  * @param ref repo:tag
  */
-function pull(ref: string) {
+function pull(ref: string, force = false) {
     pulling.value = ref;
     root.toastSuccess(t("updPulling", [ ref ]));
-    root.emitAgent(endpoint.value, "pullImage", ref, (res: { ok: boolean; msg?: string; msgi18n?: boolean }) => {
+    root.emitAgent(endpoint.value, "pullImage", ref, { force }, (res: { ok: boolean; msg?: string; msgi18n?: boolean }) => {
         pulling.value = null;
+        // Enforcement kept the old image: the dialog offers to use the new one anyway
+        if (handleBlocked(res, "pull", () => pull(ref, true))) {
+            load();
+            return;
+        }
         root.toastRes(res.ok ? { ...res,
             msg: t("imagePulled", [ ref ]),
             msgi18n: false } : res);

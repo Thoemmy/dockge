@@ -94,6 +94,7 @@ const RESULT_ICONS = {
     ok: "check",
     skipped: "circle-info",
     failed: "triangle-exclamation",
+    blocked: "lock",
 };
 
 const { t, locale } = useI18n();
@@ -224,6 +225,8 @@ function summary(job: Job): string {
         }
     } else if (sum.key === "updated") {
         parts.push(t("jobSum_updated", { images: (sum.images ?? []).join(", ") }));
+    } else if (sum.key === "blocked") {
+        parts.push(t("jobSum_blocked", { n: sum.n ?? 0 }, sum.n ?? 0));
     } else if (sum.key) {
         parts.push(t(`jobSum_${sum.key}`));
     }
@@ -415,7 +418,8 @@ function addPin() {
     color: var(--dk-color-status-active);
 }
 
-.jobs__last--failed {
+.jobs__last--failed,
+.jobs__last--blocked {
     color: var(--dk-color-status-exited);
 }
 

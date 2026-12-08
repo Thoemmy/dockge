@@ -95,6 +95,7 @@
         </nav>
 
         <CommandPalette v-if="$root.loggedIn" ref="palette" />
+        <EnforcementDialog v-if="$root.loggedIn" />
     </div>
 </template>
 

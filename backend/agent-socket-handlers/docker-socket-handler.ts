@@ -8,16 +8,35 @@ import { log } from "../log";
 import { VulnScanner } from "../scans";
 import { SignatureChecker } from "../signatures";
 import { ImageUpdateChecker } from "../image-updates";
+import { enforceStack } from "../enforcement";
+
+/**
+ * The last arguments of an event: an optional options object, then the callback
+ * @param rest Arguments after the fixed ones
+ * @returns Options and callback
+ */
+function optionsAndCallback(rest: unknown[]): { options: { force?: unknown; backup?: unknown }; callback: unknown } {
+    const callback = rest[rest.length - 1];
+    const options = rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null ? rest[0] as { force?: unknown; backup?: unknown } : {};
+    return {
+        options,
+        callback,
+    };
+}
 
 export class DockerSocketHandler extends AgentSocketHandler {
     create(socket : KontamaSocket, server : KontamaServer, agentSocket : AgentSocket) {
         // Do not call super.create()
 
-        agentSocket.on("deployStack", async (name : unknown, composeYAML : unknown, composeENV : unknown, isAdd : unknown, callback) => {
+        agentSocket.on("deployStack", async (name : unknown, composeYAML : unknown, composeENV : unknown, isAdd : unknown, ...rest : unknown[]) => {
+            // (…, callback) or (…, { force }, callback)
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
                 markUserAction(String(name));
                 const stack = await this.saveStack(server, name, composeYAML, composeENV, isAdd);
+                await enforceStack(server, stack, "deploy", { socket,
+                    force: options.force === true });
                 await stack.deploy(socket);
                 server.sendStackList();
                 await recordUserActivity(socket, String(name), "deploy");
@@ -117,7 +136,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
         });
 
         // startStack
-        agentSocket.on("startStack", async (stackName : unknown, callback) => {
+        agentSocket.on("startStack", async (stackName : unknown, ...rest : unknown[]) => {
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
 
@@ -127,6 +147,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
+                await enforceStack(server, stack, "start", { socket,
+                    force: options.force === true });
                 await stack.start(socket);
                 await recordUserActivity(socket, stackName, "start");
                 callbackResult({
@@ -170,7 +192,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
         });
 
         // restartStack
-        agentSocket.on("restartStack", async (stackName : unknown, callback) => {
+        agentSocket.on("restartStack", async (stackName : unknown, ...rest : unknown[]) => {
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
 
@@ -180,6 +203,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
+                await enforceStack(server, stack, "restart", { socket,
+                    force: options.force === true });
                 await stack.restart(socket);
                 await recordUserActivity(socket, stackName, "restart");
                 callbackResult({
@@ -195,9 +220,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
         // updateStack
         agentSocket.on("updateStack", async (stackName : unknown, ...rest : unknown[]) => {
-            // (stackName, callback) or (stackName, { backup }, callback)
-            const callback = rest[rest.length - 1];
-            const options = (rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null ? rest[0] : {}) as { backup?: unknown };
+            // (stackName, callback) or (stackName, { backup, force }, callback)
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
 
@@ -207,7 +231,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
-                await stack.update(socket, options.backup === true);
+                await stack.update(socket, options.backup === true, { force: options.force === true });
                 await recordUserActivity(socket, stackName, "update");
                 ImageUpdateChecker.instance?.recheckStack(stackName).catch(() => {});
                 VulnScanner.instance?.afterUpdate(stackName).catch(e => log.warn("scans", e));
@@ -284,7 +308,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
         });
 
         // Start a service
-        agentSocket.on("startService", async (stackName: unknown, serviceName: unknown, callback) => {
+        agentSocket.on("startService", async (stackName: unknown, serviceName: unknown, ...rest: unknown[]) => {
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
 
@@ -294,6 +319,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName);
+                await enforceStack(server, stack, "start_service", { socket,
+                    force: options.force === true }, [ serviceName ]);
                 await stack.startService(socket, serviceName);
                 stack.joinCombinedTerminal(socket); // Ensure the combined terminal is joined
                 await recordUserActivity(socket, stackName, "start_service", serviceName);
@@ -330,7 +357,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
             }
         });
 
-        agentSocket.on("restartService", async (stackName: unknown, serviceName: unknown, callback) => {
+        agentSocket.on("restartService", async (stackName: unknown, serviceName: unknown, ...rest: unknown[]) => {
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
 
@@ -340,6 +368,8 @@ export class DockerSocketHandler extends AgentSocketHandler {
 
                 markUserAction(stackName);
                 const stack = await Stack.getStack(server, stackName, true);
+                await enforceStack(server, stack, "restart_service", { socket,
+                    force: options.force === true }, [ serviceName ]);
                 await stack.restartService(socket, serviceName);
                 await recordUserActivity(socket, stackName, "restart_service", serviceName);
                 callbackResult({

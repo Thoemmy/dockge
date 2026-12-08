@@ -1,0 +1,115 @@
+<template>
+    <DkModal
+        v-model="state.open"
+        :title="$t('enforceBlockedTitle')"
+        :ok-title="$t(`enforceAnyway_${state.action}`)"
+        ok-variant="danger"
+        :cancel-title="$t('cancel')"
+        size="lg"
+        scrollable
+        dialog-class="enforcement-dialog"
+        @ok="goAhead"
+    >
+        <p class="enf-dialog__intro">{{ $t("enforceBlockedIntro") }}</p>
+        <ul class="enf-dialog__images">
+            <li v-for="item in state.blocked" :key="item.image" class="enf-dialog__image" :data-image="item.image">
+                <code class="enf-dialog__name">{{ item.image }}</code>
+                <ul class="enf-dialog__reasons">
+                    <li v-for="(reason, i) in item.reasons" :key="i" class="enf-dialog__reason" :data-kind="reason.kind">
+                        <font-awesome-icon :icon="reason.kind === 'kev' ? 'shield-halved' : reason.kind === 'signature' ? 'certificate' : 'triangle-exclamation'" />
+                        <span>{{ reasonText(reason) }}</span>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+        <p class="enf-dialog__note">{{ $t(state.action === "pull" ? "enforceBlockedNotePull" : "enforceBlockedNote") }}</p>
+    </DkModal>
+</template>
+
+<script setup lang="ts">
+/** Why images were blocked by enforcement, with a way to go ahead anyway */
+import { useI18n } from "vue-i18n";
+import DkModal from "../ui/DkModal.vue";
+import { enforcementState as state } from "./enforcement";
+import type { BlockReason } from "./enforcement";
+
+const { t } = useI18n();
+
+/**
+ * One reason as a sentence
+ * @param reason Reason
+ * @returns Text
+ */
+function reasonText(reason: BlockReason): string {
+    if (reason.kind === "kev") {
+        return t("enforceReasonKev", [ (reason.cves ?? []).join(", ") ], (reason.cves ?? []).length);
+    }
+    if (reason.kind === "signature") {
+        const known = [ "invalid", "unsigned", "local", "error" ];
+        const key = known.includes(reason.status ?? "") ? `enforceReasonSig_${reason.status}` : "enforceReasonSig_other";
+        const text = t(key, [ reason.rule ?? "" ]);
+        return reason.message && reason.status !== "unsigned" ? `${text} (${reason.message})` : text;
+    }
+    return t("enforceReasonUnchecked", [ reason.message ?? "" ]);
+}
+
+/** Repeat the action with force */
+function goAhead() {
+    const retry = state.retry;
+    state.retry = null;
+    retry?.();
+}
+</script>
+
+<style scoped lang="scss">
+.enf-dialog__intro,
+.enf-dialog__note {
+    margin: 0;
+    font-size: var(--dk-font-size-sm);
+}
+
+.enf-dialog__note {
+    color: var(--dk-color-text-muted);
+}
+
+.enf-dialog__images {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-3);
+    margin: var(--dk-space-3) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.enf-dialog__image {
+    padding: var(--dk-space-3);
+    border: 1px solid var(--dk-color-border);
+    border-radius: var(--dk-radius-md);
+}
+
+.enf-dialog__name {
+    font-family: var(--dk-font-mono);
+    font-size: var(--dk-font-size-sm);
+    color: var(--dk-color-text);
+    word-break: break-all;
+}
+
+.enf-dialog__reasons {
+    margin: var(--dk-space-2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.enf-dialog__reason {
+    display: flex;
+    gap: var(--dk-space-2);
+    align-items: baseline;
+    color: var(--dk-color-status-exited);
+    font-size: var(--dk-font-size-sm);
+    overflow-wrap: anywhere;
+
+    & + & {
+        margin-top: var(--dk-space-1);
+    }
+}
+</style>
