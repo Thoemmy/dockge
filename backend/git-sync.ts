@@ -585,6 +585,15 @@ export class GitSync {
 
     // ---- Stacks
 
+    /**
+     * Whether a stack is loaded from Git
+     * @param stackName Stack name
+     * @returns Linked or not
+     */
+    async isLinked(stackName: string): Promise<boolean> {
+        return Boolean(await this.getLink(stackName));
+    }
+
     protected async getLink(stackName: string): Promise<LinkRow | undefined> {
         return R.knex("stack_git").where("stack_name", stackName).first();
     }

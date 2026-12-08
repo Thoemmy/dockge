@@ -44,6 +44,8 @@ declare module 'vue' {
     ImageUpdatesDialog: typeof import('./src/components/dashboard/ImageUpdatesDialog.vue')['default']
     ImageUsers: typeof import('./src/components/images/ImageUsers.vue')['default']
     ImportDialog: typeof import('./src/components/git/ImportDialog.vue')['default']
+    JobDialog: typeof import('./src/components/settings/JobDialog.vue')['default']
+    Jobs: typeof import('./src/components/settings/Jobs.vue')['default']
     KpiCard: typeof import('./src/components/dashboard/KpiCard.vue')['default']
     LinkDialog: typeof import('./src/components/git/LinkDialog.vue')['default']
     Login: typeof import('./src/components/Login.vue')['default']

@@ -534,8 +534,8 @@ export class Stack {
      * with the new images right after
      * @returns Exit code
      */
-    async update(socket: KontamaSocket, backup = false) {
-        const terminalName = getComposeTerminalName(socket.endpoint, this.name);
+    async update(socket: KontamaSocket | undefined, backup = false) {
+        const terminalName = getComposeTerminalName(socket?.endpoint ?? "", this.name);
         let exitCode = await Terminal.exec(this.server, socket, terminalName, "docker", this.getComposeOptions("pull"), this.path);
         if (exitCode !== 0) {
             throw new Error("Failed to pull, please check the terminal output for more information.");

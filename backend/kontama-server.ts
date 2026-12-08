@@ -26,6 +26,8 @@ import { Bean } from "redbean-node/dist/bean";
 import { Arguments, Config, KontamaSocket } from "./util-server";
 import { envSetting } from "./env";
 import { DockerSocketHandler } from "./agent-socket-handlers/docker-socket-handler";
+import { JobSocketHandler } from "./agent-socket-handlers/job-socket-handler";
+import { JobScheduler } from "./jobs";
 import expressStaticGzip from "express-static-gzip";
 import path from "path";
 import { TerminalSocketHandler } from "./agent-socket-handlers/terminal-socket-handler";
@@ -100,6 +102,7 @@ export class KontamaServer {
         new GitSocketHandler(),
         new RegistrySocketHandler(),
         new ScanSocketHandler(),
+        new JobSocketHandler(),
         new SignatureSocketHandler(),
     ];
 
@@ -448,6 +451,9 @@ export class KontamaServer {
 
             // Image signatures with cosign (off by default)
             new SignatureChecker(this).start();
+
+            // Scheduled jobs: backups, image cleanup, stack updates
+            new JobScheduler(this).start();
 
             // Stacks loaded from Git: fetch every 5 minutes
             new GitSync(this).start();

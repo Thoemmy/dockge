@@ -12,12 +12,14 @@
                     <span>{{ formatBytes(image.sizeBytes) }}</span>
                     <span v-if="platform">· {{ platform }}</span>
                     <span v-if="image.createdAt" :title="localDateTime(image.createdAt)">· {{ $t("imageBuiltAgo", [ shortDuration(Date.now() - new Date(image.createdAt).getTime()) ]) }}</span>
+                    <span v-if="pin" class="image-page__pinned" :title="pin.core ? $t('pinCore') : $t('pinnedImagesDesc')"><font-awesome-icon icon="thumbtack" aria-hidden="true" /> {{ $t("imagePinnedChip") }}</span>
                 </div>
             </div>
             <DkMenu v-if="image" class="image-page__more" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${title}`">
                 <DkMenuItem v-if="image.tags.length > 0" icon="cloud-arrow-down" class="image-page__pull" :disabled="!!pulling" @click="pull(image.tags[0])">{{ $t("imagePullAgain") }}</DkMenuItem>
                 <DkMenuItem v-if="image.tags.length > 0" icon="copy" class="image-page__copy" @click="copy(image.tags[0])">{{ $t("imageCopyRef") }}</DkMenuItem>
                 <DkMenuItem icon="copy" class="image-page__copy-id" @click="copy(image.id)">{{ $t("imageCopyId") }}</DkMenuItem>
+                <DkMenuItem v-if="repo && !pin?.core" icon="thumbtack" class="image-page__pin" @click="setPin(!pin)">{{ pin ? $t("imageUnpinAction") : $t("imagePinAction") }}</DkMenuItem>
                 <template v-if="image.users.length === 0">
                     <DkMenuDivider />
                     <DkMenuItem icon="trash" danger class="image-page__remove" @click="removing = true">{{ $t("removeImage") }}</DkMenuItem>
@@ -525,6 +527,7 @@ import SbomMenu from "../components/scans/SbomMenu.vue";
 import { SEVERITIES, findingSource } from "../components/scans/scans";
 import type { ImageScan, ScanCounts, ScanStatus, ScanSummary } from "../components/scans/scans";
 import { imageLink, isVersionTag, ociInfo, repoOf, shortId, tagOf, updateDetail } from "../components/images/images";
+import type { ImagePin } from "../components/settings/jobs";
 import type { CompareState, ImageDetails, ImageInfo } from "../components/images/images";
 import { ago, stackLink } from "../components/volumes/volumes";
 import { formatBytes, localDateTime, shortDuration } from "../components/stack/stackDetails";
@@ -594,6 +597,39 @@ function load() {
         }
     });
     loadList();
+    loadPins();
+}
+
+/** Images the cleanup never removes (Settings → Scheduled jobs) */
+const pins = ref<ImagePin[]>([]);
+/** This image's pin, matched by repository as the server spells it */
+const pin = computed(() => {
+    const name = repo.value.replace(/^(index\.)?docker\.io\//, "").replace(/^library\//, "");
+    return name ? pins.value.find(item => item.repo === name) ?? null : null;
+});
+
+/** Load the pins of the host */
+function loadPins() {
+    const key = endpoint.value;
+    root.emitAgent(key, "imagePins", (res: { ok: boolean; pins?: ImagePin[] }) => {
+        if (key === endpoint.value && res.ok) {
+            pins.value = res.pins ?? [];
+        }
+    });
+}
+
+/**
+ * Pin or unpin this image's repository
+ * @param pinned Pin or unpin
+ */
+function setPin(pinned: boolean) {
+    root.emitAgent(endpoint.value, "setImagePin", repo.value, pinned, (res: { ok: boolean; pins?: ImagePin[]; msg?: string }) => {
+        if (res.ok) {
+            pins.value = res.pins ?? [];
+        } else {
+            root.toastRes(res);
+        }
+    });
 }
 
 /** The host's other images, for the versions of this repository, and when updates were checked */
@@ -988,6 +1024,13 @@ async function copy(text: string) {
     gap: var(--dk-space-1) var(--dk-space-2);
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-sm);
+}
+
+.image-page__pinned {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--dk-color-text);
 }
 
 .image-page__tag {

@@ -429,7 +429,7 @@ export async function findVersionTags(image: string, local: string[], hint = "",
  * @param tagLists Tag lists already asked for in this check, by repository
  * @returns Result
  */
-async function checkImage(image: string, tagLists = new Map<string, Promise<string[]>>()): Promise<ImageResult> {
+export async function checkImage(image: string, tagLists = new Map<string, Promise<string[]>>()): Promise<ImageResult> {
     const ref = parseImageRef(image);
     if (ref.pinned) {
         return {
