@@ -92,6 +92,7 @@ declare module 'vue' {
     StacksTable: typeof import('./src/components/StacksTable.vue')['default']
     StackTabs: typeof import('./src/components/stack/StackTabs.vue')['default']
     StackToolbar: typeof import('./src/components/stack/StackToolbar.vue')['default']
+    StatusCard: typeof import('./src/components/images/StatusCard.vue')['default']
     StorageSwitch: typeof import('./src/components/volumes/StorageSwitch.vue')['default']
     TemplateDialog: typeof import('./src/components/templates/TemplateDialog.vue')['default']
     TemplateLogo: typeof import('./src/components/templates/TemplateLogo.vue')['default']
