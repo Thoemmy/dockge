@@ -158,15 +158,6 @@ export function totalFindings(counts: ScanCounts): number {
 }
 
 /**
- * The worst severity with findings
- * @param counts Counts per severity
- * @returns Severity, or null without findings
- */
-export function worstSeverity(counts: ScanCounts): Severity | null {
-    return SEVERITIES.find(s => counts[s] > 0) ?? null;
-}
-
-/**
  * A number to sort images by: critical first, then high, ...
  * @param counts Counts per severity, or undefined when not scanned
  * @returns Sort weight, -1 when not scanned

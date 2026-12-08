@@ -28,5 +28,3 @@ export class Agent extends BeanModel {
     }
 
 }
-
-export default Agent;
