@@ -92,16 +92,16 @@ services:
 | `KONTAMA_ENABLE_CONSOLE` | `false` | Allow the console in the web UI |
 | `KONTAMA_SSL_KEY`, `KONTAMA_SSL_CERT`, `KONTAMA_SSL_KEY_PASSPHRASE` | | Serve HTTPS |
 
-## Coming from Houtama or Dockge
+## Coming from Dockge
 
-Kontama was called Houtama before, and started as a fork of Dockge. Old names are not read any more, so move an existing setup over once:
+Kontama started as a fork of Dockge:
 
 1. Stop the old container.
-2. In the `data` folder, rename the database to `kontama.db`: `houtama.db` (or `dockge.db`), and its `-wal` and `-shm` files if there are any.
-3. In your `compose.yaml`, change the image to `ghcr.io/thoemmy/kontama:1` and rename the environment variables from `HOUTAMA_*` (or `DOCKGE_*`) to `KONTAMA_*`.
+2. In the `data` folder, rename the database to `kontama.db`: `dockge.db`, and its `-wal` and `-shm` files if there are any.
+3. In your `compose.yaml`, change the image to `ghcr.io/thoemmy/kontama:1` and rename the environment variables from `DOCKGE_*` to `KONTAMA_*`.
 4. Start it again. Settings, backups and stacks stay where they are.
 
-Links saved under `x-dockge` in your compose files keep showing. The old cache volumes `houtama-trivy-cache` and `houtama-cosign-cache` are no longer used and can be removed with `docker volume rm`.
+Links saved under `x-dockge` in your compose files keep showing.
 
 ## How to Update
 
