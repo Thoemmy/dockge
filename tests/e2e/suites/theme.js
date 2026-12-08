@@ -26,14 +26,14 @@ const check = (n, ok, x = "") => { console.log(`${ok ? "PASS" : "FAIL"}  ${n}${x
     let s = await state();
     check("dark: terminal black", s.viewport === "rgb(0, 0, 0)", s.viewport);
     check("dark: yaml key dracula green", s.key === "rgb(80, 250, 123)", s.key);
-    check("dark: theme-color", s.meta === "#161b22", s.meta);
+    check("dark: theme-color", s.meta === "#08101c", s.meta);
 
     await setTheme("light"); await p.waitForTimeout(500);
     s = await state();
     check("light: body class", s.body.includes("light") && !s.body.includes("dark"), s.body);
     check("light: terminal recoloured live", s.viewport === "rgb(246, 248, 250)", s.viewport);
     check("light: yaml key light green", s.key === "rgb(17, 99, 41)", s.key);
-    check("light: theme-color", s.meta === "#ffffff", s.meta);
+    check("light: theme-color", s.meta === "#eef2f7", s.meta);
     const termBg = await p.evaluate(() => getComputedStyle(document.querySelector(".xterm-rows")).color);
     check("light: terminal text dark", termBg === "rgb(36, 41, 47)", termBg);
 

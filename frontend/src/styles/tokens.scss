@@ -20,54 +20,67 @@
     // ---------------------------------------------------------------
     // Colour: backgrounds & surfaces
     // ---------------------------------------------------------------
-    --dk-color-bg: var(--bs-body-bg);                     // page background
+    --dk-color-bg: #eef2f7;                               // page background: harbour fog
     --dk-color-surface: #fff;                             // cards (.shadow-box), modals, menus
-    --dk-color-surface-sunken: var(--bs-body-bg);         // inputs, list groups, wells
-    --dk-color-surface-header: transparent;               // card / panel header strips
-    --dk-color-surface-disabled: var(--bs-secondary-bg);  // disabled inputs
-    --dk-color-surface-readonly: var(--bs-body-bg);       // readonly inputs
-    --dk-color-surface-translucent: rgba(255, 255, 255, 0.2); // sticky bars over content
+    --dk-color-surface-sunken: #f5f8fb;                   // inputs, list groups, wells
+    --dk-color-surface-header: #f5f8fb;                   // card / panel header strips
+    --dk-color-surface-disabled: #e6ebf2;                 // disabled inputs
+    --dk-color-surface-readonly: #f5f8fb;                 // readonly inputs
+    --dk-color-surface-translucent: rgba(255, 255, 255, 0.85); // sticky bars over content
 
     // Interaction states for list rows and menu items
-    --dk-color-hover: #f0f7ff;
-    --dk-color-selected: #ddefff;
-    --dk-color-menu-active: #eaf4ff;
+    --dk-color-hover: #eef4fb;
+    --dk-color-selected: #e2ecf8;
+    --dk-color-menu-active: #e6eef8;
+
+    // The navigation rail: deep navy in both themes, the quay that holds the app
+    --dk-color-rail-bg: #0e1928;
+    --dk-color-rail-border: #0e1928;
+    --dk-color-rail-icon: #8796ad;
+    --dk-color-rail-icon-strong: #eef4fc;
+    --dk-color-rail-hover: #162a45;
+    --dk-color-rail-active: rgba(242, 107, 91, 0.16);
 
     // ---------------------------------------------------------------
     // Colour: borders
     // ---------------------------------------------------------------
-    --dk-color-border: var(--bs-border-color);
-    --dk-color-border-strong: #ced4da;                    // input-like outlines (code editor, outline buttons)
-    --dk-color-header-border: var(--bs-border-color);     // line under header strips
+    --dk-color-border: #d9e1ec;
+    --dk-color-border-strong: #c9d4e2;                    // input-like outlines (code editor, outline buttons)
+    --dk-color-header-border: #d9e1ec;                    // line under header strips
     --dk-border-width-header: 1px;
-    --dk-color-modal-border: var(--bs-border-color);
+    --dk-color-modal-border: #d9e1ec;
 
     // ---------------------------------------------------------------
     // Colour: text
     // ---------------------------------------------------------------
-    --dk-color-text: var(--bs-body-color);
-    --dk-color-text-strong: var(--bs-body-color);         // titles in the header
-    --dk-color-text-muted: #575c62;                       // hints, form help, placeholders
+    --dk-color-text: #25324a;
+    --dk-color-text-rgb: 37, 50, 74;
+    --dk-color-text-strong: #0e1928;                      // titles in the header
+    --dk-color-text-muted: #56647b;                       // hints, form help, placeholders
     --dk-color-placeholder: var(--dk-color-text-muted);   // input placeholders and search icons
-    --dk-color-input-border: var(--bs-border-color);      // text fields and selects
-    --dk-color-text-subtle: #6c757d;                      // secondary metadata
-    --dk-color-text-faint: #c1c1c1;                       // inactive nav items, icons
-    --dk-color-icon-action: #8c959f;                      // small icon buttons (remove agent)
-    --dk-color-text-on-accent: #1a1205;                   // text on accent backgrounds (the accent is light in both themes)
-    --dk-color-text-code: #000;                           // inline <code>
+    --dk-color-input-border: #c9d4e2;                     // text fields and selects
+    --dk-color-text-subtle: #5d6b82;                      // secondary metadata
+    --dk-color-text-faint: #aab6c7;                       // inactive nav items, icons
+    --dk-color-icon-action: #8796ad;                      // small icon buttons (remove agent)
+    --dk-color-text-on-accent: #2d0a06;                   // text on accent backgrounds (the coral is light enough in both themes)
+    --dk-color-text-code: #0e1928;                        // inline <code>
 
     // ---------------------------------------------------------------
     // Colour: brand, feedback & status
     // ---------------------------------------------------------------
-    --dk-color-accent: #f59e3b;                         // container orange
-    --dk-color-accent-highlight: #fbb563;
-    --dk-color-accent-text: #b45309;                    // accent as text or icon on light surfaces (links, info icons)
-    --dk-gradient-accent: linear-gradient(135deg, #f59e3b 0%, #f59e3b 75%, #fbbf5c);
-    --dk-gradient-accent-active: linear-gradient(135deg, #f59e3b 0%, #f59e3b 50%, #fbbf5c);
+    --dk-color-accent: #f26b5b;                         // coral, a container's red
+    --dk-color-accent-rgb: 242, 107, 91;
+    --dk-color-accent-highlight: #ff8f80;
+    --dk-color-accent-text: #b4382a;                    // accent as text or icon on light surfaces (links, info icons)
+    --dk-gradient-accent: linear-gradient(135deg, #f26b5b 0%, #f26b5b 75%, #ff8f80);
+    --dk-gradient-accent-active: linear-gradient(135deg, #f26b5b 0%, #f26b5b 50%, #ff8f80);
+
+    // Gauges and progress bars: sea blue, so coral stays for actions and doesn't read as a warning
+    --dk-color-meter: #3a6db0;
 
     --dk-color-success: #4caf50;
-    --dk-color-warning: #eab308;                        // yellow, apart from the orange accent
-    --dk-color-danger: #dc3545;
+    --dk-color-warning: #eab308;                        // yellow, apart from the coral accent
+    --dk-color-danger: #c8102e;                         // crimson, cooler than the coral accent
     --dk-color-maintenance: #1747f5;
     --dk-color-connection-lost: crimson;
 
@@ -75,21 +88,21 @@
     // Shapes tell them apart as well (components/ui/DkStatus.vue), so they're never colour alone
     --dk-color-status-active: #1a7f37;
     --dk-color-status-warning: #8a6a00;
-    --dk-color-status-exited: #cf222e;
+    --dk-color-status-exited: #c8102e;
     --dk-color-status-inactive: #6e7781;
 
     // ---------------------------------------------------------------
     // Colour: components
     // ---------------------------------------------------------------
-    --dk-color-btn-neutral: #f5f5f5;
-    --dk-color-btn-neutral-hover: #ededed;
-    --dk-color-btn-neutral-text: var(--bs-body-color);
+    --dk-color-btn-neutral: #e3e9f1;
+    --dk-color-btn-neutral-hover: #d6dfea;
+    --dk-color-btn-neutral-text: var(--dk-color-text-strong);
 
     // Code editors
-    --dk-color-code-bg: #f6f8fa;
-    --dk-color-code-bg-raised: #eef1f4;                 // code editor inside settings pages
-    --dk-color-code-text: #24292f;
-    --dk-color-code-selection: rgba(9, 105, 218, 0.18);
+    --dk-color-code-bg: #f5f8fb;
+    --dk-color-code-bg-raised: #edf2f7;                 // code editor inside settings pages
+    --dk-color-code-text: #25324a;
+    --dk-color-code-selection: rgba(242, 107, 91, 0.2);
 
     // Editor syntax colours, used by editorTheme.ts
     --dk-code-fg: #24292f;
@@ -135,20 +148,20 @@
     --dk-chart-7: #6a4ce2;
     --dk-chart-8: #ec4647;
 
-    --dk-color-scrollbar: #ccc;
+    --dk-color-scrollbar: #c9d4e2;
     --dk-color-editable-bg: rgba(239, 239, 239, 0.7);
     --dk-color-editable-bg-hover: rgba(239, 239, 239, 0.8);
     --dk-color-editable-bg-focus: rgba(245, 245, 245, 0.9);
 
     // <meta name="theme-color">, read by mixins/theme.ts
-    --dk-theme-color: #ffffff;
+    --dk-theme-color: #eef2f7;
 
     // ---------------------------------------------------------------
     // Shadows
     // ---------------------------------------------------------------
-    --dk-shadow-card: 0 15px 70px rgba(0, 0, 0, 0.1);
-    --dk-shadow-overlay: 0 15px 70px rgba(0, 0, 0, 0.1);   // modals, popovers
-    --dk-shadow-nav: 0 15px 47px 0 rgba(0, 0, 0, 0.05), 0 5px 14px 0 rgba(0, 0, 0, 0.05);
+    --dk-shadow-card: 0 6px 24px rgba(14, 25, 40, 0.06);
+    --dk-shadow-overlay: 0 15px 60px rgba(14, 25, 40, 0.16);   // modals, popovers
+    --dk-shadow-nav: 0 15px 47px 0 rgba(14, 25, 40, 0.05), 0 5px 14px 0 rgba(14, 25, 40, 0.05);
 
     // ---------------------------------------------------------------
     // Shape & spacing (theme-independent)
@@ -202,48 +215,56 @@
 }
 
 .dark {
-    --dk-color-bg: #090c10;
-    --dk-color-surface: #0d1117;
-    --dk-color-surface-sunken: #070a10;
-    --dk-color-surface-header: #161b22;
-    --dk-color-surface-disabled: #232f3b;
-    --dk-color-surface-readonly: #232f3b;
-    --dk-color-surface-translucent: rgba(22, 27, 34, 0.9);
+    --dk-color-bg: #08101c;
+    --dk-color-surface: #0e1928;
+    --dk-color-surface-sunken: #070d17;
+    --dk-color-surface-header: #132238;
+    --dk-color-surface-disabled: #1a2a42;
+    --dk-color-surface-readonly: #1a2a42;
+    --dk-color-surface-translucent: rgba(19, 34, 56, 0.9);
 
-    --dk-color-hover: #070a10;
-    --dk-color-selected: #070a10;
-    --dk-color-menu-active: #161b22;
+    --dk-color-hover: #122036;
+    --dk-color-selected: #122036;
+    --dk-color-menu-active: #162a45;
 
-    --dk-color-border: #1d2634;
-    --dk-color-border-strong: #1d2634;
-    --dk-color-input-border: #30363d;
-    --dk-color-placeholder: #7d8590;
+    --dk-color-rail-bg: #0c1626;
+    --dk-color-rail-border: #1c2c44;
+
+    --dk-color-border: #1c2c44;
+    --dk-color-border-strong: #1c2c44;
+    --dk-color-input-border: #2a3d58;
+    --dk-color-placeholder: #7b8aa0;
     --dk-color-header-border: transparent;
     --dk-border-width-header: 0;
-    --dk-color-modal-border: #0d1117;
+    --dk-color-modal-border: #0e1928;
 
-    --dk-color-text: #b1b8c0;
-    --dk-color-text-rgb: 177, 184, 192;
-    --dk-color-text-strong: #f0f6fc;
+    --dk-color-text: #b3bfd0;
+    --dk-color-text-rgb: 179, 191, 208;
+    --dk-color-text-strong: #eef4fc;
+    --dk-color-text-muted: #8796ad;
+    --dk-color-text-subtle: #7b8aa0;
+    --dk-color-text-faint: #44546d;
     --dk-color-icon-action: rgba(255, 255, 255, 0.3);
-    --dk-color-text-code: #b1b8c0;
-    --dk-color-accent-text: var(--dk-color-accent);
+    --dk-color-text-code: #b3bfd0;
+    --dk-color-accent-text: #ff8a7c;
+    --dk-color-meter: #5b8fd6;
+    --dk-color-danger: #f7506d;
 
     --dk-color-status-active: #3fb950;
     --dk-color-status-warning: #e3b341;
-    --dk-color-status-exited: #f85149;
-    --dk-color-status-inactive: #8b949e;
+    --dk-color-status-exited: #f7506d;
+    --dk-color-status-inactive: #8796ad;
 
-    --dk-color-btn-neutral: #161b22;
-    --dk-color-btn-neutral-hover: #101419;
-    --dk-color-btn-neutral-text: #b1b8c0;
+    --dk-color-btn-neutral: #132238;
+    --dk-color-btn-neutral-hover: #0f1c2f;
+    --dk-color-btn-neutral-text: #b3bfd0;
 
-    --dk-color-scrollbar: #1d2634;
+    --dk-color-scrollbar: #1c2c44;
 
-    --dk-color-code-bg: #0d1117;
-    --dk-color-code-bg-raised: #2c2f38;
-    --dk-color-code-text: #b1b8c0;
-    --dk-color-code-selection: rgba(245, 158, 59, 0.24);
+    --dk-color-code-bg: #0a1322;
+    --dk-color-code-bg-raised: #1a2a42;
+    --dk-color-code-text: #b3bfd0;
+    --dk-color-code-selection: rgba(242, 107, 91, 0.24);
 
     // Dracula
     --dk-code-fg: #f8f8f2;
@@ -293,7 +314,7 @@
     --dk-color-editable-bg-hover: transparent;
     --dk-color-editable-bg-focus: transparent;
 
-    --dk-theme-color: #161b22;
+    --dk-theme-color: #08101c;
 
     --dk-shadow-overlay: 0 15px 70px rgb(0 0 0);
 }
@@ -306,6 +327,19 @@
  * (body, links, nav links, borders) follow the theme without one-off
  * `.dark` overrides. Light mode keeps Bootstrap's defaults untouched.
  */
+:root,
+.light {
+    --bs-body-bg: var(--dk-color-bg);
+    --bs-body-color: var(--dk-color-text);
+    --bs-border-color: var(--dk-color-border);
+    --bs-secondary-bg: var(--dk-color-surface-disabled);
+    // Links are plain text-coloured, as in dark mode
+    --bs-link-color: var(--dk-color-text-strong);
+    --bs-link-color-rgb: 14, 25, 40;
+    --bs-link-hover-color: var(--dk-color-text-strong);
+    --bs-link-hover-color-rgb: 14, 25, 40;
+}
+
 .dark {
     --bs-body-bg: var(--dk-color-bg);
     --bs-body-color: var(--dk-color-text);

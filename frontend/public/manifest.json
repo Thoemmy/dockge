@@ -2,7 +2,8 @@
     "name": "Kontama",
     "short_name": "Kontama",
     "start_url": "/",
-    "background_color": "#fff",
+    "background_color": "#08101c",
+    "theme_color": "#08101c",
     "display": "standalone",
     "icons": [
         {

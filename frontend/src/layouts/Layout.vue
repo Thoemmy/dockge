@@ -233,12 +233,8 @@ $rail-width: 64px;
     gap: var(--dk-space-2);
     width: $rail-width;
     padding: var(--dk-space-3) 0;
-    border-right: 1px solid var(--dk-color-border);
-    background-color: var(--dk-color-surface-header);
-
-    .light & {
-        background-color: var(--dk-color-surface);
-    }
+    border-right: 1px solid var(--dk-color-rail-border);
+    background-color: var(--dk-color-rail-bg);
 }
 
 .rail__logo {
@@ -257,17 +253,17 @@ $rail-width: 64px;
     width: 40px;
     height: 40px;
     border-radius: var(--dk-radius-sm);
-    color: var(--dk-color-text-muted);
+    color: var(--dk-color-rail-icon);
     font-size: 18px;
     transition: background-color var(--dk-duration-fast), color var(--dk-duration-fast);
 
     &:hover {
-        background-color: var(--dk-color-hover);
-        color: var(--dk-color-text-strong);
+        background-color: var(--dk-color-rail-hover);
+        color: var(--dk-color-rail-icon-strong);
     }
 
     &.active {
-        background-color: var(--dk-color-selected);
+        background-color: var(--dk-color-rail-active);
         color: var(--dk-color-accent);
     }
 }
@@ -282,10 +278,10 @@ $rail-width: 64px;
     justify-content: center;
     width: 32px;
     height: 32px;
-    border: 1px solid var(--dk-color-border-strong);
+    border: 1px solid #2a3d58;
     border-radius: 50%;
-    background-color: var(--dk-color-surface-sunken);
-    color: var(--dk-color-text-strong);
+    background-color: var(--dk-color-rail-hover);
+    color: var(--dk-color-rail-icon-strong);
     font-size: var(--dk-font-size-sm);
     font-weight: 600;
 
