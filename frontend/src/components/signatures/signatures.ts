@@ -80,14 +80,20 @@ export interface SignatureCheckStatus {
 /** Issuer of GitHub Actions' OIDC tokens */
 export const GITHUB_ISSUER = "https://token.actions.githubusercontent.com";
 
+/** What the badge shows: the status, or one of the cases signatureKey() tells apart */
+export type SignatureKey = SignatureStatus | "rule" | "attested";
+
 /** How a status looks: icon and tone */
-export const SIGNATURE_LOOK: Record<SignatureStatus | "rule" | "checking", { icon: string; tone: "good" | "info" | "bad" | "warn" | "muted" }> = {
+export const SIGNATURE_LOOK: Record<SignatureKey | "checking", { icon: string; tone: "good" | "info" | "bad" | "warn" | "muted" }> = {
     verified: { icon: "check-circle",
         tone: "good" },
     signed: { icon: "certificate",
         tone: "info" },
     invalid: { icon: "times-circle",
         tone: "bad" },
+    // Not signed, but a verified build provenance from the rule's signer
+    attested: { icon: "shield-halved",
+        tone: "good" },
     // Not signed although a rule expects a signature
     rule: { icon: "times-circle",
         tone: "bad" },
@@ -102,13 +108,23 @@ export const SIGNATURE_LOOK: Record<SignatureStatus | "rule" | "checking", { ico
 };
 
 /**
- * The key of a signature's look and label: unsigned images a rule expects
- * to be signed are shown as a problem
+ * The key of a signature's look and label. An unsigned image a rule expects to
+ * be signed is a problem, unless it carries a build provenance verified with
+ * that rule's signer: that proves where the image was built as firmly as a
+ * keyless signature would, so it is shown as attested.
  * @param sig Signature
+ * @param raw The signature alone, without counting the provenance ("unsigned" then)
  * @returns Key of SIGNATURE_LOOK and of the sigStatus_ strings
  */
-export function signatureKey(sig: ImageSignature): SignatureStatus | "rule" {
-    return sig.status === "unsigned" && sig.rule ? "rule" : sig.status;
+export function signatureKey(sig: ImageSignature, raw = false): SignatureKey {
+    if (sig.status !== "unsigned" || !sig.rule) {
+        return sig.status;
+    }
+    if (sig.provenance?.status === "verified") {
+        // Alone, the missing signature is no problem then: shown plainly
+        return raw ? "unsigned" : "attested";
+    }
+    return "rule";
 }
 
 /**

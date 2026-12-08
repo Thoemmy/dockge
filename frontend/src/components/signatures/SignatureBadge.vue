@@ -21,10 +21,12 @@ const props = defineProps<{
     checking?: boolean;
     /** Only the icon, the words in the tooltip */
     iconOnly?: boolean;
+    /** The signature alone: an attested image shows as not signed */
+    raw?: boolean;
 }>();
 
 const { t } = useI18n();
-const key = computed(() => props.signature ? signatureKey(props.signature) : "unsigned");
+const key = computed(() => props.signature ? signatureKey(props.signature, props.raw) : "unsigned");
 const look = computed(() => SIGNATURE_LOOK[key.value]);
 
 /** Who signed, or why not, for the tooltip */
@@ -38,7 +40,11 @@ const detail = computed(() => {
             case "verified": return sig.signer === "key" ? t("sigByKey", [ sig.rule ]) : t("sigBy", [ sig.signer ]);
             case "signed": return t("sigNoRule");
             case "invalid": return t("sigInvalidBecause", [ sig.message ]);
-            case "unsigned": return sig.rule ? t("sigRuleExpects", [ sig.rule ]) : t("sigUnsignedHint");
+            case "unsigned":
+                if (key.value === "attested") {
+                    return t("sigAttestedHint");
+                }
+                return sig.rule ? t("sigRuleExpects", [ sig.rule ]) : t("sigUnsignedHint");
             case "local": return t("sigLocalHint");
             default: return sig.message;
         }

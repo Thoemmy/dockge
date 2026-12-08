@@ -10,6 +10,7 @@ const S = process.env.E2E_WORK;
 const BASE = "http://localhost:5001";
 const CALLS = path.join(S, "cosign-calls.log");
 const UNSIGNED = path.join(S, "registry-unsigned");
+const NOSIG = path.join(S, "registry-nosig");
 const GOOD_KEY = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGOODKEYabcdef0123456789+/==\n-----END PUBLIC KEY-----";
 const BAD_KEY = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEotherkeyabcdef0123456789+/==\n-----END PUBLIC KEY-----";
 const GH = "https://token.actions.githubusercontent.com";
@@ -75,6 +76,24 @@ const GH = "https://token.actions.githubusercontent.com";
     && pv.ref === "refs/heads/main" && pv.commit === "0123456789abcdef0123456789abcdef01234567" && pv.runUrl.includes("/actions/runs/123"), pv);
   const att = attestCalls().at(-1) ?? "";
   check("verify-attestation: SLSA type, bundles, same identity", att.includes("--type slsaprovenance1") && att.includes("--new-bundle-format=true") && att.includes("--certificate-identity-regexp ^https://github.com/nginx/"), att);
+
+  // No signature, but a provenance verified with the rule's signer: attested
+  fs.writeFileSync(NOSIG, "");
+  await checkNow(p, [ NGINX ]);
+  s = await sigs(p);
+  check("provenance only: not signed, provenance verified", s[NGINX].status === "unsigned" && s[NGINX].rule === "localhost:5055/nginx" && s[NGINX].provenance?.status === "verified", s[NGINX]);
+  await p.goto(BASE + "/images"); await p.waitForSelector(".images-table"); await p.waitForTimeout(800);
+  const attRow = await p.locator(".images-table tbody tr:has-text('localhost:5055/nginx') .images-table__sig").first().innerText();
+  await p.locator(".images-table tbody tr:has-text('localhost:5055/nginx')").first().screenshot({ path: S + "/signatures-attested-row.png" });
+  check("images: provenance only shows as attested", attRow.includes("Attested") && !attRow.includes("Not signed"), attRow);
+  await p.locator(".images-table tbody tr:has-text('localhost:5055/nginx') .images-table__sig-link").first().click(); await p.waitForSelector(".image-sig", { timeout: 10000 }); await p.waitForTimeout(400);
+  check("image page: header says attested", (await p.innerText(".image-page__sig")).includes("Attested"), await p.innerText(".image-page__sig"));
+  const attPanel = await p.innerText(".image-sig");
+  await p.screenshot({ path: S + "/signatures-attested-page.png", fullPage: true });
+  check("image page: the signature itself stays not signed, explained", attPanel.includes("Not signed") && attPanel.includes("counts as attested"), attPanel);
+  fs.rmSync(NOSIG);
+  await checkNow(p, [ NGINX ]);
+  check("signature back: verified again", (await sigs(p))[NGINX].status === "verified");
 
   // ... and one that doesn't
   await agent(p, "saveSignatureRule", { ...nginxRule, identity: "^https://github.com/someone-else/" });

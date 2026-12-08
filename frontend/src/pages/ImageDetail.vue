@@ -105,7 +105,7 @@
                         <div class="image-facts__wide">
                             <dt>{{ $t("sigState") }}</dt>
                             <dd class="image-sig__state">
-                                <SignatureBadge :signature="signature" :checking="sigChecking" />
+                                <SignatureBadge :signature="signature" :checking="sigChecking" raw />
                                 <span class="image-sig__explain">{{ sigExplain }}</span>
                             </dd>
                         </div>
@@ -335,7 +335,7 @@ import VulnBadges from "../components/scans/VulnBadges.vue";
 import SignatureBadge from "../components/signatures/SignatureBadge.vue";
 import UpdateCell from "../components/images/UpdateCell.vue";
 import type { ImageSignature, SignatureCheckStatus } from "../components/signatures/signatures";
-import { commitUrl, safeUrl } from "../components/signatures/signatures";
+import { commitUrl, safeUrl, signatureKey } from "../components/signatures/signatures";
 import ScanFindings from "../components/scans/ScanFindings.vue";
 import ScanPackages from "../components/scans/ScanPackages.vue";
 import SbomMenu from "../components/scans/SbomMenu.vue";
@@ -479,7 +479,11 @@ const sigExplain = computed(() => {
         case "verified": return t("sigExplain_verified");
         case "signed": return t("sigExplain_signed");
         case "invalid": return t("sigExplain_invalid");
-        case "unsigned": return sig.rule ? t("sigExplain_rule") : t("sigExplain_unsigned");
+        case "unsigned":
+            if (signatureKey(sig) === "attested") {
+                return t("sigExplain_attested");
+            }
+            return sig.rule ? t("sigExplain_rule") : t("sigExplain_unsigned");
         case "local": return t("sigExplain_local");
         default: return t("sigExplain_error");
     }
