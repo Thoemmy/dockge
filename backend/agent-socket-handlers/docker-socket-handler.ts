@@ -9,6 +9,7 @@ import { VulnScanner } from "../scans";
 import { SignatureChecker } from "../signatures";
 import { ImageUpdateChecker } from "../image-updates";
 import { enforceStack } from "../enforcement";
+import { forgetHints, hiddenHints, setHintHidden } from "../compose-hints";
 
 /**
  * The last arguments of an event: an optional options object, then the callback
@@ -68,6 +69,31 @@ export class DockerSocketHandler extends AgentSocketHandler {
             }
         });
 
+        // Compose hints hidden for a stack (compose-hints.ts)
+        agentSocket.on("composeHintsHidden", async (name : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    hidden: await hiddenHints(name),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        agentSocket.on("setComposeHintHidden", async (name : unknown, id : unknown, hidden : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    hidden: await setHintHidden(name, id, hidden),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
         agentSocket.on("deleteStack", async (name : unknown, callback) => {
             try {
                 checkLogin(socket);
@@ -85,6 +111,7 @@ export class DockerSocketHandler extends AgentSocketHandler {
                 }
 
                 server.sendStackList();
+                await forgetHints(name).catch(() => {});
                 await recordUserActivity(socket, name, "delete");
                 callbackResult({
                     ok: true,

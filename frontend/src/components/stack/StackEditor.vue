@@ -22,6 +22,8 @@
             </div>
         </div>
 
+        <ComposeHints @select="selectService" />
+
         <EditorDiff v-if="currentView === 'diff'" />
 
         <div v-else class="stack-editor__grid">
@@ -55,6 +57,7 @@
  */
 import { computed, getCurrentInstance, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ComposeHints from "./ComposeHints.vue";
 import EditorDiff from "./EditorDiff.vue";
 import EditorFile from "./EditorFile.vue";
 import EditorNav from "./EditorNav.vue";
@@ -150,6 +153,17 @@ const inspectorTitle = computed(() => {
             return t("service");
     }
 });
+
+/**
+ * Show a service, from a compose hint: its form, or the YAML beside it
+ * @param name Service
+ */
+function selectService(name: string) {
+    selected.value = `service:${name}`;
+    if (currentView.value === "diff" || currentView.value === "yaml") {
+        setView(isMobile.value ? "form" : "split");
+    }
+}
 
 /**
  * Remove a service from the compose file and select the next one
