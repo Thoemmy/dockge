@@ -6,6 +6,7 @@ import { createVolume, listVolumes, removeVolume, removeVolumes, volumeDetail, v
 import { deleteVolumePath, listVolumeFiles, makeVolumeFolder, readVolumeFile, renameVolumePath, volumePath, writeVolumeFile } from "../volume-files";
 import { backupFileFor, backupVolume, checkVolumeName, deleteBackup, listBackups, restoreVolume } from "../volume-backups";
 import { createTicket } from "../backup-transfer";
+import { backupOverview, testRestore } from "../backup-overview";
 
 /** The Volumes page and volume backups, per host (each agent answers for its own) */
 export class VolumeSocketHandler extends AgentSocketHandler {
@@ -172,6 +173,33 @@ export class VolumeSocketHandler extends AgentSocketHandler {
                 await deleteBackup(server, name, id);
                 callbackResult({
                     ok: true,
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Every backup of this host, for the Backups page
+        agentSocket.on("backupOverview", async (callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    ...await backupOverview(server),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Unpack a backup into a throwaway volume and check it; answers when done
+        agentSocket.on("testBackupRestore", async (name : unknown, id : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                const test = await testRestore(server, name, id);
+                callbackResult({
+                    ok: true,
+                    test,
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

@@ -91,6 +91,8 @@ interface RunOptions {
     output?: Writable;
     /** Most bytes of stdout to collect */
     maxOutput?: number;
+    /** Killed after this long; one minute by default */
+    timeoutMs?: number;
 }
 
 interface RunResult {
@@ -125,7 +127,7 @@ export function runInVolume(volume: string, script: string, args: string[], opti
         const max = options.maxOutput ?? 16 * 1024 * 1024;
         let stdout = "";
         let stderr = "";
-        const timer = setTimeout(() => child.kill("SIGKILL"), TIMEOUT);
+        const timer = setTimeout(() => child.kill("SIGKILL"), options.timeoutMs ?? TIMEOUT);
         if (options.output) {
             out.pipe(options.output, { end: false });
         } else {

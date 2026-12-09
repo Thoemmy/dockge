@@ -161,6 +161,7 @@ function gotoCommands(): PaletteCommand[] {
         page("images", t("images"), "/images", "cubes", "docker image prune clean disk space"),
         page("volumes", t("volumes"), "/volumes", "hard-drive", "storage volume backup restore disk mount bind folder"),
         page("networks", t("networks"), "/networks", "network-wired", "network subnet bridge ip prune"),
+        page("backups", t("backups"), "/backups", "box-archive", "backup restore test retention volume space sicherung"),
         page("securityPage", t("Security"), "/security", "shield-halved", "vulnerability cve kev epss exploit trivy scan overview"),
         page("logs", t("logsTitle"), "/logs", "list", "logs activity history protokoll aktivität"),
         page("audit-log", t("auditLog"), "/logs/audit", "list", "audit log sign in login security who changed"),

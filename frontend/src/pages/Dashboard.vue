@@ -143,6 +143,7 @@ export default {
                 "/images": "images",
                 "/volumes": "volumes",
                 "/networks": "networks",
+                "/backups": "backups",
                 "/security": "Security",
             };
             const page = Object.keys(titles).find(prefix => path.startsWith(prefix));

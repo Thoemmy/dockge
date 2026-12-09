@@ -51,6 +51,20 @@ export interface VolumeBackup {
     stack?: string;
     /** Uploaded: the file's name on the uploader's computer */
     fileName?: string;
+    /** The last restore test */
+    test?: BackupTest;
+}
+
+/** A restore test: the backup unpacked into a throwaway volume and compared (backend/backup-overview.ts) */
+export interface BackupTest {
+    at: string;
+    ok: boolean;
+    files: number;
+    bytes: number;
+    expectedFiles: number;
+    expectedBytes: number;
+    sizeChecked: boolean;
+    error?: string;
 }
 
 /**
