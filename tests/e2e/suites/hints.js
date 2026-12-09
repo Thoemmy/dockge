@@ -42,7 +42,13 @@ const BASE = "http://localhost:5001";
   const ids = async () => p.locator(".compose-hints__list:not(.compose-hints__list--hidden) .compose-hint").evaluateAll(xs => xs.map(x => x.dataset.hint));
   let list = await ids();
   check("hints for demo: ports, restart, healthcheck, memory", list.join() === "ports:web:8080,restart:web,healthcheck:web,memory:web", list);
-  check("open by default, with count", await p.getAttribute("#compose-hints-toggle", "aria-expanded") === "true" && /4 hints/.test(await p.innerText(".compose-hints__head")));
+  check("open by default, with count", await p.getAttribute("#compose-hints-toggle", "aria-expanded") === "true" && /4/.test(await p.innerText("#compose-hints-tab-open")));
+  check("at the bottom of the compose file, above its status bar", await p.evaluate(() => {
+    const panel = document.querySelector(".editor-file .compose-hints"); const status = document.querySelector(".editor-file__status");
+    return !!panel && panel.nextElementSibling === status;
+  }));
+  check("status bar chip", /4 hints/.test(await p.innerText("#compose-hints-chip")));
+  check("count in the service list", (await p.innerText(".editor-nav__item:has-text('web') .editor-nav__hints")).trim().startsWith("4"));
   const portText = await p.innerText(".compose-hint[data-hint='ports:web:8080']");
   check("hint text with service, value and fix", /web/.test(portText) && /publishes port 8080 on all interfaces/.test(portText) && /127\.0\.0\.1/.test(portText), portText);
   check("deploy not blocked", await p.locator(".stack-toolbar .btn:has-text('Save & deploy')").isEnabled());
@@ -57,24 +63,24 @@ const BASE = "http://localhost:5001";
   await p.fill("#image-web", "nginx:1.27-alpine"); await p.waitForTimeout(400);
   check("pinned version: no latest hint", !(await ids()).includes("latest:web"));
   await p.click(".segmented__item >> text=Unless Stopped"); await p.waitForTimeout(400);
-  check("restart policy set: hint gone", !(await ids()).includes("restart:web") && /3 hints/.test(await p.innerText(".compose-hints__head")));
+  check("restart policy set: hint gone", !(await ids()).includes("restart:web") && /3 hints/.test(await p.innerText("#compose-hints-chip")));
 
   // Hide one: kept on the host, compose.yaml unchanged
   await p.click(".compose-hint[data-hint='memory:web'] .compose-hint__hide");
   await p.waitForFunction(() => !document.querySelector(".compose-hints__list:not(.compose-hints__list--hidden) .compose-hint[data-hint='memory:web']"), null, { timeout: 5000 });
-  check("hidden: count and note", /2 hints/.test(await p.innerText(".compose-hints__head")) && /1 hidden/.test(await p.innerText(".compose-hints__head")));
+  check("hidden: count and tab", /2 hints/.test(await p.innerText("#compose-hints-chip")) && /Hidden\s*1/i.test(await p.innerText("#compose-hints-tab-hidden")));
   r = await agent("composeHintsHidden", "demo");
   check("host remembers it", r.ok && r.hidden.join() === "memory:web", r);
   await p.click(".stack-toolbar >> text=Discard"); await p.waitForTimeout(1000);
   check("compose.yaml unchanged", fs.readFileSync(composeFile, "utf-8") === composeBefore);
   await openEditor();
-  check("still hidden after reload", !(await ids()).includes("memory:web") && /1 hidden/.test(await p.innerText(".compose-hints__head")));
-  await p.click("#compose-hints-show-hidden");
+  check("still hidden after reload", !(await ids()).includes("memory:web") && /1/.test(await p.innerText("#compose-hints-tab-hidden")));
+  await p.click("#compose-hints-tab-hidden");
   await p.waitForSelector(".compose-hint--hidden[data-hint='memory:web']");
   await p.click(".compose-hint--hidden[data-hint='memory:web'] .compose-hint__unhide");
   await p.waitForFunction(() => !!document.querySelector(".compose-hints__list:not(.compose-hints__list--hidden) .compose-hint[data-hint='memory:web']"), null, { timeout: 5000 });
   r = await agent("composeHintsHidden", "demo");
-  check("shown again", r.ok && r.hidden.length === 0, r);
+  check("shown again", r.ok && r.hidden.length === 0 && !(await p.isVisible("#compose-hints-tab-hidden")), r);
 
   // The service name leads to the service, also from the YAML view
   await p.click(".view-switch__item >> text=YAML"); await p.waitForTimeout(300);
@@ -84,17 +90,26 @@ const BASE = "http://localhost:5001";
 
   // Collapse, remembered
   await p.click("#compose-hints-toggle");
-  check("collapsed", await p.getAttribute("#compose-hints-toggle", "aria-expanded") === "false" && !(await p.isVisible("#compose-hints-list")));
+  check("collapsed", await p.getAttribute("#compose-hints-toggle", "aria-expanded") === "false" && !(await p.isVisible("#compose-hints-list")) && await p.isVisible("#compose-hints-tab-open"));
+  await p.click("#compose-hints-chip");
+  check("chip opens it", await p.isVisible("#compose-hints-list"));
+  await p.click("#compose-hints-chip");
+  check("chip closes it", !(await p.isVisible("#compose-hints-list")));
   await p.click(".stack-toolbar >> text=Discard"); await p.waitForTimeout(800);
   await openEditor();
   check("collapse remembered", await p.getAttribute("#compose-hints-toggle", "aria-expanded") === "false");
   await p.click("#compose-hints-toggle");
 
+  // Form view: the hints sit at the bottom of the form
+  await p.click(".view-switch__item >> text=Form"); await p.waitForTimeout(300);
+  check("form view: hints under the form", await p.locator(".stack-editor__inspector .compose-hints .compose-hint").count() === 4 && await p.locator(".editor-file").count() === 0);
+  await p.click(".view-switch__item >> text=Split");
+
   // German
   await p.evaluate(() => localStorage.setItem("locale", "de"));
   await openEditor("Bearbeiten");
-  const de = await p.innerText(".compose-hints");
-  check("German", /4 Hinweise/.test(de) && /veröffentlicht Port 8080 auf allen Schnittstellen/.test(de) && /keine Neustart-Regel/.test(de) && /Ausblenden/.test(de), de.slice(0, 300));
+  const de = await p.innerText(".compose-hints") + await p.innerText("#compose-hints-chip");
+  check("German", /4 Hinweise/.test(de) && /Nichts davon blockiert das Deploy/.test(de) && /veröffentlicht Port 8080 auf allen Schnittstellen/.test(de) && /keine Neustart-Regel/.test(de) && /Ausblenden/.test(de), de.slice(0, 300));
   await p.evaluate(() => localStorage.setItem("locale", "en"));
   await p.click(".stack-toolbar >> text=Verwerfen").catch(() => {}); await p.waitForTimeout(800);
 

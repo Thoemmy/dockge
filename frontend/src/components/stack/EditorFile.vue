@@ -52,12 +52,28 @@
             </span>
         </div>
 
+        <ComposeHints v-if="file === 'compose'" />
+
         <footer class="editor-file__status">
             <span>{{ file === "compose" ? composeName : ".env" }}</span>
             <span v-if="file === 'compose'" :class="errors.length > 0 ? 'editor-file__bad' : 'editor-file__ok'">
                 <font-awesome-icon :icon="errors.length > 0 ? 'circle-exclamation' : 'check'" aria-hidden="true" />
                 {{ errors.length > 0 ? $tc("errorCount", errors.length, [ errors.length ]) : $t("noErrors") }}
             </span>
+            <button
+                v-if="file === 'compose' && hints && hints.hints.value.length > 0"
+                id="compose-hints-chip"
+                type="button"
+                class="editor-file__hints"
+                :class="{ 'editor-file__hints--none': hints.shown.value.length === 0 }"
+                :aria-expanded="hints.open.value ? 'true' : 'false'"
+                aria-controls="compose-hints-list"
+                :title="$t('composeHintsChipTitle')"
+                @click="hints.open.value && hints.tab.value === 'open' ? hints.setOpen(false) : hints.showTab('open')"
+            >
+                <font-awesome-icon icon="circle-info" aria-hidden="true" />
+                {{ $tc("composeHintsCount", hints.shown.value.length, [ hints.shown.value.length ]) }}
+            </button>
             <span class="ms-auto">{{ $t("lnCol", [ cursor[file].line, cursor[file].col ]) }}</span>
         </footer>
     </section>
@@ -80,6 +96,8 @@ import { linter, lintGutter } from "@codemirror/lint";
 import type { Diagnostic } from "@codemirror/lint";
 import { parseDocument } from "yaml";
 import { editorTheme } from "../../editorTheme";
+import ComposeHints from "./ComposeHints.vue";
+import { useHintState } from "./composeHintsState";
 import { useStackContext } from "./context";
 
 type FileName = "compose" | "env";
@@ -93,6 +111,7 @@ const emit = defineEmits<{
 }>();
 
 const ctx = useStackContext();
+const hints = useHintState();
 
 const composeName = computed(() => ctx.stack.composeFileName || "compose.yaml");
 
@@ -294,6 +313,26 @@ const extensionsEnv = [
     color: var(--dk-color-text-muted);
     font-family: var(--dk-font-mono);
     font-size: var(--dk-font-size-xs);
+}
+
+.editor-file__hints {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dk-space-1);
+    padding: 0 var(--dk-space-1);
+    border: 0;
+    border-radius: var(--dk-radius-xs);
+    background: none;
+    color: var(--dk-color-status-warning);
+    font: inherit;
+
+    &:hover {
+        background: var(--dk-color-surface-sunken);
+    }
+}
+
+.editor-file__hints--none {
+    color: var(--dk-color-text-muted);
 }
 
 .editor-file__ok svg {

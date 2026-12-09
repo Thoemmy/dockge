@@ -22,8 +22,6 @@
             </div>
         </div>
 
-        <ComposeHints @select="selectService" />
-
         <EditorDiff v-if="currentView === 'diff'" />
 
         <div v-else class="stack-editor__grid">
@@ -43,6 +41,7 @@
                         <p v-else class="stack-editor__hint">{{ $t("selectServiceHint") }}</p>
                     </template>
                 </div>
+                <ComposeHints v-if="!showFile" class="stack-editor__hints" />
             </section>
         </div>
     </div>
@@ -55,7 +54,7 @@
  * Split, YAML only, Form only, or the unsaved changes as a diff; phones get
  * Form, YAML and Diff, one at a time.
  */
-import { computed, getCurrentInstance, ref, watch } from "vue";
+import { computed, getCurrentInstance, provide, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ComposeHints from "./ComposeHints.vue";
 import EditorDiff from "./EditorDiff.vue";
@@ -65,6 +64,7 @@ import ServiceInspector from "./ServiceInspector.vue";
 import StackExtraUrls from "./StackExtraUrls.vue";
 import StackGeneralForm from "./StackGeneralForm.vue";
 import StackNetworks from "./StackNetworks.vue";
+import { HINT_STATE, createHintState } from "./composeHintsState";
 import { useStackContext } from "./context";
 
 type View = "split" | "yaml" | "form" | "diff";
@@ -164,6 +164,9 @@ function selectService(name: string) {
         setView(isMobile.value ? "form" : "split");
     }
 }
+
+// The compose hints: at the bottom of the file, or of the form when the file is not shown
+provide(HINT_STATE, createHintState(ctx, root, selectService));
 
 /**
  * Remove a service from the compose file and select the next one
