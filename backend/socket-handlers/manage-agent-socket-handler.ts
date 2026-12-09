@@ -3,6 +3,7 @@ import { KontamaServer } from "../kontama-server";
 import { log } from "../log";
 import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { LooseObject } from "../../common/util-common";
+import { recordAudit } from "../audit";
 
 export class ManageAgentSocketHandler extends SocketHandler {
 
@@ -24,6 +25,12 @@ export class ManageAgentSocketHandler extends SocketHandler {
 
                 // connect to the agent
                 manager.connect(data.url, data.username, data.password);
+                recordAudit({ action: "agent_added",
+                    socket,
+                    ok: true,
+                    target: String(data.url),
+                    detail: { name: data.name ?? "",
+                        username: data.username ?? "" } });
 
                 // Refresh another sockets
                 // It is a bit difficult to control another browser sessions to connect/disconnect agents, so force them to refresh the page will be easier.
@@ -53,6 +60,10 @@ export class ManageAgentSocketHandler extends SocketHandler {
 
                 let manager = socket.instanceManager;
                 await manager.remove(url);
+                recordAudit({ action: "agent_removed",
+                    socket,
+                    ok: true,
+                    target: url });
 
                 server.disconnectAllSocketClients(undefined, socket.id);
                 manager.sendAgentList();
@@ -75,6 +86,11 @@ export class ManageAgentSocketHandler extends SocketHandler {
 
                 let manager = socket.instanceManager;
                 await manager.update(name, updatedName);
+                recordAudit({ action: "agent_updated",
+                    socket,
+                    ok: true,
+                    target: String(name),
+                    detail: { name: updatedName } });
 
                 server.disconnectAllSocketClients(undefined, socket.id);
                 manager.sendAgentList();

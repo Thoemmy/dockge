@@ -2,6 +2,7 @@ import { SocketHandler } from "../socket-handler.js";
 import { KontamaServer } from "../kontama-server";
 import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { addCatalog, buildTemplate, BuildInput, catalogState, listTemplates, removeCatalog, selectCatalog, templateDetail } from "../templates";
+import { recordAudit } from "../audit";
 
 /** App templates: the main Kontama loads the catalog, the stack is created on any host from the editor */
 export class TemplateSocketHandler extends SocketHandler {
@@ -50,11 +51,15 @@ export class TemplateSocketHandler extends SocketHandler {
         });
 
         // Catalogs: add (loads it once first), remove, switch
-        const catalogEvent = (event: string, run: (url: unknown) => Promise<void>) => {
+        const catalogEvent = (event: string, action: string, run: (url: unknown) => Promise<void>) => {
             socket.on(event, async (url : unknown, callback : unknown) => {
                 try {
                     checkLogin(socket);
                     await run(url);
+                    recordAudit({ action,
+                        socket,
+                        ok: true,
+                        target: typeof url === "string" ? url : "" });
                     callbackResult({
                         ok: true,
                         ...await catalogState(),
@@ -77,8 +82,8 @@ export class TemplateSocketHandler extends SocketHandler {
             }
         });
 
-        catalogEvent("addTemplateCatalog", url => addCatalog(server, url));
-        catalogEvent("removeTemplateCatalog", removeCatalog);
-        catalogEvent("selectTemplateCatalog", selectCatalog);
+        catalogEvent("addTemplateCatalog", "template_catalog_added", url => addCatalog(server, url));
+        catalogEvent("removeTemplateCatalog", "template_catalog_removed", removeCatalog);
+        catalogEvent("selectTemplateCatalog", "template_catalog_selected", selectCatalog);
     }
 }

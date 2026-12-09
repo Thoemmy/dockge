@@ -7,6 +7,7 @@ import { activityPage, activityQuery, getActivity } from "../activity";
 import { ImageUpdateChecker } from "../image-updates";
 import { getStackDetails, STATS_RANGES } from "../stack-details";
 import type { StatsRange } from "../stack-details";
+import { serverLogPage, serverLogQuery } from "../log";
 
 /** Data for the home dashboard, per host (each agent answers for its own) */
 export class DashboardSocketHandler extends AgentSocketHandler {
@@ -39,6 +40,17 @@ export class DashboardSocketHandler extends AgentSocketHandler {
         });
 
         // The activity page: a page of entries with filters, older than `before`
+        // Kontama's own log on this host (the logs page)
+        agentSocket.on("serverLogPage", async (query : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({ ok: true,
+                    ...serverLogPage(serverLogQuery(query)) }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
         agentSocket.on("activityPage", async (query : unknown, callback) => {
             try {
                 checkLogin(socket);

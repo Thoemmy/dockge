@@ -22,6 +22,7 @@ import { Settings } from "../settings";
 import { IMAGE_CHECK_HOURS, ImageUpdateChecker } from "../image-updates";
 import fs, { promises as fsAsync } from "fs";
 import path from "path";
+import { AUDIT_RETENTION_DAYS, auditPage, auditQuery, recordAudit } from "../audit";
 
 export class MainSocketHandler extends SocketHandler {
     create(socket : KontamaSocket, server : KontamaServer) {
@@ -47,6 +48,10 @@ export class MainSocketHandler extends SocketHandler {
                 await R.store(user);
 
                 server.needSetup = false;
+                recordAudit({ action: "setup",
+                    socket,
+                    username: String(username),
+                    ok: true });
 
                 callback({
                     ok: true,
@@ -140,6 +145,10 @@ export class MainSocketHandler extends SocketHandler {
             // Login Rate Limit
             if (!await loginRateLimiter.pass(callback)) {
                 log.info("auth", `Too many failed requests for user ${data.username}. IP=${clientIP}`);
+                recordAudit({ action: "login_blocked",
+                    socket,
+                    username: String(data.username ?? ""),
+                    ok: false });
                 return;
             }
 
@@ -150,6 +159,10 @@ export class MainSocketHandler extends SocketHandler {
                     server.afterLogin(socket, user);
 
                     log.info("auth", `Successfully logged in user ${data.username}. IP=${clientIP}`);
+                    recordAudit({ action: "login",
+                        socket,
+                        username: String(data.username),
+                        ok: true });
 
                     callback({
                         ok: true,
@@ -179,6 +192,11 @@ export class MainSocketHandler extends SocketHandler {
                         ]);
 
                         log.info("auth", `Successfully logged in user ${data.username}. IP=${clientIP}`);
+                        recordAudit({ action: "login",
+                            socket,
+                            username: String(data.username),
+                            ok: true,
+                            detail: "2FA" });
 
                         callback({
                             ok: true,
@@ -187,6 +205,10 @@ export class MainSocketHandler extends SocketHandler {
                     } else {
 
                         log.warn("auth", `Invalid token provided for user ${data.username}. IP=${clientIP}`);
+                        recordAudit({ action: "login_2fa_failed",
+                            socket,
+                            username: String(data.username),
+                            ok: false });
 
                         callback({
                             ok: false,
@@ -198,6 +220,10 @@ export class MainSocketHandler extends SocketHandler {
             } else {
 
                 log.warn("auth", `Incorrect username or password for user ${data.username}. IP=${clientIP}`);
+                recordAudit({ action: "login_failed",
+                    socket,
+                    username: typeof data.username === "string" ? data.username : "",
+                    ok: false });
 
                 callback({
                     ok: false,
@@ -225,6 +251,9 @@ export class MainSocketHandler extends SocketHandler {
                 await user.resetPassword(password.newPassword);
 
                 server.disconnectAllSocketClients(user.id, socket.id);
+                recordAudit({ action: "password_changed",
+                    socket,
+                    ok: true });
 
                 callback({
                     ok: true,
@@ -233,6 +262,10 @@ export class MainSocketHandler extends SocketHandler {
 
             } catch (e) {
                 if (e instanceof Error) {
+                    recordAudit({ action: "password_changed",
+                        socket,
+                        ok: false,
+                        detail: { error: e.message } });
                     callback({
                         ok: false,
                         msg: e.message,
@@ -277,11 +310,20 @@ export class MainSocketHandler extends SocketHandler {
                     primaryHostname: v => typeof v === "string" && v.length <= 255,
                     imageUpdateCheck: v => typeof v === "boolean",
                     imageUpdateHours: v => typeof v === "number" && IMAGE_CHECK_HOURS.includes(v),
+                    auditRetentionDays: v => typeof v === "number" && AUDIT_RETENTION_DAYS.includes(v),
                 };
                 if (typeof key !== "string" || !Object.hasOwn(valid, key) || !valid[key](value)) {
                     throw new ValidationError("Invalid setting");
                 }
-                await Settings.set(key, typeof value === "string" ? value.trim() : value as boolean | number, "general");
+                const before = await Settings.get(key);
+                const after = typeof value === "string" ? value.trim() : value as boolean | number;
+                await Settings.set(key, after, "general");
+                recordAudit({ action: "setting_changed",
+                    socket,
+                    ok: true,
+                    target: key,
+                    detail: { before: before ?? null,
+                        after } });
                 if (key === "imageUpdateCheck" || key === "imageUpdateHours") {
                     await ImageUpdateChecker.instance?.schedule();
                 }
@@ -307,6 +349,9 @@ export class MainSocketHandler extends SocketHandler {
                 if (!currentDisabledAuth && data.disableAuth) {
                     await doubleCheckPassword(socket, currentPassword);
                 }
+                const beforeSettings = await Settings.getSettings("general");
+                const globalEnvPath = path.join(server.stacksDir, "global.env");
+                const beforeEnv = fs.existsSync(globalEnvPath) ? fs.readFileSync(globalEnvPath, "utf-8") : "";
                 // Handle global.env
                 if (data.globalENV && data.globalENV != "# VARIABLE=value #comment") {
                     await fsAsync.writeFile(path.join(server.stacksDir, "global.env"), data.globalENV);
@@ -319,6 +364,26 @@ export class MainSocketHandler extends SocketHandler {
                 delete data.globalENV;
 
                 await Settings.setSettings("general", data);
+
+                // Which settings changed; global.env only as changed, its values may be secrets
+                const changes: Record<string, unknown> = {};
+                for (const [ key, value ] of Object.entries(data ?? {})) {
+                    if (JSON.stringify(beforeSettings[key] ?? null) !== JSON.stringify(value ?? null)) {
+                        changes[key] = { before: beforeSettings[key] ?? null,
+                            after: value ?? null };
+                    }
+                }
+                const afterEnv = fs.existsSync(globalEnvPath) ? fs.readFileSync(globalEnvPath, "utf-8") : "";
+                if (afterEnv !== beforeEnv) {
+                    changes.globalENV = "changed";
+                }
+                if (Object.keys(changes).length > 0) {
+                    recordAudit({ action: "settings_saved",
+                        socket,
+                        ok: true,
+                        target: Object.keys(changes).join(", "),
+                        detail: changes });
+                }
 
                 callback({
                     ok: true,
@@ -337,11 +402,25 @@ export class MainSocketHandler extends SocketHandler {
             }
         });
 
+        // The audit log of this host (the logs page)
+        socket.on("auditPage", async (query : unknown, callback : unknown) => {
+            try {
+                checkLogin(socket);
+                callbackResult({ ok: true,
+                    ...await auditPage(auditQuery(query)) }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
         // Disconnect all other socket clients of the user
         socket.on("disconnectOtherSocketClients", async () => {
             try {
                 checkLogin(socket);
                 server.disconnectAllSocketClients(socket.userID, socket.id);
+                recordAudit({ action: "sessions_signed_out",
+                    socket,
+                    ok: true });
             } catch (e) {
                 if (e instanceof Error) {
                     log.warn("disconnectOtherSocketClients", e.message);

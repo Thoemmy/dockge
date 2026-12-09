@@ -15,7 +15,7 @@ const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
 const ImageDetail = () => import("./pages/ImageDetail.vue");
 const SecurityPage = () => import("./pages/Security.vue");
-const ActivityPage = () => import("./pages/Activity.vue");
+const LogsPage = () => import("./pages/Logs.vue");
 const Volumes = () => import("./pages/Volumes.vue");
 const VolumeDetail = () => import("./pages/VolumeDetail.vue");
 const Networks = () => import("./pages/Networks.vue");
@@ -100,8 +100,14 @@ const routes = [
                         component: SecurityPage,
                     },
                     {
+                        path: "/logs/:tab(activity|audit|server)?",
+                        component: LogsPage,
+                    },
+                    {
+                        // The activity log's address before the logs page had tabs
                         path: "/activity",
-                        component: ActivityPage,
+                        redirect: to => ({ path: "/logs/activity",
+                            query: to.query }),
                     },
                     {
                         path: "/networks",
