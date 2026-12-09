@@ -3,7 +3,7 @@ import { KontamaServer } from "../kontama-server";
 import { callbackError, callbackResult, checkLogin, KontamaSocket, ValidationError } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { getHostOverview } from "../host-overview";
-import { getActivity } from "../activity";
+import { activityPage, activityQuery, getActivity } from "../activity";
 import { ImageUpdateChecker } from "../image-updates";
 import { getStackDetails, STATS_RANGES } from "../stack-details";
 import type { StatsRange } from "../stack-details";
@@ -32,6 +32,19 @@ export class DashboardSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     activity: await getActivity(typeof limit === "number" ? limit : 20),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // The activity page: a page of entries with filters, older than `before`
+        agentSocket.on("activityPage", async (query : unknown, callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    ...(await activityPage(activityQuery(query))),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

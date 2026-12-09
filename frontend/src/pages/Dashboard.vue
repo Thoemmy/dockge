@@ -131,6 +131,9 @@ export default {
                     { label: params.name },
                 ];
             }
+            if (path.startsWith("/activity")) {
+                return [{ label: this.$t("activityLog") }];
+            }
             const titles = {
                 "/images": "images",
                 "/volumes": "volumes",

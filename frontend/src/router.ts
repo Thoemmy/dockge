@@ -15,6 +15,7 @@ const Settings = () => import("./pages/Settings.vue");
 const Images = () => import("./pages/Images.vue");
 const ImageDetail = () => import("./pages/ImageDetail.vue");
 const SecurityPage = () => import("./pages/Security.vue");
+const ActivityPage = () => import("./pages/Activity.vue");
 const Volumes = () => import("./pages/Volumes.vue");
 const VolumeDetail = () => import("./pages/VolumeDetail.vue");
 const Networks = () => import("./pages/Networks.vue");
@@ -97,6 +98,10 @@ const routes = [
                     {
                         path: "/security",
                         component: SecurityPage,
+                    },
+                    {
+                        path: "/activity",
+                        component: ActivityPage,
                     },
                     {
                         path: "/networks",

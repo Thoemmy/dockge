@@ -1,16 +1,23 @@
 /**
- * Activity log of this host's stacks: what users did (deploy, restart, ...)
- * and stacks that stopped by themselves. Shown on the home dashboard; the
- * newest MAX_ENTRIES are kept.
+ * Activity log of this host: what users did (deploy, restart, ...), stacks
+ * that stopped by themselves, Git syncs, scheduled jobs and enforcement.
+ * Shown on the home dashboard and the activity page; the newest MAX_ENTRIES
+ * are kept.
  */
 import { R } from "redbean-node";
+import type { Knex } from "knex";
 import { log } from "./log";
 import { KontamaSocket } from "./util-server";
 import { Stack } from "./stack";
 import { EXITED, RUNNING } from "../common/util-common";
 import { listContainers } from "./host-overview";
 
-const MAX_ENTRIES = 500;
+const MAX_ENTRIES = 2000;
+
+/** Kinds of entries, for the activity page's filter */
+export const ACTIVITY_CATEGORIES = [ "stack", "exited", "git", "jobs", "enforcement" ] as const;
+export type ActivityCategory = typeof ACTIVITY_CATEGORIES[number];
+const STACK_ACTIONS = [ "deploy", "save", "delete", "start", "stop", "restart", "update", "down", "start_service", "stop_service", "restart_service" ];
 
 export interface ActivityEntry {
     id: number;
@@ -113,15 +120,100 @@ export async function recordUserActivity(socket: KontamaSocket, stack: string, a
  */
 export async function getActivity(limit = 20): Promise<ActivityEntry[]> {
     const rows = await R.knex("activity").orderBy("id", "desc").limit(Math.max(1, Math.min(limit, 100)));
-    return rows.map((row: Record<string, unknown>) => ({
+    return rows.map(entryOf);
+}
+
+/** A query of the activity page */
+export interface ActivityQuery {
+    /** Entries older than this ID (the last one shown), for "load more" */
+    before?: number;
+    limit?: number;
+    stack?: string;
+    category?: ActivityCategory;
+    /** Text in the stack, service, user, action or detail */
+    search?: string;
+}
+
+/**
+ * Check a query from the client
+ * @param input As sent
+ * @returns Query, with unknown values dropped
+ */
+export function activityQuery(input: unknown): ActivityQuery {
+    const q = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    return {
+        before: typeof q.before === "number" && Number.isInteger(q.before) && q.before > 0 ? q.before : undefined,
+        limit: typeof q.limit === "number" ? Math.max(1, Math.min(Math.floor(q.limit), 200)) : 50,
+        stack: typeof q.stack === "string" && q.stack !== "" ? q.stack.slice(0, 200) : undefined,
+        category: (ACTIVITY_CATEGORIES as readonly string[]).includes(String(q.category)) ? q.category as ActivityCategory : undefined,
+        search: typeof q.search === "string" && q.search.trim() !== "" ? q.search.trim().slice(0, 100) : undefined,
+    };
+}
+
+/**
+ * A page of entries, newest first, with filters
+ * @param query Filters and where to start
+ * @returns Entries, whether older ones exist, and the stack names in the log
+ */
+export async function activityPage(query: ActivityQuery): Promise<{ entries: ActivityEntry[]; hasMore: boolean; stacks: string[] }> {
+    const limit = query.limit ?? 50;
+    const q = R.knex("activity").orderBy("id", "desc").limit(limit + 1);
+    if (query.before) {
+        q.where("id", "<", query.before);
+    }
+    if (query.stack) {
+        q.where("stack_name", query.stack);
+    }
+    switch (query.category) {
+        case "stack":
+            q.whereIn("action", STACK_ACTIONS);
+            break;
+        case "exited":
+            q.where("action", "exited");
+            break;
+        case "git":
+            q.where("action", "like", "git_%");
+            break;
+        case "jobs":
+            q.where("action", "like", "job_%");
+            break;
+        case "enforcement":
+            q.where("action", "like", "enforce_%");
+            break;
+    }
+    if (query.search) {
+        // "!" escapes, the same in SQLite and MySQL
+        const like = "%" + query.search.replace(/[!%_]/g, c => "!" + c) + "%";
+        q.where((w: Knex.QueryBuilder) => {
+            for (const column of [ "stack_name", "service", "username", "action", "detail" ]) {
+                w.orWhereRaw(`${column} LIKE ? ESCAPE '!'`, [ like ]);
+            }
+        });
+    }
+    const rows = await q;
+    const stacks = await R.knex("activity").distinct("stack_name").whereNot("stack_name", "").orderBy("stack_name");
+    return {
+        entries: rows.slice(0, limit).map(entryOf),
+        hasMore: rows.length > limit,
+        stacks: stacks.map((row: { stack_name: string }) => String(row.stack_name)),
+    };
+}
+
+/**
+ * A row as an entry
+ * @param row Row of activity
+ * @returns Entry
+ */
+function entryOf(row: Record<string, unknown>): ActivityEntry {
+    return {
         id: row.id as number,
         time: String(row.created_date),
-        stack: String(row.stack_name),
+        stack: String(row.stack_name ?? ""),
         action: String(row.action),
         service: (row.service as string | null) ?? undefined,
         username: (row.username as string | null) ?? undefined,
         detail: (row.detail as string | null) ?? undefined,
-    }));
+    };
 }
 
 /** Stack statuses at the last check of the watcher */
