@@ -60,6 +60,7 @@ import { GitSync } from "./git-sync";
 import { ImageUpdateChecker } from "./image-updates";
 import { StatsHistory } from "./stack-details";
 import { watchStackStatuses } from "./activity";
+import { startAudit } from "./audit";
 
 export class KontamaServer {
     app : Express;
@@ -398,6 +399,9 @@ export class KontamaServer {
             }
             process.exit(1);
         }
+
+        // Audit log: client addresses, daily pruning
+        startAudit(this);
 
         // First time setup if needed
         let jwtSecretBean = await R.findOne("setting", " `key` = ? ", [

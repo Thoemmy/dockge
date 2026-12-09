@@ -183,10 +183,10 @@ export default {
                     active: path.startsWith("/security"),
                 },
                 {
-                    to: "/activity",
+                    to: "/logs",
                     icon: "list",
-                    label: this.$t("activityLog"),
-                    active: path.startsWith("/activity"),
+                    label: this.$t("logsTitle"),
+                    active: path.startsWith("/logs"),
                 },
                 {
                     to: "/console",

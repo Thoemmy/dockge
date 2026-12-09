@@ -131,8 +131,13 @@ export default {
                     { label: params.name },
                 ];
             }
-            if (path.startsWith("/activity")) {
-                return [{ label: this.$t("activityLog") }];
+            if (path.startsWith("/logs")) {
+                const tab = [ "audit", "server" ].includes(String(params.tab)) ? String(params.tab) : "activity";
+                return [
+                    { label: this.$t("logsTitle"),
+                        to: "/logs" },
+                    { label: this.$t(`logsTab_${tab}`) },
+                ];
             }
             const titles = {
                 "/images": "images",

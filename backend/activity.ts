@@ -50,7 +50,7 @@ const usernames = new Map<number, string>();
  * @param socket Socket
  * @returns Username, or undefined
  */
-async function usernameOf(socket: KontamaSocket): Promise<string | undefined> {
+export async function usernameOf(socket: KontamaSocket): Promise<string | undefined> {
     if (!socket.userID) {
         return undefined;
     }

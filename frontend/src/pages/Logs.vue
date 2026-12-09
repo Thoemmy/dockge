@@ -1,0 +1,56 @@
+<template>
+    <div class="logs-page">
+        <header class="logs-page__head">
+            <div>
+                <h1 class="dk-page-title logs-page__title">{{ $t("logsTitle") }}</h1>
+                <p class="logs-page__lead">{{ $t(`logsLead_${tab}`) }}</p>
+            </div>
+        </header>
+
+        <PageTabs :model-value="tab" :tabs="tabs" id-prefix="logs" :aria-label="$t('logsTitle')" @update:model-value="openTab" />
+
+        <div :id="`logs-panel-${tab}`" role="tabpanel" :aria-labelledby="`logs-tab-${tab}`">
+            <ActivityLog v-if="tab === 'activity'" />
+            <AuditLog v-else-if="tab === 'audit'" />
+            <ServerLog v-else />
+        </div>
+    </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * Logs: the activity log (what happened to stacks), the audit log (who
+ * changed what in Kontama, from where) and Kontama's own server log. Each
+ * tab keeps its filters in the address; /logs/<tab>.
+ */
+import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
+import PageTabs from "../components/PageTabs.vue";
+import ActivityLog from "../components/logs/ActivityLog.vue";
+import AuditLog from "../components/logs/AuditLog.vue";
+import ServerLog from "../components/logs/ServerLog.vue";
+
+const TABS = [ "activity", "audit", "server" ] as const;
+type Tab = typeof TABS[number];
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+
+const tab = computed<Tab>(() => TABS.includes(route.params.tab as Tab) ? route.params.tab as Tab : "activity");
+const tabs = computed(() => TABS.map(value => ({ value,
+    label: t(`logsTab_${value}`) })));
+
+/**
+ * Open a tab, without the other tab's filters
+ * @param value Tab
+ */
+function openTab(value: string) {
+    router.push(`/logs/${value}`);
+}
+</script>
+
+<style lang="scss">
+@import "../components/logs/logs.scss";
+</style>

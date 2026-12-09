@@ -4,6 +4,7 @@ import { log } from "../log";
 import { checkLogin, KontamaSocket } from "../util-server";
 import { AgentSocket } from "../../common/agent-socket";
 import { ALL_ENDPOINTS } from "../../common/util-common";
+import { auditAgentCall } from "../audit";
 
 export class AgentProxySocketHandler extends SocketHandler {
 
@@ -19,6 +20,12 @@ export class AgentProxySocketHandler extends SocketHandler {
                 }
                 if (typeof(eventName) !== "string") {
                     throw new Error("Event name must be a string");
+                }
+
+                // Changes worth auditing are recorded here, on the host the
+                // user signed in to, with their name and address
+                if (endpoint !== ALL_ENDPOINTS) {
+                    args = auditAgentCall(socket, endpoint === socket.endpoint ? "" : endpoint, eventName, args);
                 }
 
                 if (endpoint === ALL_ENDPOINTS) {      // Send to all endpoints

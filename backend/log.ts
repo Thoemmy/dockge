@@ -4,6 +4,121 @@
 import { intHash, isDev } from "../common/util-common";
 import dayjs from "dayjs";
 import { envSetting } from "./env";
+import { inspect } from "util";
+import { maskSecrets } from "./mask";
+
+/** A line of Kontama's own log, as the logs page shows it */
+export interface ServerLogLine {
+    id: number;
+    time: string;
+    level: string;
+    module: string;
+    message: string;
+}
+
+/** The newest lines are kept in memory, for the logs page (empty after a restart) */
+const LOG_BUFFER_SIZE = 5000;
+const logBuffer: ServerLogLine[] = [];
+let nextLogId = 1;
+
+/**
+ * Keep a line for the logs page, secrets masked
+ * @param level Level
+ * @param module Module
+ * @param msg Message
+ */
+function keepLine(level: string, module: string, msg: unknown) {
+    let text: string;
+    if (typeof msg === "string") {
+        text = msg;
+    } else if (msg instanceof Error) {
+        text = msg.stack ?? msg.message;
+    } else {
+        text = inspect(msg, { depth: 3,
+            breakLength: 120 });
+    }
+    logBuffer.push({
+        id: nextLogId++,
+        time: new Date().toISOString(),
+        level,
+        module,
+        message: maskSecrets(text.length > 8000 ? text.slice(0, 7999) + "…" : text),
+    });
+    if (logBuffer.length > LOG_BUFFER_SIZE) {
+        logBuffer.splice(0, logBuffer.length - LOG_BUFFER_SIZE);
+    }
+}
+
+export const SERVER_LOG_LEVELS = [ "DEBUG", "INFO", "WARN", "ERROR" ];
+
+/** A query of the server log */
+export interface ServerLogQuery {
+    /** Lines after this ID (live), newest first otherwise */
+    after?: number;
+    /** Lines before this ID, for "load more" */
+    before?: number;
+    limit?: number;
+    /** The lowest level shown */
+    level?: string;
+    module?: string;
+    search?: string;
+}
+
+/**
+ * A query from the client, checked
+ * @param input What the client sent
+ * @returns Query
+ */
+export function serverLogQuery(input: unknown): ServerLogQuery {
+    const q = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const id = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined;
+    return {
+        after: id(q.after),
+        before: id(q.before),
+        limit: typeof q.limit === "number" ? Math.max(1, Math.min(Math.floor(q.limit), 1000)) : 200,
+        level: SERVER_LOG_LEVELS.includes(String(q.level)) ? String(q.level) : undefined,
+        module: typeof q.module === "string" && q.module !== "" ? q.module.toUpperCase().slice(0, 64) : undefined,
+        search: typeof q.search === "string" && q.search.trim() !== "" ? q.search.trim().toLowerCase().slice(0, 200) : undefined,
+    };
+}
+
+/**
+ * Lines of the server log, newest first, with filters
+ * @param query Filters and where to start
+ * @returns Lines, whether older ones exist, the modules seen, the newest ID and how many are kept at most
+ */
+export function serverLogPage(query: ServerLogQuery): { lines: ServerLogLine[]; hasMore: boolean; modules: string[]; lastId: number; bufferSize: number } {
+    const minLevel = query.level ? SERVER_LOG_LEVELS.indexOf(query.level) : 0;
+    const limit = query.limit ?? 200;
+    const lines: ServerLogLine[] = [];
+    let hasMore = false;
+    for (let i = logBuffer.length - 1; i >= 0; i--) {
+        const line = logBuffer[i];
+        if (query.after !== undefined && line.id <= query.after) {
+            break;
+        }
+        if (query.before !== undefined && line.id >= query.before) {
+            continue;
+        }
+        if (SERVER_LOG_LEVELS.indexOf(line.level) < minLevel
+            || (query.module && line.module !== query.module)
+            || (query.search && !line.message.toLowerCase().includes(query.search) && !line.module.toLowerCase().includes(query.search))) {
+            continue;
+        }
+        if (lines.length >= limit) {
+            hasMore = true;
+            break;
+        }
+        lines.push(line);
+    }
+    return {
+        lines,
+        hasMore,
+        modules: [ ...new Set(logBuffer.map(line => line.module)) ].sort(),
+        lastId: nextLogId - 1,
+        bufferSize: LOG_BUFFER_SIZE,
+    };
+}
 
 export const CONSOLE_STYLE_Reset = "\x1b[0m";
 export const CONSOLE_STYLE_Bright = "\x1b[1m";
@@ -122,6 +237,10 @@ class Logger {
             now = dayjs.tz(new Date()).format();
         } else {
             now = dayjs().format();
+        }
+
+        if (level !== "DEBUG" || isDev) {
+            keepLine(level, module, msg);
         }
 
         const levelColor = consoleLevelColors[level];

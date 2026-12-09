@@ -44,6 +44,29 @@
             </SettingsRow>
         </SettingsCard>
 
+        <SettingsCard v-if="settingsLoaded" :title="$t('auditLog')" :description="$t('auditRetentionDesc')">
+            <SettingsRow :label="$t('auditRetention')">
+                <div class="segmented" role="radiogroup" :aria-label="$t('auditRetention')">
+                    <button
+                        v-for="days in AUDIT_RETENTION"
+                        :id="`audit-retention-${days}`"
+                        :key="days"
+                        type="button"
+                        role="radio"
+                        class="segmented__item"
+                        :class="{ active: auditRetention === days }"
+                        :aria-checked="auditRetention === days"
+                        @click="auditRetention !== days && settingsContext.saveSetting('auditRetentionDays', days)"
+                    >
+                        {{ days === 0 ? $t("auditRetentionForever") : $tc("auditRetentionDays", days, [ days ]) }}
+                    </button>
+                </div>
+            </SettingsRow>
+            <SettingsRow :label="$t('logsAuditLink')">
+                <router-link to="/logs/audit" class="security-audit-link">{{ $t("logsOpenAudit") }}</router-link>
+            </SettingsRow>
+        </SettingsCard>
+
         <TwoFADialog ref="TwoFADialog" />
 
         <Confirm ref="confirmDisableAuth" btn-style="btn-danger" :yes-text="$t('I understand, please disable')" :no-text="$t('Leave')" @yes="disableAuth">
@@ -99,6 +122,7 @@ export default {
 
     data() {
         return {
+            AUDIT_RETENTION: [ 30, 90, 365, 0 ],
             invalidPassword: false,
             password: {
                 currentPassword: "",
@@ -117,7 +141,11 @@ export default {
         },
         settingsLoaded() {
             return this.settingsContext.settingsLoaded;
-        }
+        },
+        auditRetention() {
+            const days = this.settings.auditRetentionDays;
+            return this.AUDIT_RETENTION.includes(days) ? days : 90;
+        },
     },
 
     watch: {
