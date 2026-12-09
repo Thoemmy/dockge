@@ -80,7 +80,7 @@
                 <div><font-awesome-icon icon="cubes" /></div>
                 {{ $t("images") }}
             </router-link>
-            <router-link to="/volumes" :class="{ active: $route.path.startsWith('/networks') || $route.path.startsWith('/volumes/') }">
+            <router-link to="/volumes" :class="{ active: $route.path.startsWith('/networks') || $route.path.startsWith('/volumes/') || $route.path.startsWith('/backups') }">
                 <div><font-awesome-icon icon="hard-drive" /></div>
                 {{ $t("volumes") }}
             </router-link>
@@ -175,6 +175,12 @@ export default {
                     icon: "network-wired",
                     label: this.$t("networks"),
                     active: path.startsWith("/networks"),
+                },
+                {
+                    to: "/backups",
+                    icon: "box-archive",
+                    label: this.$t("backups"),
+                    active: path.startsWith("/backups"),
                 },
                 {
                     to: "/security",

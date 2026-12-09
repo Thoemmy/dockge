@@ -19,6 +19,7 @@ const LogsPage = () => import("./pages/Logs.vue");
 const Volumes = () => import("./pages/Volumes.vue");
 const VolumeDetail = () => import("./pages/VolumeDetail.vue");
 const Networks = () => import("./pages/Networks.vue");
+const Backups = () => import("./pages/Backups.vue");
 const Git = () => import("./pages/Git.vue");
 const Templates = () => import("./pages/Templates.vue");
 
@@ -94,6 +95,10 @@ const routes = [
                     {
                         path: "/volumes/:name",
                         component: VolumeDetail,
+                    },
+                    {
+                        path: "/backups",
+                        component: Backups,
                     },
                     {
                         path: "/security",

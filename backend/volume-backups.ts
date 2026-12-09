@@ -33,6 +33,25 @@ export interface VolumeBackup {
     stack?: string;
     /** Uploaded: the file's name on the uploader's computer */
     fileName?: string;
+    /** The last restore test (backup-overview.ts) */
+    test?: BackupTest;
+}
+
+/** A restore test: the backup unpacked into a throwaway volume and compared */
+export interface BackupTest {
+    /** ISO time */
+    at: string;
+    ok: boolean;
+    /** Files found in the throwaway volume */
+    files: number;
+    bytes: number;
+    /** Files and bytes the archive lists */
+    expectedFiles: number;
+    expectedBytes: number;
+    /** False when the archive has hard links, whose bytes tar doesn't list */
+    sizeChecked: boolean;
+    /** Why it failed */
+    error?: string;
 }
 
 const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
@@ -290,6 +309,16 @@ export async function keepUploadedBackup(server : KontamaServer, volume : string
     await fsAsync.writeFile(path.join(dir, `${id}.json`), JSON.stringify(backup, null, 2));
     log.info("volumeBackup", `Uploaded a backup of volume ${volume} (${backup.sizeBytes} bytes)`);
     return backup;
+}
+
+/**
+ * Write a backup's JSON file again, e.g. with a new test result
+ * @param server Server
+ * @param backup Backup
+ */
+export async function saveBackupInfo(server : KontamaServer, backup : VolumeBackup) : Promise<void> {
+    const file = backupFile(server, backup.volume, backup.id);
+    await fsAsync.writeFile(file.replace(/\.tar\.gz$/, ".json"), JSON.stringify(backup, null, 2));
 }
 
 /**

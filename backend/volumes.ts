@@ -155,6 +155,9 @@ async function volumeSizes(fresh = false): Promise<Map<string, number>> {
     return sizes;
 }
 
+/** Name prefix of a restore test's throwaway volume */
+export const RESTORE_TEST_PREFIX = "kontama-restore-test-";
+
 /**
  * All volumes and bind mounts of this host
  * @param server Server
@@ -165,7 +168,8 @@ export async function listVolumes(server: KontamaServer, fresh = false): Promise
     const names = await childProcessAsync.spawn("docker", [ "volume", "ls", "-q" ], {
         encoding: "utf-8",
     });
-    const nameList = (names.stdout?.toString() ?? "").split("\n").map(name => name.trim()).filter(name => name !== "");
+    // Throwaway volumes of a restore test (backup-overview.ts) aren't shown
+    const nameList = (names.stdout?.toString() ?? "").split("\n").map(name => name.trim()).filter(name => name !== "" && !name.startsWith(RESTORE_TEST_PREFIX));
 
     const [ inspected, mounts, sizes, backups ] = await Promise.all([
         nameList.length > 0 ? childProcessAsync.spawn("docker", [ "volume", "inspect", ...nameList ], {

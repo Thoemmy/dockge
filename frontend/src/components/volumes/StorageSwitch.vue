@@ -1,17 +1,19 @@
 <template>
     <nav class="storage-switch" :aria-label="$t('storageSections')">
-        <router-link :to="{ path: '/volumes', query: $route.query }" active-class="" exact-active-class="" :class="{ active: !onNetworks }" :aria-current="!onNetworks ? 'page' : undefined">{{ $t("volumes") }}</router-link>
+        <router-link :to="{ path: '/volumes', query: $route.query }" active-class="" exact-active-class="" :class="{ active: !onNetworks && !onBackups }" :aria-current="!onNetworks && !onBackups ? 'page' : undefined">{{ $t("volumes") }}</router-link>
         <router-link :to="{ path: '/networks', query: $route.query }" active-class="" exact-active-class="" :class="{ active: onNetworks }" :aria-current="onNetworks ? 'page' : undefined">{{ $t("networks") }}</router-link>
+        <router-link to="/backups" active-class="" exact-active-class="" :class="{ active: onBackups }" :aria-current="onBackups ? 'page' : undefined">{{ $t("backups") }}</router-link>
     </nav>
 </template>
 
 <script setup lang="ts">
-/** On phones the bottom bar has one entry for both: switch between volumes and networks here */
+/** On phones the bottom bar has one entry for storage: switch between volumes, networks and backups here */
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 
 const route = useRoute();
 const onNetworks = computed(() => route.path.startsWith("/networks"));
+const onBackups = computed(() => route.path.startsWith("/backups"));
 </script>
 
 <style scoped lang="scss">

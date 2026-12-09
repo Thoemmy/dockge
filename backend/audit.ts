@@ -37,7 +37,7 @@ const CATEGORY_ACTIONS: Record<AuditCategory, string[]> = {
     jobs: [ "job_saved", "job_enabled", "job_deleted", "job_run", "image_pinned" ],
     git: [ "git_repo_added", "git_repo_updated", "git_repo_removed", "git_stack_linked", "git_stack_unlinked", "git_auto_deploy" ],
     access: [ "console_opened", "shell_opened", "backup_downloaded" ],
-    data: [ "volume_created", "volume_removed", "volumes_removed", "volume_restored", "backup_deleted", "image_removed", "images_pruned", "network_created", "network_removed", "networks_pruned", "stack_path_deleted" ],
+    data: [ "volume_created", "volume_removed", "volumes_removed", "volume_restored", "backup_tested", "backup_deleted", "image_removed", "images_pruned", "network_created", "network_removed", "networks_pruned", "stack_path_deleted" ],
 };
 
 /** An entry as the audit page shows it */
@@ -207,6 +207,9 @@ const AGENT_EVENTS: Record<string, AgentAudit> = {
     removeVolumes: { action: "volumes_removed",
         target: a => Array.isArray(a[0]) ? a[0].join(", ") : a[0] },
     restoreVolume: { action: "volume_restored",
+        target: a => a[0],
+        detail: a => a[1] },
+    testBackupRestore: { action: "backup_tested",
         target: a => a[0],
         detail: a => a[1] },
     deleteVolumeBackup: { action: "backup_deleted",
