@@ -15,13 +15,13 @@
  *   the HTTP request short, so reverse proxies don't cut it off.
  */
 import crypto from "crypto";
-import childProcessAsync from "promisify-child-process";
 import express, { Express, Request, Response, Router as ExpressRouter } from "express";
 import { R } from "redbean-node";
 import type { Knex } from "knex";
 import { Router } from "./router";
 import { KontamaServer } from "./kontama-server";
 import { log } from "./log";
+import { runToolContainer, trivyDbOptions } from "./tool-container";
 import { relayDownload } from "./backup-transfer";
 import { ValidationError } from "./util-server";
 
@@ -256,13 +256,13 @@ let queue: Promise<unknown> = Promise.resolve();
  */
 function makeSbom(imageId: string, format: SbomFormat, trivyImage: string): Promise<string> {
     const run = queue.then(async () => {
-        const res = await childProcessAsync.spawn("docker", [
-            "run", "--rm",
+        const res = await runToolContainer([
             "-v", "/var/run/docker.sock:/var/run/docker.sock",
             "-v", `${CACHE_VOLUME}:/root/.cache/`,
             "-e", "TRIVY_NO_PROGRESS=true",
             trivyImage,
             "image", "--quiet", "--format", SBOM_FORMATS[format].trivy, "--image-src", "docker",
+            ...await trivyDbOptions(),
             imageId,
         ], {
             encoding: "utf-8",

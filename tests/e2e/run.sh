@@ -20,7 +20,7 @@ export DOCKER_CONFIG="$W/docker-config"
 export KONTAMA_KEV_URL="http://localhost:5055/kev.json"
 export KONTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures enforcement activity logs jobs backups hints health users"
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures enforcement activity logs jobs backups hints health users tlsca"
 SUITES="${*:-$ALL}"
 
 for s in $SUITES; do
@@ -69,11 +69,16 @@ if [[ " $SUITES " == *" arcane "* ]]; then
     [ -d "$E2E/.cache/arcane" ] && cp -r "$E2E/.cache/arcane" "$W/arcane/mirror"
 fi
 
+# An extra root certificate, as behind a proxy that inspects HTTPS: Trivy
+# and cosign then run through docker create, cp and start
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$W/extra-ca.key" -out "$W/extra-ca.pem" -days 30 -subj "/CN=Kontama Test Inspection CA" 2> /dev/null
+rm -rf "$W/created" "$W/tool-ca.log"
+
 # Helpers and the server
 node "$W/registry.js" > "$W/registry.log" 2>&1 &
 cd "$E2E_REPO" || exit 1
 PATH="$W/fakebin:$PATH" KONTAMA_DATA_DIR="$W/dk-data" KONTAMA_STACKS_DIR="$W/dk-stacks" \
-    nohup npx tsx "$W/seed-start.mts" > "$W/server.log" 2>&1 &
+    NODE_EXTRA_CA_CERTS="$W/extra-ca.pem" nohup npx tsx "$W/seed-start.mts" > "$W/server.log" 2>&1 &
 for _ in $(seq 60); do
     grep -aq Listening "$W/server.log" && break
     sleep 1
