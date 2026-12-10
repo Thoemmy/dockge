@@ -129,6 +129,8 @@ Settings → Security → Single sign-on (OIDC) connects Kontama to an OpenID Co
 
 A person who signs in for the first time gets an account with the role you choose in the card; an admin can change it under Settings → Users. Accounts are linked by the provider's subject, not by name; if the name is taken by a local account, `-sso` is added. Passwords and a second factor are managed at the provider. Local accounts keep signing in with their password: the first admin, and the accounts remote hosts use to connect.
 
+With a public provider such as Google, anyone with an account there could sign in. Under "Allowed domains", list your domains (e.g. `example.com`): a first sign-in then gets an account only if the e-mail address or username is at one of them. Accounts that already exist are not affected.
+
 ### Users and roles
 
 The account made at setup is an admin. Under Settings → Users an admin adds more accounts and gives each a role:
@@ -140,6 +142,8 @@ The account made at setup is an admin. Under Settings → Users an admin adds mo
 | Admin | Everything, including users, hosts and settings |
 
 Remote hosts connect with a local account; give that account the role it needs there.
+
+A sign-in lasts 24 hours, or 30 days with "Remember me"; an open tab renews it while it is used. Settings → Security → Sessions changes both. Logging out ends the session on the server too.
 
 ### Network access
 
