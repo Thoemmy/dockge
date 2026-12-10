@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
+const { execFileSync } = require("child_process");
 const { chromium } = require("playwright");
 let fails = 0;
 const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
@@ -61,7 +62,45 @@ const PW = "Sh0tsPassw0rd!x";
   r = await put(await ticket(), { "content-length": String(Buffer.byteLength(original)) }, original, false);
   check("12.1 complete upload still works", r.status === 200 && fs.readFileSync(target, "utf-8") === original, r);
 
+  // ---- 8.1 / 17.1 "Sync & deploy" from Git goes through enforcement
+  execFileSync("bash", [ path.join(W, "gitreset.sh") ], { env: process.env });
+  // The image with a critical CVE on the KEV list in the fake scan data
+  execFileSync("sh", [ "-c", "cd gitsrv/work && sed -i 's#image: nginx:1.27#image: localhost:5055/nginx:alpine#' apps/web/compose.yaml && git commit -qam 'KEV image' && git push -q ../repos/homelab.git main 2>/dev/null" ], { cwd: W });
+  // gitreset.sh may have just started the test Git server
+  for (let i = 0; i < 40; i++) {
+    r = await agent("gitAddRepo", { url: "http://localhost:5050/homelab.git" });
+    if (r.ok || !/ECONNREFUSED/.test(r.msg ?? "")) break;
+    await p.waitForTimeout(250);
+  }
+  const repoList = await agent("gitRepoList");
+  const repoId = repoList.repos?.[0]?.id;
+  r = await agent("gitImportStacks", repoId, [ { path: "apps/web", name: "gweb" } ]);
+  check("8.1 Git stack imported", r.ok, r);
+  const callsFile = path.join(W, "docker-calls.log");
+  const ups = () => (fs.existsSync(callsFile) ? fs.readFileSync(callsFile, "utf-8") : "").split("\n").filter(l => l.startsWith("gweb compose") && / up /.test(l + " ")).length;
+  const scanBefore = (await agent("scanStatus")).status?.settings?.enabled ?? false;
+  await agent("setScanSetting", "enabled", true);
+  await agent("setEnforcementSetting", "enabled", true);
+  await agent("setEnforcementSetting", "signatures", false);
+  await agent("setEnforcementSetting", "kev", true);
+  let before = ups();
+  r = await agent("gitSyncStack", "gweb", true);
+  check("8.1 sync & deploy blocked like a deploy", !r.ok && r.msg === "enforcementBlocked" && Array.isArray(r.blocked) && ups() === before, r);
+  let act = (await agent("activityList", 20)).activity ?? [];
+  check("8.1 block logged", act.some(e => e.stack === "gweb" && e.action === "enforce_blocked"), act.slice(0, 3));
+  r = await agent("gitSyncStack", "gweb", true, { force: true });
+  act = (await agent("activityList", 20)).activity ?? [];
+  check("8.1 admin can deploy anyway, logged", r.ok && ups() === before + 1 && act.some(e => e.stack === "gweb" && e.action === "enforce_override" && e.username === "admin"), r);
+  r = await agent("gitSyncStack", "gweb");
+  check("8.1 sync without deploy still works", r.ok, r);
+
   // NEXT
+
+  // Clean up
+  await agent("setEnforcementSetting", "enabled", false);
+  await agent("setScanSetting", "enabled", scanBefore);
+  await agent("deleteStack", "gweb");
+  execFileSync("bash", [ path.join(W, "gitreset.sh") ], { env: process.env });
 
   console.log(`review: fails=${fails}`); await b.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

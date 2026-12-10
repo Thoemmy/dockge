@@ -17,6 +17,8 @@ Enforcement can only be as good as its inputs, so several findings point back to
 
 ## 17.1 "Sync & deploy" from Git skips enforcement entirely — High
 
+**Status: ✅ Fixed.** Same fix as [8.1](08-git-sync.md): `gitSyncStack` with deploy now calls `enforceStack(…, "git_deploy", { socket, force })` before `deploy()`, like every other deploy path, and takes the same `{ force }` option. A blocked image is logged as `enforce_blocked` and nothing starts; the stack page shows the enforcement dialog for "Sync & deploy" as for a deploy. Tested in the e2e suite `review` (Git stack with an image on the KEV list: blocked, logged, override logged, sync without deploy unchanged).
+
 (Same issue as 8.1, repeated here because it defeats this feature.)
 `gitSyncStack` with `deploy === true` calls `s.deploy(socket)` directly. `deploy()` runs
 `docker compose up -d` with no `enforceStack` call. Only `deployUnattended()` (auto-deploy)
