@@ -42,6 +42,8 @@ over the password whenever one is available.
 
 ## 16.2 Identity regexes are unanchored, so "contains" is enough — Medium
 
+**Status: ✅ Fixed.** Kontama now anchors the pattern itself: cosign gets `^(?:pattern)$` (`wholeIdentity` in `backend/signatures.ts`), so it has to match the whole certificate identity; a rule that allows anything after a prefix ends in `.*`. A migration adds `.*` to saved patterns that started with `^` and had no end, so they keep meaning “starts with”; patterns without `^` now match exactly (fail closed). The dialog's example and hint say so. e2e: `signatures.js` (`github.com/nginx/` and `^https://github.com/nginx/` no longer accept the nginx workflow; `…/.*` does).
+
 Keyless rules pass `identity` to cosign as `--certificate-identity-regexp`. Go's `MatchString`
 is **not anchored**: the certificate identity only has to *contain* a match. The UI example
 (`^https://github.com/myorg/`) is anchored at the start, but nothing enforces or checks that.
