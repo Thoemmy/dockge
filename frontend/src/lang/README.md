@@ -1,15 +1,14 @@
 # Translations
 
-A simple guide on how to translate Kontama into your language.
+Kontama ships English (`en.json`, the source of every text) and German (`de.json`). Only complete translations are offered, so a language never shows half in English.
 
-## How to Translate
+## How to add a language
 
-1. Copy `en.json` (all keys, in English) or edit an existing language file in this folder.
-2. Translate the values; keep the keys and the `{0}`-style placeholders as they are.
-3. Make a pull request.
+1. Copy `en.json` to a file named after the language code, for example `fr.json`.
+2. Translate every value; keep the keys and the `{0}`-style placeholders as they are.
+3. Add the language to `languageList` in `frontend/src/i18n.ts`, for example `"fr": "Français"`.
+4. Make a pull request. Please open a discussion first, and plan to keep the language complete: new texts are added to `en.json` and `de.json` with every feature.
 
-## How to add a new language in the dropdown
+## Changing a text
 
-1. Add the language file, named after its language code (for example `zh-TW.json`).
-2. Add your language at the end of `languageList` in `frontend/src/i18n.ts`, format: `"zh-TW": "繁體中文 (台灣)"`,
-3. Commit to a new branch and make a pull request.
+Add or change the key in `en.json` and in `de.json` (and in any other language file there is) in the same pull request.

@@ -100,6 +100,16 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<gl
  * @param value Address
  * @returns Whether it is fine
  */
+/**
+ * An issuer as typed: also the full address of its configuration, which
+ * providers like Entra ID show as "OpenID Connect metadata document"
+ * @param value e.g. https://login.microsoftonline.com/<tenant>/v2.0/.well-known/openid-configuration
+ * @returns e.g. https://login.microsoftonline.com/<tenant>/v2.0
+ */
+export function cleanIssuer(value: string): string {
+    return value.trim().replace(/\/\.well-known\/openid-configuration\/?$/, "").replace(/\/+$/, "");
+}
+
 export function validProviderUrl(value: string): boolean {
     try {
         const url = new URL(value);
@@ -177,12 +187,13 @@ export async function oidcPublicInfo(): Promise<{ enabled: boolean; label: strin
 export async function setOidcSettings(data: unknown): Promise<OidcSettings> {
     const d = (data ?? {}) as Record<string, unknown>;
     const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max ? v.trim() : null;
-    const issuer = text(d.issuer, 500)?.replace(/\/+$/, "");
+    const typedIssuer = text(d.issuer, 500);
+    const issuer = typedIssuer === null ? null : cleanIssuer(typedIssuer);
     const clientId = text(d.clientId, 500);
     const scopes = text(d.scopes, 500);
     const label = text(d.label, 60);
     const redirectUri = text(d.redirectUri, 500);
-    if (typeof d.enabled !== "boolean" || issuer === null || issuer === undefined || clientId === null || scopes === null || label === null || redirectUri === null) {
+    if (typeof d.enabled !== "boolean" || issuer === null || clientId === null || scopes === null || label === null || redirectUri === null) {
         throw new ValidationError("Invalid settings");
     }
     if (issuer && !validProviderUrl(issuer)) {
@@ -231,7 +242,7 @@ export async function discover(issuer: string, fresh = false): Promise<Discovery
     }
     const res = await fetchWithTimeout(`${issuer}/.well-known/openid-configuration`, { headers: { accept: "application/json" } });
     if (!res.ok) {
-        throw new Error(`the provider's configuration: HTTP ${res.status}`);
+        throw new Error(`the provider's configuration at ${issuer}/.well-known/openid-configuration: HTTP ${res.status}`);
     }
     const doc = await res.json() as Discovery;
     if (typeof doc?.issuer !== "string" || doc.issuer.replace(/\/+$/, "") !== issuer) {
@@ -605,11 +616,11 @@ export class OidcRouter extends Router {
  * @returns The endpoints it names
  */
 export async function testProvider(issuer: unknown): Promise<{ authorization: string; token: string; userinfo: string }> {
-    if (typeof issuer !== "string" || !validProviderUrl(issuer.trim().replace(/\/+$/, ""))) {
+    if (typeof issuer !== "string" || !validProviderUrl(cleanIssuer(issuer))) {
         throw new ValidationError("ssoInvalidIssuer");
     }
     try {
-        const doc = await discover(issuer.trim().replace(/\/+$/, ""), true);
+        const doc = await discover(cleanIssuer(issuer), true);
         return { authorization: doc.authorization_endpoint,
             token: doc.token_endpoint,
             userinfo: doc.userinfo_endpoint ?? "" };

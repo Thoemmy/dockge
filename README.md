@@ -10,17 +10,32 @@ Kontama started as a fork of [Dockge](https://github.com/louislam/dockge) by Lou
 
 ## ⭐ Features
 
-- 🧑‍💼 **Stacks:** create, edit, start, stop, restart, update and delete `compose.yaml` stacks. A dashboard shows every host and stack at a glance.
-- ⌨️ **Editor:** YAML with an inspector beside it, a diff before you save, and output from deploys in a drawer.
+**Stacks**
+- 🧑‍💼 **Stacks:** create, edit, start, stop, restart, update and delete `compose.yaml` stacks. A dashboard shows every host and stack at a glance, with container health: unhealthy containers, containers that keep restarting and containers close to their memory limit.
+- ⌨️ **Editor:** YAML with an inspector beside it, a diff before you save, hints on common compose mistakes (floating `latest` tags, no restart policy, no memory limit, ports open on all addresses, …), and output from deploys in a drawer.
 - 📜 **Logs:** filter, choose services and see each in its own colour.
 - 📈 **Resources:** uptime and restarts per container. CPU and memory charts for the last hour, 24 hours or 7 days.
-- 🖼️ **Images:** see what each image is used by and whether an update is available. Remove unused images or prune them.
-- 💾 **Volumes:** browse and edit the files in a volume. Back volumes up, restore them, and download or upload backups. You can also back up before an update.
-- 🌐 **Networks:** list, create, remove and prune networks.
 - 🔀 **Git sync:** load stacks from a Git repository and see when they drift from it. Auto-deploy new commits if you want.
 - 🧩 **App templates:** start a stack from a Portainer or Arcane template catalog.
+
+**Images, storage and networks**
+- 🖼️ **Images:** see what each image is used by, its layers and packages, and whether a newer version exists, including newer version tags. Before an update, see what it fixes and how much it downloads. Pin a floating tag like `latest` to its version.
+- 🔑 **Registries:** log in to private registries per host.
+- 💾 **Volumes:** browse and edit the files in a volume. Back volumes up, restore them, and download or upload backups. A backup overview lists the backups of every host and can test-restore them.
+- 🌐 **Networks:** list, create, remove and prune networks.
+- ⏰ **Scheduled jobs:** volume backups that keep the last N, cleanup of unused images (with pinned images that always stay), and updates with a backup first.
+
+**Security**
+- 🛡️ **Vulnerability scans** with [Trivy](https://trivy.dev), run as a separate container: on demand, after a pull or on a schedule. A security page lists every CVE across hosts, ranked with the CISA KEV list and EPSS scores.
+- 📦 **SBOM:** the packages in every image, searchable across hosts, and downloadable as CycloneDX or SPDX.
+- ✍️ **Signatures:** check images with [cosign](https://github.com/sigstore/cosign) against your trust rules (keyless or with a public key), including SLSA build provenance.
+- 🚦 **Enforcement:** if you want, block a deploy or pull per host when a trust rule fails or an image has critical CVEs that are known to be exploited. An admin can deploy anyway, and it is logged.
+- 👥 **Users and roles:** admin, editor and viewer. Single sign-on with OpenID Connect (Entra ID, Keycloak, Authentik, Google, …).
+- 📋 **Logs area:** an activity log, an audit log of who did what, and the server log, with filters and CSV export.
+
+**Everywhere**
 - 🕷️ **Several hosts:** manage stacks on several Docker hosts from one interface.
-- ⌘ **Command palette** and a layout made for phones.
+- ⌘ **Command palette** and a layout made for phones. In English and German.
 - 📙 **File based:** your compose files stay on your drive as usual. `docker compose` works on them as before.
 
 ## 🔧 How to Install
@@ -110,9 +125,48 @@ Kontama trusts it for its own requests and copies it, together with the usual ce
 
 ### Single sign-on
 
-Settings → Security → Single sign-on (OIDC) connects Kontama to an OpenID Connect provider such as Keycloak, Authentik, Entra ID or Google. At the provider, create a confidential (or public, PKCE-only) client for the authorization code flow and register the redirect URI the card shows: the address you open Kontama at, followed by `/api/oidc/callback`. Enter the issuer, client ID and secret in the card, and test the connection.
+Settings → Security → Single sign-on (OIDC) connects Kontama to an OpenID Connect provider such as Keycloak, Authentik, Entra ID or Google. At the provider, create a confidential (or public, PKCE-only) client for the authorization code flow and register the redirect URI the card shows: the address you open Kontama at, followed by `/api/oidc/callback`. Enter the issuer, client ID and secret in the card, and test the connection. For Entra ID the issuer is `https://login.microsoftonline.com/<tenant ID>/v2.0`; the address of the "OpenID Connect metadata document" works as well.
 
 A person who signs in for the first time gets an account with the role you choose in the card; an admin can change it under Settings → Users. Accounts are linked by the provider's subject, not by name; if the name is taken by a local account, `-sso` is added. Passwords and a second factor are managed at the provider. Local accounts keep signing in with their password: the first admin, and the accounts remote hosts use to connect.
+
+### Users and roles
+
+The account made at setup is an admin. Under Settings → Users an admin adds more accounts and gives each a role:
+
+| Role | Can |
+|---|---|
+| Viewer | See everything; change nothing, no console |
+| Editor | Also start, stop, edit and deploy stacks, and manage images, networks, volumes and backups |
+| Admin | Everything, including users, hosts and settings |
+
+Remote hosts connect with a local account; give that account the role it needs there.
+
+### Network access
+
+Besides your registries, Kontama reaches these addresses. A firewall or a proxy that inspects HTTPS must let them through:
+
+| For | Address |
+|---|---|
+| Kontama's own update check (can be turned off in Settings) | `api.github.com` |
+| Trivy and its databases | `mirror.gcr.io` (or your mirror, see Settings → Vulnerability scans) |
+| Signature checks with cosign | `tuf-repo-cdn.sigstore.dev`, and `rekor.sigstore.dev` for keyless signatures |
+| Threat data for the security page | `www.cisa.gov` (KEV), `api.first.org` (EPSS) |
+| App templates | `raw.githubusercontent.com`, or the catalog address you choose |
+| Single sign-on | your identity provider |
+
+Scans, signature checks and threat data are off until you turn them on.
+
+### Verify the Kontama image
+
+Every release image is signed with cosign (keyless, from GitHub Actions) and carries SLSA build provenance:
+
+```bash
+cosign verify ghcr.io/thoemmy/kontama:1 \
+  --certificate-identity-regexp '^https://github.com/Thoemmy/kontama/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+In Kontama, a trust rule for `ghcr.io/thoemmy/*` with the same identity and issuer shows it as verified.
 
 ## Coming from Dockge
 
@@ -132,11 +186,23 @@ cd /opt/kontama
 docker compose pull && docker compose up -d
 ```
 
+Image tags on `ghcr.io/thoemmy/kontama`:
+
+| Tag | |
+|---|---|
+| `1` | The latest 1.x release (recommended) |
+| `latest` | The latest release |
+| `1.0.0` | Exactly this version |
+| `beta` | The newest pre-release |
+| `nightly` | Built from every change to `master`; for testing |
+
+Kontama shows in the web UI when a new release is out.
+
 ## 🗣️ Community and Contribution
 
 - Bug reports: https://github.com/Thoemmy/kontama/issues
 - Questions and ideas: https://github.com/Thoemmy/kontama/discussions
-- Translations: see the [translation guide](./frontend/src/lang/README.md)
+- Translations: Kontama is in English and German; for another language, see the [translation guide](./frontend/src/lang/README.md)
 - Pull requests: please read the [guide](./CONTRIBUTING.md) first
 
 ## FAQ

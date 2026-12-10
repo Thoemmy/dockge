@@ -7,15 +7,14 @@ Here are some references:
 ### ✅ Usually accepted:
 - Bug fix
 - Security fix
-- Adding new language files (see [these instructions](https://github.com/Thoemmy/kontama/blob/master/frontend/src/lang/README.md))
 - Adding new language keys: `$t("...")`
 
 ### ⚠️ Discussion required:
 - Large pull requests
 - New features
+- A new language: only complete translations are added (see [these instructions](https://github.com/Thoemmy/kontama/blob/master/frontend/src/lang/README.md))
 
 ### ❌ Won't be merged:
-- A dedicated PR for translating existing languages (see [these instructions](https://github.com/Thoemmy/kontama/blob/master/frontend/src/lang/README.md))
 - Do not pass the auto-test
 - Any breaking changes
 - Duplicated pull requests
@@ -129,7 +128,7 @@ If for security / bug / other reasons, a library must be updated, breaking chang
 
 Please add **all** the strings which are translatable to `src/lang/en.json` (If translation keys are omitted, they can not be translated).
 
-Other languages can be translated in the same or a later pull request; see the [translation guide](./frontend/src/lang/README.md).
+Add the German text to `src/lang/de.json` in the same pull request; see the [translation guide](./frontend/src/lang/README.md).
 
 ## Spelling & Grammar
 
