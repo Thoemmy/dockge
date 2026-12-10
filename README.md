@@ -110,7 +110,7 @@ Kontama trusts it for its own requests and copies it, together with the usual ce
 
 ### Single sign-on
 
-Settings → Security → Single sign-on (OIDC) connects Kontama to an OpenID Connect provider such as Keycloak, Authentik, Entra ID or Google. At the provider, create a confidential (or public, PKCE-only) client for the authorization code flow and register the redirect URI the card shows: the address you open Kontama at, followed by `/api/oidc/callback`. Enter the issuer, client ID and secret in the card, and test the connection.
+Settings → Security → Single sign-on (OIDC) connects Kontama to an OpenID Connect provider such as Keycloak, Authentik, Entra ID or Google. At the provider, create a confidential (or public, PKCE-only) client for the authorization code flow and register the redirect URI the card shows: the address you open Kontama at, followed by `/api/oidc/callback`. Enter the issuer, client ID and secret in the card, and test the connection. For Entra ID the issuer is `https://login.microsoftonline.com/<tenant ID>/v2.0`; the address of the "OpenID Connect metadata document" works as well.
 
 A person who signs in for the first time gets an account with the role you choose in the card; an admin can change it under Settings → Users. Accounts are linked by the provider's subject, not by name; if the name is taken by a local account, `-sso` is added. Passwords and a second factor are managed at the provider. Local accounts keep signing in with their password: the first admin, and the accounts remote hosts use to connect.
 

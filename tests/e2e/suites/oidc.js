@@ -57,6 +57,10 @@ const head = url => new Promise((resolve, reject) => {
   check("test: provider answers", r.ok && r.endpoints.authorization === IDP + "/authorize", r);
   r = await main("testOidcProvider", "http://localhost:5999");
   check("test: nothing there", !r.ok && /localhost:5999/.test(r.msg), r);
+  r = await main("testOidcProvider", IDP + "/.well-known/openid-configuration");
+  check("test: configuration address as issuer", r.ok && r.endpoints.token === IDP + "/token", r);
+  r = await main("setOidcSettings", { ...good, issuer: IDP + "/.well-known/openid-configuration" });
+  check("configuration address saved as the issuer", r.ok && r.settings.issuer === IDP, r.settings ?? r);
   r = await main("setOidcSettings", good);
   check("saved, trailing slash dropped", r.ok && r.settings.enabled && r.settings.issuer === IDP && r.settings.hasSecret, r.settings);
   check("the secret never comes back", !JSON.stringify(r).includes("s3cret") && !JSON.stringify(await main("getOidcSettings")).includes("s3cret") && !JSON.stringify(await main("getSettings")).includes("s3cret"));

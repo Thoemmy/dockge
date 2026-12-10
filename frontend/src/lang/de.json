@@ -1630,7 +1630,7 @@
     "ssoEnable": "Anmeldung über den Identity Provider",
     "ssoEnableHint": "Zeigt einen Button auf der Anmeldeseite. Konten werden bei der ersten Anmeldung angelegt.",
     "ssoIssuer": "Issuer",
-    "ssoIssuerHint": "Die Adresse des Providers; Kontama liest seine Konfiguration unter /.well-known/openid-configuration darunter.",
+    "ssoIssuerHint": "Die Adresse des Providers oder die Adresse seiner Konfiguration (…/.well-known/openid-configuration). Entra ID: https://login.microsoftonline.com/<Mandanten-ID>/v2.0",
     "ssoTest": "Testen",
     "ssoTestOk": "Der Provider antwortet: Anmeldung bei {0}",
     "ssoRedirectUri": "Redirect-URI",
