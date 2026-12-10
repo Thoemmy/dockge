@@ -4,21 +4,26 @@
             <form @submit.prevent="submit">
                 <h1 class="h3 mb-3 fw-normal" />
 
-                <div v-if="!tokenRequired" class="form-floating">
+                <div v-if="ssoError" id="sso-error" class="alert alert-danger mb-3" role="alert">
+                    {{ $t(ssoError) }}
+                </div>
+
+                <template v-if="sso.enabled">
+                    <a id="sso-login" class="w-100 btn btn-primary sso-button" href="/api/oidc/login">
+                        <font-awesome-icon icon="right-to-bracket" aria-hidden="true" />
+                        {{ sso.label || $t("ssoSignIn") }}
+                    </a>
+                    <div class="sso-or" aria-hidden="true"><span>{{ $t("ssoOr") }}</span></div>
+                </template>
+
+                <div class="form-floating">
                     <input id="floatingInput" v-model="username" type="text" class="form-control" placeholder="Username" autocomplete="username" required>
                     <label for="floatingInput">{{ $t("Username") }}</label>
                 </div>
 
-                <div v-if="!tokenRequired" class="form-floating mt-3">
+                <div class="form-floating mt-3">
                     <input id="floatingPassword" v-model="password" type="password" class="form-control" placeholder="Password" autocomplete="current-password" required>
                     <label for="floatingPassword">{{ $t("Password") }}</label>
-                </div>
-
-                <div v-if="tokenRequired">
-                    <div class="form-floating mt-3">
-                        <input id="otp" v-model="token" type="text" maxlength="6" class="form-control" placeholder="123456" autocomplete="one-time-code" required>
-                        <label for="otp">{{ $t("Token") }}</label>
-                    </div>
                 </div>
 
                 <div class="form-check mb-3 mt-3 d-flex justify-content-center pe-4">
@@ -30,7 +35,7 @@
                         </label>
                     </div>
                 </div>
-                <button class="w-100 btn btn-primary" type="submit" :disabled="processing">
+                <button class="w-100 btn" :class="sso.enabled ? 'btn-outline-primary' : 'btn-primary'" type="submit" :disabled="processing">
                     {{ $t("Login") }}
                 </button>
 
@@ -43,20 +48,39 @@
 </template>
 
 <script>
+const SSO_ERRORS = [ "ssoNotConfigured", "ssoProviderError", "ssoDenied", "ssoExpired", "ssoFailed", "ssoAccountOff" ];
+
 export default {
     data() {
         return {
             processing: false,
             username: "",
             password: "",
-            token: "",
             res: null,
-            tokenRequired: false,
+            // Single sign-on: on, and the button's text
+            sso: { enabled: false,
+                label: "" },
+            ssoError: "",
         };
     },
 
     mounted() {
         document.title += " - Login";
+        // Back from a failed single sign-on
+        const params = new URLSearchParams(window.location.search);
+        const error = params.get("sso_error");
+        if (error) {
+            this.ssoError = SSO_ERRORS.includes(error) ? error : "ssoFailed";
+            params.delete("sso_error");
+            const rest = params.toString();
+            history.replaceState(history.state, "", window.location.pathname + (rest ? `?${rest}` : ""));
+        }
+        this.$root.getSocket().emit("oidcInfo", (res) => {
+            if (res?.ok) {
+                this.sso = { enabled: res.enabled,
+                    label: res.label };
+            }
+        });
     },
 
     unmounted() {
@@ -71,14 +95,9 @@ export default {
         submit() {
             this.processing = true;
 
-            this.$root.login(this.username, this.password, this.token, (res) => {
+            this.$root.login(this.username, this.password, (res) => {
                 this.processing = false;
-
-                if (res.tokenRequired) {
-                    this.tokenRequired = true;
-                } else {
-                    this.res = res;
-                }
+                this.res = res;
             });
         },
 
@@ -101,6 +120,29 @@ export default {
 
     > .form-control {
         padding-left: 1.3rem;
+    }
+}
+
+.sso-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--dk-space-2);
+}
+
+.sso-or {
+    display: flex;
+    align-items: center;
+    gap: var(--dk-space-3);
+    margin: var(--dk-space-4) 0;
+    color: var(--dk-color-text-muted);
+    font-size: 0.875rem;
+
+    &::before,
+    &::after {
+        content: "";
+        flex: 1;
+        border-top: 1px solid var(--dk-color-border);
     }
 }
 

@@ -18,7 +18,7 @@
                     <span class="users__name" role="cell">
                         <span class="users__username">{{ user.username }}</span>
                         <span v-if="user.id === selfId" class="users__tag">{{ $t("userYou") }}</span>
-                        <span v-if="user.twoFA" class="users__tag users__tag--2fa" :title="$t('user2FAOn')">2FA</span>
+                        <span v-if="user.source === 'oidc'" class="users__tag users__tag--sso" :title="user.email ? $t('userSsoOf', [ user.email ]) : $t('userSso')">SSO</span>
                     </span>
                     <span role="cell">
                         <select
@@ -44,7 +44,7 @@
                     </span>
                     <span class="users__muted" role="cell" :title="user.lastLogin ? new Date(user.lastLogin).toLocaleString() : ''">{{ user.lastLogin ? ago(user.lastLogin) : $t("userNever") }}</span>
                     <span class="users__actions" role="cell">
-                        <DkButton size="sm" variant="outline-neutral" icon="key" class="user-password" :title="$t('userSetPassword')" :aria-label="$t('userSetPasswordOf', [ user.username ])" @click="openPassword(user)" />
+                        <DkButton v-if="user.source !== 'oidc'" size="sm" variant="outline-neutral" icon="key" class="user-password" :title="$t('userSetPassword')" :aria-label="$t('userSetPasswordOf', [ user.username ])" @click="openPassword(user)" />
                         <DkButton v-if="user.id !== selfId" size="sm" variant="outline-danger" icon="trash" class="user-delete" :title="$t('userRemove')" :aria-label="$t('userRemoveOf', [ user.username ])" @click="removeTarget = user" />
                     </span>
                 </div>
@@ -125,7 +125,8 @@ interface UserInfo {
     username: string;
     role: Role;
     active: boolean;
-    twoFA: boolean;
+    source: "local" | "oidc";
+    email: string;
     createdDate: string | null;
     lastLogin: string | null;
 }
@@ -336,7 +337,7 @@ onMounted(load);
     font-size: var(--dk-font-size-xs);
 }
 
-.users__tag--2fa {
+.users__tag--sso {
     color: var(--dk-color-status-active);
 }
 

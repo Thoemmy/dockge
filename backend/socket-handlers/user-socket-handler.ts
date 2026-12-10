@@ -3,10 +3,62 @@ import { KontamaServer } from "../kontama-server";
 import { callbackError, callbackResult, checkLogin, KontamaSocket } from "../util-server";
 import { addUser, deleteUser, listUsers, resetUserPassword, updateUser } from "../users";
 import { recordAudit } from "../audit";
+import { oidcPublicInfo, oidcSettings, setOidcSettings, testProvider } from "../oidc";
 
 /** Users (Settings → Users); admins only, see permissions.ts */
 export class UserSocketHandler extends SocketHandler {
     create(socket : KontamaSocket, server : KontamaServer) {
+
+        // For the sign-in page, before anyone is signed in
+        socket.on("oidcInfo", async (callback : unknown) => {
+            try {
+                callbackResult({ ok: true,
+                    ...await oidcPublicInfo() }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        socket.on("getOidcSettings", async (callback : unknown) => {
+            try {
+                checkLogin(socket);
+                callbackResult({ ok: true,
+                    settings: await oidcSettings() }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        socket.on("setOidcSettings", async (data : unknown, callback : unknown) => {
+            try {
+                checkLogin(socket);
+                const settings = await setOidcSettings(data);
+                recordAudit({ action: "sso_settings",
+                    socket,
+                    ok: true,
+                    detail: { enabled: settings.enabled,
+                        issuer: settings.issuer,
+                        clientId: settings.clientId,
+                        defaultRole: settings.defaultRole,
+                        secretChanged: typeof (data as Record<string, unknown>)?.clientSecret === "string" } });
+                callbackResult({ ok: true,
+                    msg: "Saved",
+                    msgi18n: true,
+                    settings }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        socket.on("testOidcProvider", async (issuer : unknown, callback : unknown) => {
+            try {
+                checkLogin(socket);
+                callbackResult({ ok: true,
+                    endpoints: await testProvider(issuer) }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
 
         socket.on("userList", async (callback : unknown) => {
             try {

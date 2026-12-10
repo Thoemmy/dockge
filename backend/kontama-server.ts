@@ -2,6 +2,7 @@ import "dotenv/config";
 import { MainRouter } from "./routers/main-router";
 import { BackupTransferRouter } from "./backup-transfer";
 import { SbomRouter } from "./sbom";
+import { OidcRouter } from "./oidc";
 import * as fs from "node:fs";
 import { PackageJson } from "type-fest";
 import { Database } from "./database";
@@ -83,6 +84,7 @@ export class KontamaServer {
         new MainRouter(),
         new BackupTransferRouter(),
         new SbomRouter(),
+        new OidcRouter(),
     ];
 
     /**
@@ -409,7 +411,7 @@ export class KontamaServer {
         socket.join(user.id.toString());
 
         this.sendInfo(socket);
-        this.sendUserInfo(socket, user.username);
+        this.sendUserInfo(socket, user.username, user.auth_source === "oidc" ? "oidc" : "local");
         touchLogin(user.id).catch((e : unknown) => log.debug("auth", e));
 
         try {
@@ -814,11 +816,12 @@ export class KontamaServer {
      * @param socket Socket
      * @param username Username
      */
-    sendUserInfo(socket : KontamaSocket, username : string) {
+    sendUserInfo(socket : KontamaSocket, username : string, source : "local" | "oidc") {
         socket.emit("userInfo", {
             id: socket.userID,
             username,
             role: socket.userRole,
+            source,
         });
     }
 
