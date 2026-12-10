@@ -47,7 +47,7 @@ Fix these first (details and suggested fixes are in the linked files):
    save. `getStack` (viewers) and `deleteStack`, start/stop and the other actions accept names like
    `..` or `nextcloud/data`, so `deleteStack` can delete folders outside the stacks folder.
    [05](05-stacks-editor-files.md)
-2. **12.1 Interrupted or slow uploads replace files with a truncated copy.** After the 60 s helper
+2. ✅ **12.1 Interrupted or slow uploads replace files with a truncated copy.** After the 60 s helper
    timeout, or when the browser aborts, `cat` sees EOF and the partial file is moved over the
    original. [12](12-volumes-backups.md)
 3. **8.1 / 17.1 "Sync & deploy" from Git skips enforcement.** Blocked images start without a
@@ -77,3 +77,4 @@ Findings fixed after the review, one commit each. The finding itself is marked *
 | Finding | Fix |
 |---|---|
 | [5.1](05-stacks-editor-files.md) Stack names are not validated outside `save` | Every stack action now goes through `Stack.getStack`, which accepts only a plain folder name (`^[a-z0-9_-]+$`) and answers "Stack not found" otherwise; `delete()` also checks that the folder is directly inside the stacks folder before `rm`. Tested in the e2e suite `review` (getStack/deleteStack/startStack with `..`, `../decoy`, `nextcloud/data`, `""`, …). |
+| [12.1](12-volumes-backups.md) An interrupted or slow file upload replaces the file with a truncated copy | The upload route now requires `Content-Length` and passes it to the helper, which compares it with the bytes received and only then moves the file into place; otherwise the part file is removed and the answer is "The upload broke off; nothing was changed". A request that is aborted or fails stops the helper at once (before, it waited for the 60 s timeout). The timeout of an upload starts again whenever bytes arrive, so slow uploads of large files are no longer cut off. Tested in the e2e suite `review`. |

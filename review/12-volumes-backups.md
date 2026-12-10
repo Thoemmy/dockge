@@ -18,6 +18,8 @@ data folder are deleted.
 
 ## 12.1 An interrupted or slow file upload replaces the file with a truncated copy — High (bug, data loss)
 
+**Status: ✅ Fixed.** The upload route now requires `Content-Length` and passes it to the helper, which compares it with the bytes received and only then moves the file into place; otherwise the part file is removed and the answer is "The upload broke off; nothing was changed". A request that is aborted or fails stops the helper at once (before, it waited for the 60 s timeout). The timeout of an upload starts again whenever bytes arrive, so slow uploads of large files are no longer cut off. Tested in the e2e suite `review`.
+
 `uploadIntoVolume()` streams the HTTP body into the helper's stdin:
 
 ```sh
