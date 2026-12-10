@@ -40,6 +40,7 @@ declare module 'vue' {
     GitDiffDialog: typeof import('./src/components/git/GitDiffDialog.vue')['default']
     GitStatePill: typeof import('./src/components/git/GitStatePill.vue')['default']
     GlobalEnv: typeof import('./src/components/settings/GlobalEnv.vue')['default']
+    HealthCard: typeof import('./src/components/dashboard/HealthCard.vue')['default']
     HostPicker: typeof import('./src/components/HostPicker.vue')['default']
     Hosts: typeof import('./src/components/settings/Hosts.vue')['default']
     HostsCard: typeof import('./src/components/dashboard/HostsCard.vue')['default']

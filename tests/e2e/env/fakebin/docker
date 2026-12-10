@@ -94,7 +94,12 @@ elif [[ "$1" == "inspect" ]]; then
       paperless-paperless-1) st=exited; start=$((now-7200)); rc=5; health=""; ec=137 ;;
       *) st=running; start=$((now-10800)); rc=0; health=""; ec=0 ;;
     esac
-    h=""; [ -n "$health" ] && h=',"Health":{"Status":"'$health'"}'
+    h=""; [ -n "$health" ] && h=',"Health":{"Status":"'$health'","FailingStreak":0,"Log":[]}'
+    [ "$health" = unhealthy ] && h=',"Health":{"Status":"unhealthy","FailingStreak":6,"Log":[{"ExitCode":1,"Output":"mysqladmin: connect to server at '"'"'localhost'"'"' failed\n"}]}'
+    # Created: demo-web-1 was redeployed 10 minutes ago, so the stops before that are not its own
+    created=$((now-200000)); [ "$n" = demo-web-1 ] && created=$((now-600))
+    # Memory limits: redis is close to its limit, jellyfin far from it
+    mem=0; [ "$n" = nextcloud-redis-1 ] && mem=13631488; [ "$n" = jellyfin-jellyfin-1 ] && mem=4294967296
     fin='0001-01-01T00:00:00Z'; [ "$st" = exited ] && fin=$(iso $((now-720)))
     run=false; [ "$st" = running ] && run=true
     V() { printf '{"Type":"volume","Name":"%s","Source":"/var/lib/docker/volumes/%s/_data","Destination":"%s","RW":%s}' "$1" "$1" "$2" "${3:-true}"; }
@@ -121,7 +126,7 @@ elif [[ "$1" == "inspect" ]]; then
     labels='"com.docker.compose.project":"'$proj'","com.docker.compose.service":"'$svc'"'
     [ "$n" = portainer ] && labels=""
     [ "$n" = traefik ] && labels='"com.docker.compose.project":"traefik","com.docker.compose.service":"traefik"'
-    out+="$sep"'{"Name":"/'$n'","Image":"sha256:'$img'","Mounts":['$mounts'],"NetworkSettings":{"Networks":{'$nets'}},"RestartCount":'$rc',"State":{"Running":'$run',"Status":"'$st'","StartedAt":"'$(iso $start)'","FinishedAt":"'$fin'","ExitCode":'$ec$h'},"Config":{"Image":"'$proj':latest","Labels":{'$labels'}}}'
+    out+="$sep"'{"Name":"/'$n'","Image":"sha256:'$img'","Mounts":['$mounts'],"NetworkSettings":{"Networks":{'$nets'}},"Created":"'$(iso $created)'","HostConfig":{"Memory":'$mem'},"RestartCount":'$rc',"State":{"Running":'$run',"Status":"'$st'","StartedAt":"'$(iso $start)'","FinishedAt":"'$fin'","ExitCode":'$ec$h'},"Config":{"Image":"'$proj':latest","Labels":{'$labels'}}}'
     sep=","
   done
   echo "$out]"
@@ -172,10 +177,17 @@ elif [[ "$1" == "pull" ]]; then
   python3 $E2E_WORK/fakeimg.py pull "${@: -1}"; exit $?
 elif [[ "$1" == "login" || "$1" == "logout" ]]; then
   python3 $E2E_WORK/fakelogin.py "$@"; exit $?
+elif [[ "$1" == "events" ]]; then
+  # Stops of the last hour: jellyfin-worker-1 keeps restarting; demo-web-1 stopped before its redeploy
+  now=$(date -u +%s)
+  E() { printf '{"status":"die","id":"%s","Type":"container","Action":"die","Actor":{"ID":"%s","Attributes":{"exitCode":"1","name":"%s"}},"scope":"local","time":%s}\n' "$1" "$1" "$1" "$2"; }
+  for m in 5 17 29 41; do E jellyfin-worker-1 $((now-m*60)); done
+  for m in 20 25 30; do E demo-web-1 $((now-m*60)); done
+  E nextcloud-app-1 $((now-50*60))
 elif [[ "$1" == "stats" ]]; then
   echo '{"Name":"nextcloud-app-1","CPUPerc":"8.20%","MemUsage":"842MiB / 15.5GiB","MemPerc":"5.30%","NetIO":"12MB / 3MB","BlockIO":"40MB / 2MB"}'
   echo '{"Name":"nextcloud-db-1","CPUPerc":"3.91%","MemUsage":"1.1GiB / 15.5GiB","MemPerc":"7.10%","NetIO":"1MB / 1MB","BlockIO":"300MB / 90MB"}'
-  echo '{"Name":"nextcloud-redis-1","CPUPerc":"0.20%","MemUsage":"12MiB / 15.5GiB","MemPerc":"0.08%","NetIO":"200kB / 180kB","BlockIO":"0B / 0B"}'
+  echo '{"Name":"nextcloud-redis-1","CPUPerc":"0.20%","MemUsage":"12MiB / 13MiB","MemPerc":"0.08%","NetIO":"200kB / 180kB","BlockIO":"0B / 0B"}'
   echo '{"Name":"jellyfin-jellyfin-1","CPUPerc":"14.10%","MemUsage":"2.1GiB / 15.5GiB","MemPerc":"13.5%","NetIO":"1kB / 0B","BlockIO":"0B / 0B"}'
   echo '{"Name":"demo-web-1","CPUPerc":"0.05%","MemUsage":"9MiB / 15.5GiB","MemPerc":"0.06%","NetIO":"1kB / 0B","BlockIO":"0B / 0B"}'
 fi

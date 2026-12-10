@@ -8,6 +8,7 @@ import { ImageUpdateChecker } from "../image-updates";
 import { getStackDetails, STATS_RANGES } from "../stack-details";
 import type { StatsRange } from "../stack-details";
 import { serverLogPage, serverLogQuery } from "../log";
+import { containerHealth } from "../container-health";
 
 /** Data for the home dashboard, per host (each agent answers for its own) */
 export class DashboardSocketHandler extends AgentSocketHandler {
@@ -20,6 +21,19 @@ export class DashboardSocketHandler extends AgentSocketHandler {
                 callbackResult({
                     ok: true,
                     overview: await getHostOverview(),
+                }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Healthchecks, containers that keep restarting or are near their memory limit
+        agentSocket.on("containerHealth", async (callback) => {
+            try {
+                checkLogin(socket);
+                callbackResult({
+                    ok: true,
+                    report: await containerHealth(),
                 }, callback);
             } catch (e) {
                 callbackError(e, callback);

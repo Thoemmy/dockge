@@ -1559,5 +1559,19 @@
     "composeHint_healthcheck": "hat keinen Healthcheck, außer sein Image bringt einen mit.",
     "composeHintFix_healthcheck": "Ergänze einen Healthcheck, damit Docker und Kontama „läuft“ von „funktioniert“ unterscheiden können.",
     "composeHint_memory": "hat keine Speichergrenze: er kann den ganzen Speicher des Hosts belegen.",
-    "composeHintFix_memory": "Setze mem_limit (z. B. 512m) oder deploy.resources.limits.memory."
+    "composeHintFix_memory": "Setze mem_limit (z. B. 512m) oder deploy.resources.limits.memory.",
+    "containerHealth": "Container-Gesundheit",
+    "healthProblemCount": "{0} Container mit Problem | {0} Container mit Problemen",
+    "healthAllFine": "Alles in Ordnung",
+    "healthcheck_healthy": "gesund",
+    "healthcheck_unhealthy": "ungesund",
+    "healthcheck_starting": "startet",
+    "healthcheck_none": "ohne Healthcheck",
+    "healthUnhealthy": "Healthcheck schlägt fehl",
+    "healthUnhealthyStreak": "Healthcheck schlägt fehl, {0}-mal in Folge",
+    "healthRestarts": "In der letzten Stunde {0}-mal neu gestartet | In der letzten Stunde {0}-mal neu gestartet",
+    "healthRestartingNow": "startet gerade neu",
+    "healthMemory": "Nutzt {0} von {1} Speichergrenze ({2} %)",
+    "healthNothing": "Kein Container ist ungesund, startet ständig neu oder läuft nahe an seiner Speichergrenze.",
+    "healthRules": "Geprüft: fehlschlagende Healthchecks, ab {0} Neustarts in der letzten Stunde, ab {1} % einer Speichergrenze."
 }
