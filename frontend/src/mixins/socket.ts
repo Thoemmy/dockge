@@ -5,6 +5,7 @@ import jwtDecode from "jwt-decode";
 import type { Terminal } from "@xterm/xterm";
 import { AgentSocket } from "../../../common/agent-socket";
 import { withManagedFlag } from "../../../common/util-common";
+import { takeSsoToken } from "../sso-handoff";
 
 let socket : Socket;
 
@@ -135,12 +136,9 @@ export default defineComponent({
     },
     created() {
         // Back from single sign-on: Kontama's session token is in the fragment
-        if (window.location.hash.startsWith("#sso_token=")) {
-            const ssoToken = decodeURIComponent(window.location.hash.slice("#sso_token=".length));
-            history.replaceState(history.state, "", window.location.pathname + window.location.search);
-            if (ssoToken) {
-                this.storage().token = ssoToken;
-            }
+        const ssoToken = takeSsoToken();
+        if (ssoToken) {
+            this.storage().token = ssoToken;
         }
         this.initSocketIO();
     },

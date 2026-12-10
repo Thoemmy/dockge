@@ -20,7 +20,7 @@ export DOCKER_CONFIG="$W/docker-config"
 export KONTAMA_KEV_URL="http://localhost:5055/kev.json"
 export KONTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures enforcement activity logs jobs backups hints health users tlsca"
+ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures enforcement activity logs jobs backups hints health users tlsca oidc"
 SUITES="${*:-$ALL}"
 
 for s in $SUITES; do
@@ -45,6 +45,7 @@ fi
 stop_all() {
     pkill -f "$W/seed-start.mts" 2> /dev/null
     pkill -f "$W/registry.js" 2> /dev/null
+    pkill -f "$W/oidc.js" 2> /dev/null
     pkill -f "$W/gitsrv/server.js" 2> /dev/null
     pkill -f "http.server 8060" 2> /dev/null
 }
@@ -76,6 +77,8 @@ rm -rf "$W/created" "$W/tool-ca.log"
 
 # Helpers and the server
 node "$W/registry.js" > "$W/registry.log" 2>&1 &
+E2E_WORK="$W" node "$W/oidc.js" > "$W/oidc.log" 2>&1 &
+rm -f "$W/oidc-calls.log"
 cd "$E2E_REPO" || exit 1
 PATH="$W/fakebin:$PATH" KONTAMA_DATA_DIR="$W/dk-data" KONTAMA_STACKS_DIR="$W/dk-stacks" \
     NODE_EXTRA_CA_CERTS="$W/extra-ca.pem" nohup npx tsx "$W/seed-start.mts" > "$W/server.log" 2>&1 &

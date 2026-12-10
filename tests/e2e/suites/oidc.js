@@ -1,0 +1,219 @@
+// Single sign-on with OpenID Connect against a fake provider (env/oidc.js):
+// settings and their checks, sign-in through the provider with an account
+// made on first sign-in, linking by subject, name clashes with local
+// accounts, refused tokens (signature, audience, issuer, nonce, expiry,
+// alg none, HS256), a cancelled sign-in, a replayed callback, a turned-off
+// account, the settings card, German; the old 2FA is gone.
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const { chromium } = require("playwright");
+let fails = 0;
+const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
+const S = process.env.E2E_WORK;
+const BASE = "http://localhost:5001";
+const IDP = "http://localhost:5070";
+const PW = "Sh0tsPassw0rd!x";
+
+const control = body => new Promise((resolve, reject) => {
+  const req = http.request(IDP + "/control", { method: "POST", headers: { "content-type": "application/json" } }, res => { res.resume(); res.on("end", resolve); });
+  req.on("error", reject);
+  req.end(JSON.stringify(body));
+});
+/** GET without following redirects: status and Location */
+const head = url => new Promise((resolve, reject) => {
+  http.get(url, res => { res.resume(); resolve({ status: res.statusCode, location: res.headers.location ?? "" }); }).on("error", reject);
+});
+
+(async () => {
+  const b = await chromium.launch(); const errors = [];
+  const watch = p => {
+    p.on("pageerror", e => errors.push(e.message));
+    p.on("console", m => m.type() === "error" && (m.location().url ?? "").startsWith(BASE) && errors.push(`${m.text()} ${m.location().url}`));
+  };
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  const p = await ctx.newPage(); watch(p);
+  await p.goto(BASE + "/");
+  await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", PW); await p.click("button[type=submit]");
+  await p.waitForSelector(".rail__item", { timeout: 15000 });
+  const main = (...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.getSocket().emit(...a, r)), args);
+  const users = async () => (await main("userList")).users;
+
+  // ---- Settings and their checks
+  let r = await main("getOidcSettings");
+  check("defaults", r.ok && r.settings.enabled === false && r.settings.scopes === "openid profile email" && r.settings.defaultRole === "viewer" && r.settings.usernameClaim === "preferred_username" && r.settings.hasSecret === false, r.settings);
+  const good = { enabled: true, issuer: IDP + "/", clientId: "kontama", clientSecret: "s3cret", scopes: "openid profile email", label: "Sign in with Test IdP", defaultRole: "editor", usernameClaim: "preferred_username", redirectUri: BASE + "/api/oidc/callback" };
+  r = await main("setOidcSettings", { ...good, issuer: "" });
+  check("on needs an issuer", !r.ok && r.msg === "ssoIncomplete", r);
+  r = await main("setOidcSettings", { ...good, issuer: "http://idp.example" });
+  check("http only on this machine", !r.ok && r.msg === "ssoInvalidIssuer", r);
+  r = await main("setOidcSettings", { ...good, redirectUri: BASE + "/elsewhere" });
+  check("redirect must be the callback", !r.ok && r.msg === "ssoInvalidRedirect", r);
+  r = await main("setOidcSettings", { ...good, scopes: "profile email" });
+  check("scopes need openid", !r.ok && r.msg === "ssoScopesNeedOpenid", r);
+  r = await main("setOidcSettings", { ...good, defaultRole: "owner" });
+  check("unknown role refused", !r.ok, r);
+  r = await main("testOidcProvider", IDP);
+  check("test: provider answers", r.ok && r.endpoints.authorization === IDP + "/authorize", r);
+  r = await main("testOidcProvider", "http://localhost:5999");
+  check("test: nothing there", !r.ok && /localhost:5999/.test(r.msg), r);
+  r = await main("setOidcSettings", good);
+  check("saved, trailing slash dropped", r.ok && r.settings.enabled && r.settings.issuer === IDP && r.settings.hasSecret, r.settings);
+  check("the secret never comes back", !JSON.stringify(r).includes("s3cret") && !JSON.stringify(await main("getOidcSettings")).includes("s3cret") && !JSON.stringify(await main("getSettings")).includes("s3cret"));
+  r = await main("setOidcSettings", { ...good, clientSecret: undefined, label: "Sign in with Test IdP" });
+  check("saving without a secret keeps it", r.ok && r.settings.hasSecret);
+
+  // ---- Sign-in page
+  const anon = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  let a = await anon.newPage(); watch(a);
+  await a.goto(BASE + "/");
+  await a.waitForSelector("#sso-login", { timeout: 10000 });
+  check("button with its label", (await a.innerText("#sso-login")).trim() === "Sign in with Test IdP");
+  check("local sign-in still there", await a.locator("#floatingInput").count() === 1 && /or with a local account/.test(await a.innerText(".form")));
+  check("no 2FA token field", await a.locator("#otp").count() === 0);
+  await a.screenshot({ path: S + "/oidc-login.png" });
+
+  // ---- First sign-in: account made with the default role
+  await control({ user: { sub: "u-1001", preferred_username: "alice", email: "alice@example.com", name: "Alice" }, fault: "ok" });
+  const before = (await users()).length;
+  await a.click("#sso-login");
+  await a.waitForSelector(".rail__item", { timeout: 15000 });
+  check("signed in through the provider", true);
+  check("token not left in the address", !a.url().includes("sso_token"), a.url());
+  const me = await a.evaluate(() => { const r = document.querySelector("#app")._vnode.component.proxy; return { name: r.username, role: r.userRole, source: r.userSource }; });
+  check("as alice, editor, from SSO", me.name === "alice" && me.role === "editor" && me.source === "oidc", me);
+  let list = await users();
+  const alice = list.find(u => u.username === "alice");
+  check("account made", list.length === before + 1 && alice?.source === "oidc" && alice.role === "editor" && alice.email === "alice@example.com", alice);
+  const calls = fs.readFileSync(path.join(S, "oidc-calls.log"), "utf-8");
+  const authz = JSON.parse((calls.match(/authorize (\{.*\})/) ?? [])[1] ?? "{}");
+  check("PKCE S256, nonce, state, scopes", authz.code_challenge_method === "S256" && authz.code_challenge?.length >= 43 && authz.nonce && authz.state && authz.scope === "openid profile email" && authz.redirect_uri === BASE + "/api/oidc/callback", authz);
+  check("client authenticated at the token endpoint", /token auth=kontama grant_type=authorization_code/.test(calls), calls.slice(-300));
+  await a.goto(BASE + "/settings/account");
+  await a.waitForSelector("#account-sso", { timeout: 10000 });
+  check("account page: SSO, no password form", /Through single sign-on/.test(await a.innerText("#account-sso")) && await a.locator("#current-password").count() === 0);
+  await a.screenshot({ path: S + "/oidc-account.png" });
+
+  // ---- Again: same account, e-mail kept up to date
+  await a.click("#logout-btn");
+  await a.waitForSelector("#sso-login", { timeout: 10000 });
+  await control({ user: { sub: "u-1001", preferred_username: "alice-renamed", email: "alice@new.example", name: "Alice" }, fault: "ok" });
+  await a.click("#sso-login");
+  await a.waitForSelector(".rail__item", { timeout: 15000 });
+  list = await users();
+  check("linked by subject: no second account, name kept", list.length === before + 1 && list.find(u => u.id === alice.id)?.username === "alice", list.map(u => u.username));
+  check("e-mail updated", list.find(u => u.id === alice.id)?.email === "alice@new.example");
+
+  // ---- A local account with the same name is not taken over
+  r = await main("addUser", { username: "bob", password: PW + "b", role: "admin" });
+  const bobId = r.user?.id;
+  await anon.clearCookies(); await a.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await control({ user: { sub: "u-2002", preferred_username: "bob", email: "bob@example.com", name: "Bob" }, fault: "ok" });
+  await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
+  await a.click("#sso-login");
+  await a.waitForSelector(".rail__item", { timeout: 15000 });
+  const who = await a.evaluate(() => { const r = document.querySelector("#app")._vnode.component.proxy; return { name: r.username, role: r.userRole }; });
+  check("clash: own account bob-sso, not the local admin bob", who.name === "bob-sso" && who.role === "editor", who);
+  list = await users();
+  check("local bob unchanged", list.find(u => u.id === bobId)?.source === "local" && list.find(u => u.id === bobId)?.role === "admin");
+
+  // ---- SSO accounts have no password
+  const s2 = await b.newContext(); const q = await s2.newPage();
+  await q.goto(BASE + "/");
+  const pwLogin = await q.evaluate(() => new Promise(r => document.querySelector("#app")._vnode.component.proxy.getSocket().emit("login", { username: "alice", password: "anything1A" }, r)));
+  check("no password sign-in for SSO accounts", !pwLogin.ok, pwLogin);
+  await s2.close();
+  r = await main("resetUserPassword", alice.id, PW + "z");
+  check("no password can be set for them", !r.ok, r);
+
+  // ---- Refused tokens
+  for (const [ fault, reason ] of [ [ "badsig", /signature is not valid/ ], [ "wrongaud", /meant for another client/ ], [ "wrongiss", /another issuer/ ], [ "wrongnonce", /another sign-in/ ], [ "expired", /expired/ ], [ "none", /signed with none/ ], [ "hs256", /signed with HS256/ ] ]) {
+    await anon.clearCookies(); await a.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await control({ user: { sub: "u-3003", preferred_username: "mallory", name: "Mallory" }, fault });
+    await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
+    await a.click("#sso-login");
+    await a.waitForSelector("#sso-error", { timeout: 15000 }).catch(() => {});
+    const shown = await a.locator("#sso-error").innerText().catch(() => "");
+    const audit = (await main("auditPage", { category: "auth" })).entries?.find(x => x.action === "sso_login_failed");
+    check(`${fault}: refused`, /Single sign-on failed/.test(shown) && await a.locator(".rail__item").count() === 0 && reason.test(String(audit?.detail ?? "")), { shown, detail: audit?.detail });
+  }
+  check("refused tokens made no account", !(await users()).some(u => u.username.startsWith("mallory")));
+  check("error removed from the address", !a.url().includes("sso_error"), a.url());
+
+  // ---- Cancelled at the provider, replayed callback
+  await control({ user: { sub: "u-3003", preferred_username: "mallory" }, fault: "deny" });
+  await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
+  await a.click("#sso-login");
+  await a.waitForSelector("#sso-error", { timeout: 15000 }).catch(() => {});
+  check("cancelled", /cancelled at the identity provider/.test(await a.locator("#sso-error").innerText().catch(() => "")));
+  let h = await head(BASE + "/api/oidc/callback?code=abc&state=never-issued");
+  check("unknown state refused", h.status === 302 && h.location === "/?sso_error=ssoExpired", h);
+
+  // ---- Turned-off account
+  await main("updateUser", alice.id, { active: false });
+  await control({ user: { sub: "u-1001", preferred_username: "alice", email: "alice@new.example" }, fault: "ok" });
+  await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
+  await a.click("#sso-login");
+  await a.waitForSelector("#sso-error", { timeout: 15000 }).catch(() => {});
+  check("turned-off account can't sign in", /turned off/.test(await a.locator("#sso-error").innerText().catch(() => "")) && await a.locator(".rail__item").count() === 0);
+
+  // ---- Default role viewer; username from e-mail
+  await main("setOidcSettings", { ...good, clientSecret: undefined, defaultRole: "viewer", usernameClaim: "email" });
+  await control({ user: { sub: "u-4004", preferred_username: "carol", email: "carol@example.com", name: "Carol" }, fault: "ok" });
+  await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
+  await a.click("#sso-login");
+  await a.waitForSelector(".rail__item", { timeout: 15000 });
+  const carol = (await users()).find(u => u.email === "carol@example.com");
+  check("viewer by default, named by e-mail", carol?.role === "viewer" && carol.username === "carol@example.com", carol);
+
+  // ---- Audit
+  const auth = (await main("auditPage", { category: "auth" })).entries ?? [];
+  check("audit: made, signed in, settings", [ "sso_user_created", "sso_login", "sso_login_failed", "sso_settings" ].every(x => auth.some(i => i.action === x)), [ ...new Set(auth.map(i => i.action)) ]);
+
+  // ---- Settings card
+  await p.goto(BASE + "/settings/security");
+  await p.waitForSelector("#sso-form", { timeout: 10000 });
+  check("card filled", await p.inputValue("#sso-issuer") === IDP && await p.inputValue("#sso-client-id") === "kontama" && await p.inputValue("#sso-client-secret") === "" && await p.getAttribute("#sso-client-secret", "placeholder") === "••••••••");
+  check("redirect URI shown", await p.inputValue("#sso-redirect") === BASE + "/api/oidc/callback");
+  await p.click("#sso-test");
+  await p.waitForSelector("#sso-test-result", { timeout: 10000 });
+  check("test from the card", /The provider answers: sign-in at localhost:5070/.test(await p.innerText("#sso-test-result")));
+  await p.selectOption("#sso-default-role", "editor");
+  await p.click("#sso-save");
+  await p.waitForTimeout(800);
+  check("saved from the card, secret kept", (await main("getOidcSettings")).settings.defaultRole === "editor" && (await main("getOidcSettings")).settings.hasSecret);
+  check("no 2FA on the security page", !/Two Factor|2FA/i.test(await p.innerText(".settings__content")));
+  await p.locator("#sso-form").screenshot({ path: S + "/oidc-settings.png" });
+  await p.evaluate(() => localStorage.setItem("locale", "de"));
+  await p.reload();
+  await p.waitForSelector("#sso-form", { timeout: 10000 });
+  const de = await p.innerText(".settings__content");
+  check("German", /Single Sign-on \(OIDC\)/.test(de) && /Rolle neuer Konten/.test(de) && /Client-Secret/.test(de), de.slice(0, 300));
+  await p.evaluate(() => localStorage.setItem("locale", "en"));
+
+  // ---- Users page shows the source
+  await p.goto(BASE + "/settings/users");
+  await p.waitForSelector(".user-row[data-user='bob-sso']", { timeout: 10000 });
+  check("SSO badge, no password button", await p.locator(".user-row[data-user='bob-sso'] .users__tag--sso").count() === 1 && await p.locator(".user-row[data-user='bob-sso'] .user-password").count() === 0 && await p.locator(".user-row[data-user='bob'] .user-password").count() === 1);
+
+  // ---- Off again
+  await main("setOidcSettings", { ...good, clientSecret: "", enabled: false });
+  check("secret removed", (await main("getOidcSettings")).settings.hasSecret === false);
+  h = await head(BASE + "/api/oidc/login");
+  check("off: login route refuses", h.location === "/?sso_error=ssoNotConfigured", h);
+  await anon.clearCookies(); await a.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await a.goto(BASE + "/"); await a.waitForSelector("#floatingInput", { timeout: 10000 });
+  await a.waitForTimeout(500);
+  check("off: no button", await a.locator("#sso-login").count() === 0);
+
+  // Clean up
+  for (const u of await users()) {
+    if (u.source === "oidc" || u.username === "bob") {
+      await main("deleteUser", u.id);
+    }
+  }
+  check("cleaned up", (await users()).length === 1);
+
+  check("no page errors", errors.length === 0, errors);
+  console.log(`oidc: fails=${fails}`); await b.close(); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
