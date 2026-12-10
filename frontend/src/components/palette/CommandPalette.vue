@@ -170,7 +170,7 @@ function gotoCommands(): PaletteCommand[] {
         page("account", `${t("Settings")} › ${t("myAccount")}`, "/settings/account", "user", "account password profile logout sign out konto"),
         page("users", `${t("Settings")} › ${t("users")}`, "/settings/users", "users", "users accounts roles admin editor viewer benutzer", "admin"),
         page("general", `${t("Settings")} › ${t("general")}`, "/settings/general", "cog", "language theme dark light appearance hostname"),
-        page("security", `${t("Settings")} › ${t("Security")}`, "/settings/security", "cog", "password auth 2fa", "admin"),
+        page("security", `${t("Settings")} › ${t("Security")}`, "/settings/security", "cog", "password auth sso oidc single sign-on", "admin"),
         page("hosts", `${t("Settings")} › ${t("hostsAndAgents")}`, "/settings/hosts", "server", "agent host remote server add", "admin"),
         page("git", `${t("Settings")} › ${t("gitRepositories")}`, "/settings/git", "code-branch", "git github repository gitops import sync argo", "admin"),
         page("templateCatalogs", `${t("Settings")} › ${t("templateCatalogs")}`, "/settings/templates", "shapes", "template catalog portainer arcane", "admin"),

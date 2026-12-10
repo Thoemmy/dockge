@@ -151,7 +151,7 @@ const CATEGORY_ICONS: Record<Category, string> = {
 /** Kind of each action, as in backend/audit.ts */
 const ACTION_KIND: Record<string, Category> = {};
 const KIND_ACTIONS: Record<Category, string[]> = {
-    auth: [ "login", "login_failed", "login_2fa_failed", "login_blocked", "password_changed", "setup", "sessions_signed_out" ],
+    auth: [ "login", "login_failed", "login_2fa_failed", "login_blocked", "sso_login", "sso_login_failed", "sso_user_created", "sso_settings", "password_changed", "setup", "sessions_signed_out", "user_added", "user_updated", "user_password_reset", "user_removed", "permission_denied" ],
     settings: [ "setting_changed", "settings_saved", "template_catalog_added", "template_catalog_removed", "template_catalog_selected" ],
     hosts: [ "agent_added", "agent_removed", "agent_updated" ],
     security: [ "registry_login", "registry_logout", "scan_setting", "signature_setting", "signature_rule_saved", "signature_rule_deleted", "enforcement_setting" ],
