@@ -4,6 +4,7 @@
  * backups; host folders that containers mount (bind mounts); creating and
  * removing volumes.
  */
+import fs from "fs";
 import childProcessAsync from "promisify-child-process";
 import { log } from "./log";
 import { parseBytes } from "./stack-details";
@@ -43,6 +44,12 @@ export interface VolumeInfo {
     status: MountStatus;
     /** Not created by compose and no container uses it: a leftover, or made by hand */
     anonymous: boolean;
+    /**
+     * Removed by "Remove unused": unused, and either anonymous or left from a
+     * stack whose folder is gone. Named volumes of stacks that are down keep
+     * their data (as `docker volume prune` does since Docker 23).
+     */
+    prunable: boolean;
     backups: number;
     lastBackup: string | null;
 }
@@ -188,12 +195,18 @@ export async function listVolumes(server: KontamaServer, fresh = false): Promise
         backupsOf.set(backup.volume, list);
     }
 
+    // Stacks in the stacks folder: their named volumes stay while they are down
+    const stackFolders = new Set(fs.existsSync(server.stacksDir)
+        ? fs.readdirSync(server.stacksDir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
+        : []);
     const volumes: VolumeInfo[] = (Array.isArray(inspected) ? inspected : []).map((obj: Record<string, unknown>) => {
         const name = String(obj.Name ?? "");
         const labels = (obj.Labels ?? {}) as Record<string, string>;
         const users = mounts.volumes.get(name) ?? [];
         const project = labels["com.docker.compose.project"] ?? users.find(user => user.project)?.project ?? "";
         const own = backupsOf.get(name) ?? [];
+        const status = statusOf(users);
+        const anonymous = !project && users.length === 0 && /^[0-9a-f]{64}$/.test(name);
         return {
             name,
             driver: String(obj.Driver ?? "local"),
@@ -205,8 +218,9 @@ export async function listVolumes(server: KontamaServer, fresh = false): Promise
             sizeBytes: sizes.get(name) ?? -1,
             project,
             users,
-            status: statusOf(users),
-            anonymous: !project && users.length === 0 && /^[0-9a-f]{64}$/.test(name),
+            status,
+            anonymous,
+            prunable: status === "unused" && (anonymous || (project !== "" && !stackFolders.has(project))),
             backups: own.length,
             lastBackup: own[0]?.createdAt ?? null,
         };
@@ -319,7 +333,7 @@ export async function removeVolumes(server: KontamaServer, names: unknown): Prom
     const { volumes } = await listVolumes(server);
     let targets: VolumeInfo[];
     if (names === "unused") {
-        targets = volumes.filter(volume => volume.status === "unused");
+        targets = volumes.filter(volume => volume.prunable);
     } else if (Array.isArray(names) && names.length > 0 && names.length <= 500) {
         for (const name of names) {
             checkVolumeName(name);

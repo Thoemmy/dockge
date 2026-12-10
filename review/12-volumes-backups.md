@@ -67,6 +67,8 @@ block when headers were sent, so the client sees a failed download.
 
 ## 12.3 "Remove unused volumes" deletes named data volumes of stacks that are down — Medium
 
+**Status: ✅ Fixed.** Confirmed in the code. “Remove unused” now only takes anonymous volumes and leftovers of compose projects whose folder is gone from the stacks folder (`prunable` in `backend/volumes.ts`). Named volumes of stacks that are down stay, and the dialog says how many are kept; they can still be removed one by one or by choosing them. e2e: `voldetail.js`.
+
 `removeVolumes(server, "unused")` removes every volume with `status === "unused"`, meaning no
 container, running or stopped, mounts it. That includes the **named data volumes of every stack
 that is currently `down`** (the containers are gone after `docker compose down`, but the data
