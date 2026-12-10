@@ -31,6 +31,8 @@ export interface VolumeBackup {
     reason: string;
     /** Stack the backup was made for, if any */
     stack?: string;
+    /** Scheduled job that made it; none on backups from before jobs recorded it */
+    job?: number;
     /** Uploaded: the file's name on the uploader's computer */
     fileName?: string;
     /** The last restore test (backup-overview.ts) */
@@ -105,9 +107,10 @@ function volumeDir(server : KontamaServer, volume : string) : string {
  * @param volume Volume name
  * @param reason Why
  * @param stack Stack it is made for
+ * @param job Scheduled job that made it (its retention counts only its own backups)
  * @returns The backup
  */
-export async function backupVolume(server : KontamaServer, socket : KontamaSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string) : Promise<VolumeBackup> {
+export async function backupVolume(server : KontamaServer, socket : KontamaSocket | undefined, terminalName : string, volume : string, reason : string, stack? : string, job? : number) : Promise<VolumeBackup> {
     const dir = volumeDir(server, volume);
     await fsAsync.mkdir(dir, { recursive: true });
     const createdAt = new Date().toISOString();
@@ -133,6 +136,7 @@ export async function backupVolume(server : KontamaServer, socket : KontamaSocke
         sizeBytes,
         reason,
         ...(stack ? { stack } : {}),
+        ...(job !== undefined ? { job } : {}),
     };
     await fsAsync.writeFile(path.join(dir, `${id}.json`), JSON.stringify(backup, null, 2));
     log.info("volumeBackup", `Backed up volume ${volume} (${sizeBytes} bytes, ${reason})`);

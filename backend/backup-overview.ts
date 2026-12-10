@@ -67,28 +67,33 @@ export async function backupOverview(server: KontamaServer): Promise<BackupOverv
         R.knex("scheduled_job").where("kind", "backup").orderBy("id") as Promise<{ id: number; target_type: string; target: string; keep: number; enabled: number | boolean; next_run_at: string | null }[]>,
     ]);
 
-    // The smallest number to keep per volume: each job drops what is beyond its own
-    const keepOf = new Map<string, { keep: number; jobId: number }>();
+    // The jobs that back up each volume; each keeps its own backups. A backup
+    // without a job (from before jobs recorded it) goes with the job that keeps fewest.
+    const jobsOf = new Map<string, { keep: number; jobId: number }[]>();
     for (const row of jobRows) {
         const names = row.target_type === "stack" ? (await volumesOfStack(server, row.target)).map(volume => volume.name) : [ row.target ];
         for (const name of names) {
-            const known = keepOf.get(name);
-            if (!known || row.keep < known.keep) {
-                keepOf.set(name, { keep: row.keep,
-                    jobId: row.id });
-            }
+            const jobs = jobsOf.get(name) ?? [];
+            jobs.push({ keep: row.keep,
+                jobId: row.id });
+            jobsOf.set(name, jobs);
         }
     }
+    const jobFor = (backup: { volume: string; job?: number }) => {
+        const jobs = jobsOf.get(backup.volume) ?? [];
+        return backup.job === undefined ? jobs.reduce<{ keep: number; jobId: number } | undefined>((min, j) => !min || j.keep < min.keep ? j : min, undefined) : jobs.find(j => j.jobId === backup.job);
+    };
 
     const existing = new Set(volumes.map(volume => volume.name));
     const rankOf = new Map<string, number>();
     const list: OverviewBackup[] = backups.map(backup => {
         let retention: BackupRetention = { type: "manual" };
-        const job = keepOf.get(backup.volume);
-        if (backup.reason === SCHEDULED_REASON && job) {
-            // listBackups is newest first
-            const rank = (rankOf.get(backup.volume) ?? 0) + 1;
-            rankOf.set(backup.volume, rank);
+        const job = backup.reason === SCHEDULED_REASON ? jobFor(backup) : undefined;
+        if (job) {
+            // listBackups is newest first; counted per job
+            const key = `${backup.volume}\n${job.jobId}`;
+            const rank = (rankOf.get(key) ?? 0) + 1;
+            rankOf.set(key, rank);
             retention = { type: "job",
                 keep: job.keep,
                 rank,

@@ -13,6 +13,8 @@ skips Git-linked stacks and reports enforcement blocks separately. The cleanup j
 
 ## 14.1 Backup retention deletes backups made by *other* jobs — Medium (bug)
 
+**Status: ✅ Fixed.** Confirmed in the code. Backups now record the job that made them (`job` in the backup's JSON), and a job's retention counts only its own scheduled backups; backups from before the change (no job recorded) count for every job, as before. The backup overview ranks retention per job too. e2e: `jobs.js` (daily keep 1 and weekly keep 3 on the same volume: the daily job no longer removes the weekly backups).
+
 ```ts
 const scheduled = (await listBackups(this.server, volume)).filter(item => item.reason === SCHEDULED_REASON);
 for (const old of scheduled.slice(row.keep)) {

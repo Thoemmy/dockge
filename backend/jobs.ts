@@ -37,6 +37,17 @@ export type JobResult = "ok" | "skipped" | "failed" | "blocked";
 /** Reason written into a backup made by a job; retention only counts these */
 export const SCHEDULED_REASON = "scheduled";
 
+/**
+ * Whether a scheduled backup belongs to a job, for its retention
+ * @param backup The backup
+ * @param backup.job The job that made it, if recorded
+ * @param jobId The job
+ * @returns Whether the job made it (or no job is recorded)
+ */
+export function isJobsBackup(backup: { job?: number }, jobId: number): boolean {
+    return backup.job === undefined || backup.job === jobId;
+}
+
 const TICK = 30_000;
 const MAX_KEEP = 365;
 const MAX_DAYS = 3650;
@@ -521,10 +532,12 @@ export class JobScheduler {
         let dropped = 0;
         try {
             for (const volume of volumes) {
-                const backup = await backupVolume(this.server, undefined, terminalName, volume, SCHEDULED_REASON, stack?.name);
+                const backup = await backupVolume(this.server, undefined, terminalName, volume, SCHEDULED_REASON, stack?.name, row.id);
                 made++;
                 bytes += backup.sizeBytes;
-                const scheduled = (await listBackups(this.server, volume)).filter(item => item.reason === SCHEDULED_REASON);
+                // Only this job's own backups: a weekly job keeps its backups however
+                // often a daily job runs. Older backups without a job count for every job.
+                const scheduled = (await listBackups(this.server, volume)).filter(item => item.reason === SCHEDULED_REASON && isJobsBackup(item, row.id));
                 for (const old of scheduled.slice(row.keep)) {
                     await deleteBackup(this.server, volume, old.id);
                     dropped++;
