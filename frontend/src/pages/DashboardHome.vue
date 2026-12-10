@@ -54,7 +54,7 @@
 
                 <HealthCard />
 
-                <DockerRunCard />
+                <DockerRunCard v-if="$root.can('editor')" />
             </div>
 
             <div class="home__col">

@@ -10,7 +10,7 @@
             <div v-else class="stacks-head__actions">
                 <DkButton to="/settings/git" size="sm" variant="outline-neutral" icon="code-branch">{{ $t("gitRepositories") }}</DkButton>
                 <DkButton to="/templates" size="sm" variant="outline-neutral" icon="shapes">{{ $t("fromTemplate") }}</DkButton>
-                <DkButton to="/compose" size="sm" variant="primary" icon="plus">{{ $t("newStack") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" to="/compose" size="sm" variant="primary" icon="plus">{{ $t("newStack") }}</DkButton>
             </div>
         </div>
         <StackList v-if="$root.isMobile" filters />

@@ -23,7 +23,7 @@
  * changed what in Kontama, from where) and Kontama's own server log. Each
  * tab keeps its filters in the address; /logs/<tab>.
  */
-import { computed } from "vue";
+import { computed, getCurrentInstance } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import PageTabs from "../components/PageTabs.vue";
@@ -37,9 +37,13 @@ type Tab = typeof TABS[number];
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const root = getCurrentInstance()?.proxy?.$root as any;
 
-const tab = computed<Tab>(() => TABS.includes(route.params.tab as Tab) ? route.params.tab as Tab : "activity");
-const tabs = computed(() => TABS.map(value => ({ value,
+// The audit and server logs are for admins
+const allowed = computed<readonly Tab[]>(() => root.can("admin") ? TABS : [ "activity" ]);
+const tab = computed<Tab>(() => allowed.value.includes(route.params.tab as Tab) ? route.params.tab as Tab : "activity");
+const tabs = computed(() => allowed.value.map(value => ({ value,
     label: t(`logsTab_${value}`) })));
 
 /**

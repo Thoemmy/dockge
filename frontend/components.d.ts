@@ -8,6 +8,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     About: typeof import('./src/components/settings/About.vue')['default']
+    Account: typeof import('./src/components/settings/Account.vue')['default']
     ActivityList: typeof import('./src/components/dashboard/ActivityList.vue')['default']
     ActivityLog: typeof import('./src/components/logs/ActivityLog.vue')['default']
     ArrayInput: typeof import('./src/components/ArrayInput.vue')['default']
@@ -114,6 +115,7 @@ declare module 'vue' {
     UpdateDialog: typeof import('./src/components/stack/UpdateDialog.vue')['default']
     UpdateMenu: typeof import('./src/components/images/UpdateMenu.vue')['default']
     Uptime: typeof import('./src/components/Uptime.vue')['default']
+    Users: typeof import('./src/components/settings/Users.vue')['default']
     VersionFinder: typeof import('./src/components/images/VersionFinder.vue')['default']
     VolumeBackups: typeof import('./src/components/volumes/VolumeBackups.vue')['default']
     VolumeFiles: typeof import('./src/components/volumes/VolumeFiles.vue')['default']

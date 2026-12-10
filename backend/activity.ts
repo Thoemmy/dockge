@@ -46,6 +46,14 @@ const USER_ACTION_GRACE = 90_000;
 const usernames = new Map<number, string>();
 
 /**
+ * Forget a removed account's name, so its ID is never shown under it again
+ * @param id User ID
+ */
+export function forgetUsername(id: number) {
+    usernames.delete(id);
+}
+
+/**
  * The username of the user a socket is logged in as
  * @param socket Socket
  * @returns Username, or undefined

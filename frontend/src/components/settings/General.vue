@@ -26,7 +26,7 @@
             </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard :title="$t('settingsAddress')">
+        <SettingsCard v-if="$root.can('admin')" :title="$t('settingsAddress')">
             <SettingsRow :label="$t('primaryHostname')" :hint="$t('primaryHostnameHint')" html-for="settings-hostname" stacked>
                 <form class="settings-inline-form" autocomplete="off" @submit.prevent="saveHostname">
                     <input
@@ -43,7 +43,7 @@
             </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard :title="$t('settingsKontamaUpdates')">
+        <SettingsCard v-if="$root.can('admin')" :title="$t('settingsKontamaUpdates')">
             <SettingsRow v-slot="{ labelId, hintId }" :label="$t('Show update if available')" :hint="$t('showUpdateHint')">
                 <DkSwitch :model-value="!!settings.checkUpdate" :labelledby="labelId" :describedby="hintId" :disabled="!settingsLoaded" @update:model-value="saveSetting('checkUpdate', $event)" />
             </SettingsRow>

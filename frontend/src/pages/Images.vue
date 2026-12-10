@@ -18,11 +18,11 @@
                     <template v-if="checkedAt">{{ $t("updatesCheckedAgo", [ ago(checkedAt) ]) }}</template>
                     <template v-else>{{ $t("updatesNotChecked") }}</template>
                 </span>
-                <DkButton id="upd-check" size="sm" variant="outline-neutral" icon="arrows-rotate" :loading="checking" :disabled="checking" @click="checkUpdates">{{ checking ? $t("checkingForUpdates") : $t("updCheckButton") }}</DkButton>
-                <DkButton v-if="sigOn" id="sig-check-all" size="sm" variant="outline-neutral" icon="certificate" :loading="sigStarting" :disabled="sigBusy" @click="checkSignatures('all')">{{ sigBusy ? $t("sigProgress", [ sigRemaining ]) : $t("sigCheckAll") }}</DkButton>
-                <DkButton v-if="scansOn" id="scan-all" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanStarting === 'all'" :disabled="scansBusy" @click="scan('all')">{{ scansBusy ? $t("scanProgress", [ scanRemaining ]) : $t("scanAll") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" id="upd-check" size="sm" variant="outline-neutral" icon="arrows-rotate" :loading="checking" :disabled="checking" @click="checkUpdates">{{ checking ? $t("checkingForUpdates") : $t("updCheckButton") }}</DkButton>
+                <DkButton v-if="sigOn && $root.can('editor')" id="sig-check-all" size="sm" variant="outline-neutral" icon="certificate" :loading="sigStarting" :disabled="sigBusy" @click="checkSignatures('all')">{{ sigBusy ? $t("sigProgress", [ sigRemaining ]) : $t("sigCheckAll") }}</DkButton>
+                <DkButton v-if="scansOn && $root.can('editor')" id="scan-all" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanStarting === 'all'" :disabled="scansBusy" @click="scan('all')">{{ scansBusy ? $t("scanProgress", [ scanRemaining ]) : $t("scanAll") }}</DkButton>
                 <DkButton v-if="scansOn" size="sm" variant="outline-neutral" icon="chart-line" class="images-security-link" :to="{ path: '/security', query: endpoint ? { host: endpoint } : {} }">{{ $t("securityOpen") }}</DkButton>
-                <DkMenu :label="$t('cleanUp')" icon="broom" size="sm" align="end" variant="outline-neutral">
+                <DkMenu v-if="$root.can('editor')" :label="$t('cleanUp')" icon="broom" size="sm" align="end" variant="outline-neutral">
                     <DkMenuItem icon="trash" :disabled="danglingImages.length === 0" @click="askPrune(false)">
                         {{ $t("removeDangling") }} · {{ formatBytes(sum(danglingImages)) }}
                     </DkMenuItem>
@@ -101,7 +101,7 @@
                                 <td class="images-table__update"><UpdateCell :info="newest(row.group).updateInfo" /></td>
                                 <td class="images-group__users">{{ groupUsage(row.group) }}</td>
                                 <td class="images-table__actions">
-                                    <DkMenu class="images-group__menu" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${row.group.repo}`">
+                                    <DkMenu v-if="$root.can('editor')" class="images-group__menu" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${row.group.repo}`">
                                         <DkMenuItem icon="trash" danger class="images-group__remove-older" :disabled="olderUnused(row.group).length === 0 || busy" @click="removeOlderTarget = row.group">
                                             {{ $t("imageRemoveOlder") }}<template v-if="olderUnused(row.group).length > 0"> · {{ formatBytes(sum(olderUnused(row.group))) }}</template>
                                         </DkMenuItem>
@@ -158,7 +158,7 @@
                                 <font-awesome-icon :icon="isOpen(row.group) ? 'chevron-down' : 'chevron-right'" aria-hidden="true" />
                                 <span class="images-group__repo">{{ row.group.repo }}</span>
                             </button>
-                            <DkMenu class="images-group__menu" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${row.group.repo}`">
+                            <DkMenu v-if="$root.can('editor')" class="images-group__menu" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${row.group.repo}`">
                                 <DkMenuItem icon="trash" danger class="images-group__remove-older" :disabled="olderUnused(row.group).length === 0 || busy" @click="removeOlderTarget = row.group">
                                     {{ $t("imageRemoveOlder") }}
                                 </DkMenuItem>

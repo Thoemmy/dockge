@@ -43,6 +43,11 @@ import { AgentSocketHandler } from "./agent-socket-handler";
 import { AgentSocket } from "../common/agent-socket";
 import { ManageAgentSocketHandler } from "./socket-handlers/manage-agent-socket-handler";
 import { TemplateSocketHandler } from "./socket-handlers/template-socket-handler";
+import { UserSocketHandler } from "./socket-handlers/user-socket-handler";
+import { recordAudit } from "./audit";
+import { isRole, mayCall, warnUnlisted } from "./permissions";
+import type { Role } from "./permissions";
+import { touchLogin } from "./users";
 import { Terminal } from "./terminal";
 import { DashboardSocketHandler } from "./agent-socket-handlers/dashboard-socket-handler";
 import { ImageSocketHandler } from "./agent-socket-handlers/image-socket-handler";
@@ -86,6 +91,7 @@ export class KontamaServer {
         new MainSocketHandler(),
         new ManageAgentSocketHandler(),
         new TemplateSocketHandler(),
+        new UserSocketHandler(),
     ];
 
     agentProxySocketHandler = new AgentProxySocketHandler();
@@ -312,6 +318,36 @@ export class KontamaServer {
 
             this.sendInfo(kontamaSocket, true);
 
+            // Each event needs a role (permissions.ts). Checked here, before
+            // any handler, also for events passed on to other hosts.
+            kontamaSocket.use((packet, next) => {
+                if (!kontamaSocket.userID) {
+                    // Not signed in: the handlers answer that themselves
+                    return next();
+                }
+                const [ event, ...args ] = packet;
+                const name = event === "agent" ? String(args[1] ?? "") : String(event);
+                const rest = event === "agent" ? args.slice(2) : args;
+                // The host's own console (named "console") needs admin, also to type into or watch it
+                const consoleTerminal = [ "terminalInput", "terminalResize", "terminalJoin" ].includes(name) && rest[0] === "console";
+                if (mayCall(kontamaSocket.userRole, consoleTerminal ? "mainTerminal" : name)) {
+                    return next();
+                }
+                log.warn("permissions", `Denied ${name} for user ${kontamaSocket.userID} (${kontamaSocket.userRole})`);
+                recordAudit({ action: "permission_denied",
+                    socket: kontamaSocket,
+                    ok: false,
+                    target: name });
+                const callback = [ ...args ].reverse().find(arg => typeof arg === "function");
+                if (typeof callback === "function") {
+                    callback({
+                        ok: false,
+                        msg: "permissionDenied",
+                        msgi18n: true,
+                    });
+                }
+            });
+
             if (this.needSetup) {
                 log.info("server", "Redirect to setup page");
                 kontamaSocket.emit("setup");
@@ -332,6 +368,7 @@ export class KontamaServer {
 
             // Create agent proxy socket handlers
             this.agentProxySocketHandler.create2(kontamaSocket, this, agentSocket);
+            warnUnlisted([ ...kontamaSocket.eventNames().map(String), ...agentSocket.eventList.keys() ]);
 
             // ***************************
             // Better do anything after added all socket handlers here
@@ -340,7 +377,7 @@ export class KontamaServer {
             log.debug("auth", "check auto login");
             if (await Settings.get("disableAuth")) {
                 log.info("auth", "Disabled Auth: auto login to admin");
-                this.afterLogin(kontamaSocket, await R.findOne("user") as User);
+                this.afterLogin(kontamaSocket, await R.findOne("user", " role = 'admin' AND active = 1 ORDER BY id ") as User);
                 kontamaSocket.emit("autoLogin");
             } else {
                 log.debug("auth", "need auth");
@@ -367,9 +404,12 @@ export class KontamaServer {
 
     async afterLogin(socket : KontamaSocket, user : User) {
         socket.userID = user.id;
+        socket.userRole = isRole(user.role) ? user.role : "viewer";
         socket.join(user.id.toString());
 
         this.sendInfo(socket);
+        this.sendUserInfo(socket, user.username);
+        touchLogin(user.id).catch((e : unknown) => log.debug("auth", e));
 
         try {
             this.sendStackList();
@@ -767,6 +807,37 @@ export class KontamaServer {
      * @param {string} userID
      * @param {string?} currentSocketID
      */
+    /**
+     * Tell the browser who is signed in and with which role
+     * @param socket Socket
+     * @param username Username
+     */
+    sendUserInfo(socket : KontamaSocket, username : string) {
+        socket.emit("userInfo", {
+            id: socket.userID,
+            username,
+            role: socket.userRole,
+        });
+    }
+
+    /**
+     * A user's role changed: their open sessions use the new one at once
+     * @param userID User ID
+     * @param role New role
+     */
+    setUserRole(userID : number, role : Role) {
+        for (const rawSocket of this.io.sockets.sockets.values()) {
+            const socket = rawSocket as KontamaSocket;
+            if (socket.userID === userID) {
+                socket.userRole = role;
+                socket.emit("userInfo", {
+                    id: userID,
+                    role,
+                });
+            }
+        }
+    }
+
     disconnectAllSocketClients(userID: number | undefined, currentSocketID? : string) {
         for (const rawSocket of this.io.sockets.sockets.values()) {
             let socket = rawSocket as KontamaSocket;

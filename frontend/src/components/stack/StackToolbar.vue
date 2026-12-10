@@ -1,5 +1,6 @@
 <template>
-    <div class="stack-toolbar" :class="`stack-toolbar--${layout}`" :role="layout === 'bar' ? 'toolbar' : undefined" :aria-label="layout === 'bar' ? $t('stackActions') : undefined">
+    <!-- Viewers see the stack but change nothing -->
+    <div v-if="$root.can('editor')" class="stack-toolbar" :class="`stack-toolbar--${layout}`" :role="layout === 'bar' ? 'toolbar' : undefined" :aria-label="layout === 'bar' ? $t('stackActions') : undefined">
         <!-- Editing -->
         <template v-if="ctx.isEditMode">
             <template v-if="layout !== 'menu'">

@@ -106,9 +106,9 @@
                                 <span v-else class="backups-muted">{{ $t("restoreTestNever") }}</span>
                             </span>
                             <span role="cell" class="backups-row__actions">
-                                <DkButton size="sm" variant="outline-neutral" icon="vial" class="backups-test" :loading="isTesting(row)" :disabled="hostBusy(row.endpoint) || !!working" :title="$t('restoreTestHint')" @click="testRestore(row)">{{ $t("testRestore") }}</DkButton>
+                                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="vial" class="backups-test" :loading="isTesting(row)" :disabled="hostBusy(row.endpoint) || !!working" :title="$t('restoreTestHint')" @click="testRestore(row)">{{ $t("testRestore") }}</DkButton>
                                 <DkButton size="sm" variant="outline-neutral" icon="download" class="backups-download" :disabled="!!working" :title="$t('downloadBackup')" :aria-label="$t('downloadBackup')" @click="download(row)" />
-                                <DkButton size="sm" variant="outline-neutral" icon="trash" class="backups-delete" :disabled="!!working || isTesting(row)" :title="$t('deleteBackup')" :aria-label="$t('deleteBackup')" @click="removeTarget = row" />
+                                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="trash" class="backups-delete" :disabled="!!working || isTesting(row)" :title="$t('deleteBackup')" :aria-label="$t('deleteBackup')" @click="removeTarget = row" />
                             </span>
                         </div>
                     </div>

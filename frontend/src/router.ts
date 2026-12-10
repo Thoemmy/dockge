@@ -26,6 +26,8 @@ const Templates = () => import("./pages/Templates.vue");
 // Settings - Sub Pages
 import General from "./components/settings/General.vue";
 const Security = () => import("./components/settings/Security.vue");
+const Account = () => import("./components/settings/Account.vue");
+const Users = () => import("./components/settings/Users.vue");
 const GlobalEnv = () => import("./components/settings/GlobalEnv.vue");
 const Hosts = () => import("./components/settings/Hosts.vue");
 const TemplateCatalogs = () => import("./components/settings/Templates.vue");
@@ -150,8 +152,16 @@ const routes = [
                                 redirect: "/settings/general",
                             },
                             {
+                                path: "account",
+                                component: Account,
+                            },
+                            {
                                 path: "security",
                                 component: Security,
+                            },
+                            {
+                                path: "users",
+                                component: Users,
                             },
                             {
                                 path: "hosts",

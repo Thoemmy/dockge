@@ -30,7 +30,7 @@ export const AUDIT_RETENTION_DEFAULT = 90;
 
 /** Actions by category, for the filter */
 const CATEGORY_ACTIONS: Record<AuditCategory, string[]> = {
-    auth: [ "login", "login_failed", "login_2fa_failed", "login_blocked", "password_changed", "setup", "sessions_signed_out" ],
+    auth: [ "login", "login_failed", "login_2fa_failed", "login_blocked", "password_changed", "setup", "sessions_signed_out", "user_added", "user_updated", "user_password_reset", "user_removed", "permission_denied" ],
     settings: [ "setting_changed", "settings_saved", "template_catalog_added", "template_catalog_removed", "template_catalog_selected" ],
     hosts: [ "agent_added", "agent_removed", "agent_updated" ],
     security: [ "registry_login", "registry_logout", "scan_setting", "signature_setting", "signature_rule_saved", "signature_rule_deleted", "enforcement_setting" ],

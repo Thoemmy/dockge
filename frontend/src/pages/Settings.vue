@@ -9,7 +9,7 @@
 
         <div class="settings__layout">
             <nav v-if="!$root.isMobile || !page" class="settings__nav" :aria-label="$t('Settings')">
-                <div v-for="group in SETTINGS_PAGES" :key="group.group" class="settings__group">
+                <div v-for="group in visibleGroups" :key="group.group" class="settings__group">
                     <h2 v-if="group.group" class="settings__group-title">{{ $t(group.group) }}</h2>
                     <router-link v-for="item in group.pages" :key="item.key" :to="`/settings/${item.key}`" class="settings__link">
                         <font-awesome-icon :icon="item.icon" fixed-width aria-hidden="true" class="settings__icon" />
@@ -23,7 +23,7 @@
                 </button>
             </nav>
 
-            <main v-if="page" class="settings__content">
+            <main v-if="page && $root.can(pageRole(page))" class="settings__content">
                 <header class="settings__page-head">
                     <h2 class="settings__page-title">{{ $t(page.title) }}</h2>
                     <p v-if="page.desc" class="settings__page-desc">{{ $t(page.desc) }}</p>
@@ -36,7 +36,7 @@
 
 <script>
 import { computed, reactive } from "vue";
-import { SETTINGS_CONTEXT, SETTINGS_PAGES } from "../components/settings/context";
+import { pageRole, SETTINGS_CONTEXT, SETTINGS_PAGES } from "../components/settings/context";
 
 export default {
 
@@ -65,6 +65,14 @@ export default {
             const key = this.$route.path.split("/")[2];
             return SETTINGS_PAGES.flatMap(group => group.pages).find(item => item.key === key) ?? null;
         },
+
+        /** The pages this user's role may open */
+        visibleGroups() {
+            return SETTINGS_PAGES.map(group => ({
+                ...group,
+                pages: group.pages.filter(item => this.$root.can(pageRole(item))),
+            })).filter(group => group.pages.length > 0);
+        },
     },
 
     watch: {
@@ -74,6 +82,10 @@ export default {
         "$route.path"() {
             this.openFirstPage();
         },
+        // Signed in later, or the role changed: admins get the server settings
+        "$root.userRole"() {
+            this.loadSettings();
+        },
     },
 
     mounted() {
@@ -82,6 +94,8 @@ export default {
     },
 
     methods: {
+        pageRole,
+
         /** On a computer /settings opens the first page; on a phone it shows the list */
         openFirstPage() {
             if (!this.page && !this.$root.isMobile && this.$route.path.replace(/\/$/, "") === "/settings") {
@@ -91,6 +105,12 @@ export default {
 
         /** Load settings from server */
         loadSettings() {
+            // Server settings are for admins; the others see their own account and preferences
+            if (!this.$root.can("admin")) {
+                this.settings = {};
+                this.settingsLoaded = this.$root.userRole !== null;
+                return;
+            }
             this.$root.getSocket().emit("getSettings", (res) => {
                 this.settings = res.data;
                 if (this.settings.checkUpdate === undefined) {
