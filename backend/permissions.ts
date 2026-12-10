@@ -26,7 +26,7 @@ const LEVEL: Record<Role, number> = {
 };
 
 /** Events anyone may send, also before signing in */
-export const PUBLIC_EVENTS = new Set([ "setup", "login", "loginByToken" ]);
+export const PUBLIC_EVENTS = new Set([ "setup", "login", "loginByToken", "oidcInfo" ]);
 
 const VIEWER_EVENTS = [
     // Own account
@@ -70,6 +70,8 @@ const EDITOR_EVENTS = [
 const ADMIN_EVENTS = [
     // Users
     "userList", "addUser", "updateUser", "resetUserPassword", "deleteUser",
+    // Single sign-on
+    "getOidcSettings", "setOidcSettings", "testOidcProvider",
     // Settings and logs
     "getSettings", "setSetting", "setSettings", "auditPage", "serverLogPage",
     // Hosts

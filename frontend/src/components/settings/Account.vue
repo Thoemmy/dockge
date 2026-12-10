@@ -12,9 +12,12 @@
             <SettingsRow :label="$t('roleWhat')">
                 <span class="account-hint">{{ $root.userRole ? $t(`roleDesc_${$root.userRole}`) : "" }}</span>
             </SettingsRow>
+            <SettingsRow v-if="$root.userSource === 'oidc'" :label="$t('accountSignIn')">
+                <span id="account-sso" class="account-hint">{{ $t("accountSignInSso") }}</span>
+            </SettingsRow>
         </SettingsCard>
 
-        <SettingsCard v-if="!autoLogin" :title="$t('Change Password')" :description="$t('changePasswordDesc')">
+        <SettingsCard v-if="!autoLogin && $root.userSource !== 'oidc'" :title="$t('Change Password')" :description="$t('changePasswordDesc')">
             <form class="account-password" autocomplete="off" @submit.prevent="savePassword">
                 <SettingsRow :label="$t('Current Password')" html-for="current-password">
                     <input id="current-password" v-model="password.currentPassword" type="password" class="form-control account-input" autocomplete="current-password" required>

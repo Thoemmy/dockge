@@ -7,6 +7,8 @@
             </SettingsRow>
         </SettingsCard>
 
+        <SingleSignOn />
+
         <SettingsCard v-if="settingsLoaded" :title="$t('auditLog')" :description="$t('auditRetentionDesc')">
             <SettingsRow :label="$t('auditRetention')">
                 <div class="segmented" role="radiogroup" :aria-label="$t('auditRetention')">
@@ -29,8 +31,6 @@
                 <router-link to="/logs/audit" class="security-audit-link">{{ $t("logsOpenAudit") }}</router-link>
             </SettingsRow>
         </SettingsCard>
-
-        <TwoFADialog ref="TwoFADialog" />
 
         <Confirm ref="confirmDisableAuth" btn-style="btn-danger" :yes-text="$t('I understand, please disable')" :no-text="$t('Leave')" @yes="disableAuth">
             <i18n-t keypath="disableauth.message1" tag="p">
@@ -66,7 +66,7 @@
 <script>
 import { SETTINGS_CONTEXT } from "./context";
 import Confirm from "../../components/Confirm.vue";
-import TwoFADialog from "../../components/TwoFADialog.vue";
+import SingleSignOn from "./SingleSignOn.vue";
 import SettingsCard from "./SettingsCard.vue";
 import SettingsRow from "./SettingsRow.vue";
 import DkButton from "../ui/DkButton.vue";
@@ -74,7 +74,7 @@ import DkButton from "../ui/DkButton.vue";
 export default {
     components: {
         Confirm,
-        TwoFADialog,
+        SingleSignOn,
         SettingsCard,
         SettingsRow,
         DkButton,

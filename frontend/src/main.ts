@@ -3,6 +3,8 @@ import "../../common/util-common";
 
 import { createApp, defineComponent, h } from "vue";
 import App from "./App.vue";
+// Takes the single sign-on token out of the address before the router starts
+import "./sso-handoff";
 import { router } from "./router";
 import { FontAwesomeIcon } from "./icon.js";
 import { i18n } from "./i18n";

@@ -5,6 +5,7 @@ import jwtDecode from "jwt-decode";
 import type { Terminal } from "@xterm/xterm";
 import { AgentSocket } from "../../../common/agent-socket";
 import { withManagedFlag } from "../../../common/util-common";
+import { takeSsoToken } from "../sso-handoff";
 
 let socket : Socket;
 
@@ -33,6 +34,8 @@ export default defineComponent({
             // viewer, editor or admin (backend/permissions.ts); null until the server says
             userRole: null as string | null,
             userId: null as number | null,
+            // local: own password; oidc: signs in through single sign-on
+            userSource: null as string | null,
             composeTemplate: "",
             // From an app template: .env, stack name and host for the new stack
             envTemplate: "",
@@ -132,6 +135,11 @@ export default defineComponent({
         },
     },
     created() {
+        // Back from single sign-on: Kontama's session token is in the fragment
+        const ssoToken = takeSsoToken();
+        if (ssoToken) {
+            this.storage().token = ssoToken;
+        }
         this.initSocketIO();
     },
     mounted() {
@@ -248,7 +256,10 @@ export default defineComponent({
             // Custom Events
 
             // Who is signed in, and with which role; sent again when an admin changes the role
-            socket.on("userInfo", (info : { id?: number; username?: string; role?: string }) => {
+            socket.on("userInfo", (info : { id?: number; username?: string; role?: string; source?: string }) => {
+                if (info.source) {
+                    this.userSource = info.source;
+                }
                 if (info.username) {
                     this.username = info.username;
                 }
@@ -365,20 +376,14 @@ export default defineComponent({
          * Send request to log user in
          * @param {string} username Username to log in with
          * @param {string} password Password to log in with
-         * @param {string} token User token
          * @param {loginCB} callback Callback to call with result
          * @returns {void}
          */
-        login(username : string, password : string, token : string, callback) {
+        login(username : string, password : string, callback) {
             this.getSocket().emit("login", {
                 username,
                 password,
-                token,
             }, (res) => {
-                if (res.tokenRequired) {
-                    callback(res);
-                }
-
                 if (res.ok) {
                     this.storage().token = res.token;
                     this.socketIO.token = res.token;
@@ -426,6 +431,7 @@ export default defineComponent({
             this.username = null;
             this.userRole = null;
             this.userId = null;
+            this.userSource = null;
             this.clearData();
         },
 
