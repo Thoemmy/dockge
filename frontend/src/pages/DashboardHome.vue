@@ -40,28 +40,33 @@
             />
         </div>
 
+        <!-- Two columns that stack on their own, so a long panel leaves no gap beside it -->
         <div class="home__row">
-            <DashPanel :title="$t('needsAttention')">
-                <template #actions>
-                    <span>{{ $tc("itemCount", attention.length, [ attention.length ]) }}</span>
-                    <span aria-hidden="true">·</span>
-                    <button type="button" class="home__link" @click="showImages = true">{{ $t("imageUpdates") }}</button>
-                </template>
-                <AttentionList :items="attention" @review="showImages = true" />
-            </DashPanel>
+            <div class="home__col">
+                <DashPanel :title="$t('needsAttention')">
+                    <template #actions>
+                        <span>{{ $tc("itemCount", attention.length, [ attention.length ]) }}</span>
+                        <span aria-hidden="true">·</span>
+                        <button type="button" class="home__link" @click="showImages = true">{{ $t("imageUpdates") }}</button>
+                    </template>
+                    <AttentionList :items="attention" @review="showImages = true" />
+                </DashPanel>
 
-            <HostsCard :stack-counts="stacksPerHost" />
-        </div>
+                <HealthCard />
 
-        <div class="home__row">
-            <DockerRunCard />
+                <DockerRunCard />
+            </div>
 
-            <DashPanel :title="$t('recentActivity')">
-                <template #actions>
-                    <router-link to="/logs/activity" class="home__link home__activity-all">{{ $t("activityShowAll") }}</router-link>
-                </template>
-                <ActivityList :entries="activity" :host-name="hostName" />
-            </DashPanel>
+            <div class="home__col">
+                <HostsCard :stack-counts="stacksPerHost" />
+
+                <DashPanel :title="$t('recentActivity')">
+                    <template #actions>
+                        <router-link to="/logs/activity" class="home__link home__activity-all">{{ $t("activityShowAll") }}</router-link>
+                    </template>
+                    <ActivityList :entries="activity" :host-name="hostName" />
+                </DashPanel>
+            </div>
         </div>
 
         <ImageUpdatesDialog
@@ -79,8 +84,8 @@
 <script setup lang="ts">
 /**
  * Home: how the stacks and hosts are doing at a glance. Figures for stacks,
- * containers, CPU and memory; what needs attention; the hosts and agents;
- * the docker run converter; and recent activity.
+ * containers, CPU and memory; what needs attention; container health; the
+ * hosts and agents; the docker run converter; and recent activity.
  *
  * Host figures and containers come from hostData.ts (shared with the stack
  * list), activity and image updates from each online host's own events.
@@ -91,6 +96,7 @@ import KpiCard from "../components/dashboard/KpiCard.vue";
 import DashPanel from "../components/dashboard/DashPanel.vue";
 import AttentionList from "../components/dashboard/AttentionList.vue";
 import HostsCard from "../components/dashboard/HostsCard.vue";
+import HealthCard from "../components/dashboard/HealthCard.vue";
 import DockerRunCard from "../components/dashboard/DockerRunCard.vue";
 import ActivityList from "../components/dashboard/ActivityList.vue";
 import type { ActivityEntry } from "../components/dashboard/ActivityList.vue";
@@ -464,6 +470,13 @@ onBeforeUnmount(() => {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;
     gap: var(--dk-space-4);
+}
+
+.home__col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dk-space-4);
+    min-width: 0;
 }
 
 .home__link {

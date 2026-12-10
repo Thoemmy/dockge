@@ -1559,5 +1559,19 @@
     "composeHint_healthcheck": "has no healthcheck, unless its image defines one.",
     "composeHintFix_healthcheck": "Add a healthcheck, so Docker and Kontama can tell running from working.",
     "composeHint_memory": "has no memory limit: it can use all of the host's memory.",
-    "composeHintFix_memory": "Set mem_limit (e.g. 512m) or deploy.resources.limits.memory."
+    "composeHintFix_memory": "Set mem_limit (e.g. 512m) or deploy.resources.limits.memory.",
+    "containerHealth": "Container health",
+    "healthProblemCount": "{0} container with a problem | {0} containers with a problem",
+    "healthAllFine": "All fine",
+    "healthcheck_healthy": "healthy",
+    "healthcheck_unhealthy": "unhealthy",
+    "healthcheck_starting": "starting",
+    "healthcheck_none": "without healthcheck",
+    "healthUnhealthy": "Healthcheck fails",
+    "healthUnhealthyStreak": "Healthcheck fails, {0} times in a row",
+    "healthRestarts": "Restarted {0} time in the last hour | Restarted {0} times in the last hour",
+    "healthRestartingNow": "restarting now",
+    "healthMemory": "Uses {0} of its {1} memory limit ({2} %)",
+    "healthNothing": "No container is unhealthy, keeps restarting or is near its memory limit.",
+    "healthRules": "Checked: failing healthchecks, {0} or more restarts in the last hour, {1} % or more of a memory limit."
 }
