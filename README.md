@@ -216,6 +216,16 @@ Yes. Move your compose file into the stacks directory:
 3. In Kontama, choose "Scan Stacks Folder" in the menu
 4. Your stack now shows in the list
 
+#### I forgot my password
+
+Run the reset tool inside the container. It lists the local admins and asks which account to reset:
+
+```bash
+docker compose exec kontama npm run reset-password
+```
+
+Add `-- --username <name>` to name the account directly. The tool turns a turned-off account on again; accounts from single sign-on have no password here.
+
 #### Can I install both Kontama and Portainer?
 
 Yes, you can.

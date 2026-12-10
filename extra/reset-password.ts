@@ -1,6 +1,7 @@
 import { Database } from "../backend/database";
 import { R } from "redbean-node";
 import readline from "readline";
+import { passwordStrength } from "check-password-strength";
 import { User } from "../backend/models/user";
 import { KontamaServer } from "../backend/kontama-server";
 import { log } from "../backend/log";
@@ -13,6 +14,13 @@ const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
 });
+
+// --username <name> is this tool's own; the server's parser doesn't know it
+const flag = process.argv.indexOf("--username");
+const usernameArg = flag > 0 ? String(process.argv[flag + 1] ?? "") : "";
+if (flag > 0) {
+    process.argv.splice(flag, 2);
+}
 
 const server = new KontamaServer();
 
@@ -31,19 +39,37 @@ export const main = async () => {
     try {
         // No need to actually reset the password for testing, just make sure no connection problem. It is ok for now.
         if (!process.env.TEST_BACKEND) {
-            const user = await R.findOne("user");
+            // The account: --username <name>, or asked for (default: the first local admin)
+            const admins = await R.getAll("SELECT username FROM `user` WHERE role = 'admin' AND auth_source = 'local' ORDER BY id");
+            let username = usernameArg;
+            if (!username) {
+                if (admins.length > 0) {
+                    console.log("Local admins: " + admins.map(a => a.username).join(", "));
+                }
+                const fallback = admins[0]?.username ?? "";
+                username = (await question(`Username${fallback ? ` [${fallback}]` : ""}: `)).trim() || fallback;
+            }
+            const user = await R.findOne("user", " username = ? ", [ username ]);
             if (! user) {
-                throw new Error("user not found, have you installed?");
+                throw new Error(`No account named "${username}". Have you installed Kontama?`);
+            }
+            if (user.auth_source === "oidc") {
+                throw new Error(`"${username}" signs in through single sign-on and has no password here.`);
             }
 
-            console.log("Found user: " + user.username);
+            console.log(`Found user: ${user.username} (${user.role}${user.active ? "" : ", turned off: it is turned on again"})`);
 
             while (true) {
                 let password = await question("New Password: ");
                 let confirmPassword = await question("Confirm New Password: ");
 
-                if (password === confirmPassword) {
+                if (password !== confirmPassword) {
+                    console.log("Passwords do not match, please try again.");
+                } else if (passwordStrength(password).value === "Too weak") {
+                    console.log("Password is too weak. It should contain alphabetic and numeric characters and be at least 6 characters long.");
+                } else {
                     await User.resetPassword(user.id, password);
+                    await R.exec("UPDATE `user` SET active = 1 WHERE id = ?", [ user.id ]);
 
                     // Reset all sessions by reset jwt secret
                     await server.initJWTSecret();
@@ -54,8 +80,6 @@ export const main = async () => {
                     await disconnectAllSocketClients(user.username, password);
 
                     break;
-                } else {
-                    console.log("Passwords do not match, please try again.");
                 }
             }
         }
