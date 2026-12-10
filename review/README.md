@@ -43,7 +43,7 @@ All 20 areas are reviewed.
 
 Fix these first (details and suggested fixes are in the linked files):
 
-1. **5.1 Path traversal through stack names, up to `rm -rf`.** Stack names are only validated on
+1. ✅ **5.1 Path traversal through stack names, up to `rm -rf`.** Stack names are only validated on
    save. `getStack` (viewers) and `deleteStack`, start/stop and the other actions accept names like
    `..` or `nextcloud/data`, so `deleteStack` can delete folders outside the stacks folder.
    [05](05-stacks-editor-files.md)
@@ -69,3 +69,11 @@ Fix these first (details and suggested fixes are in the linked files):
 A recurring bug pattern is worth one shared fix: "`docker inspect` of all containers fails if one
 container disappears in between" (6.1, 10.2, 12, 13.3). Another is "images are read from the
 compose file without `global.env`/override files" (5.4, 10.3, 14.8, 17.3).
+
+## Fix log
+
+Findings fixed after the review, one commit each. The finding itself is marked **Status: ✅ Fixed** in its file.
+
+| Finding | Fix |
+|---|---|
+| [5.1](05-stacks-editor-files.md) Stack names are not validated outside `save` | Every stack action now goes through `Stack.getStack`, which accepts only a plain folder name (`^[a-z0-9_-]+$`) and answers "Stack not found" otherwise; `delete()` also checks that the folder is directly inside the stacks folder before `rm`. Tested in the e2e suite `review` (getStack/deleteStack/startStack with `..`, `../decoy`, `nextcloud/data`, `""`, …). |

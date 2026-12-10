@@ -295,7 +295,10 @@ export class Stack {
             throw new Error("Failed to delete, please check the terminal output for more information.");
         }
 
-        // Remove the stack folder
+        // Remove the stack folder: only ever a folder directly in the stacks folder
+        if (!/^[a-z0-9_-]+$/.test(this.name) || path.dirname(path.resolve(this.path)) !== path.resolve(this.server.stacksDir)) {
+            throw new ValidationError("Stack not found");
+        }
         await fsAsync.rm(this.path, {
             recursive: true,
             force: true
@@ -449,6 +452,12 @@ export class Stack {
     }
 
     static async getStack(server: KontamaServer, stackName: string, skipFSOperations = false) : Promise<Stack> {
+        // Names come from the browser: only a folder name directly in the
+        // stacks folder, never "..", "a/b" or "" (that would reach folders
+        // outside it, up to deleting them)
+        if (typeof stackName !== "string" || !/^[a-z0-9_-]+$/.test(stackName)) {
+            throw new ValidationError("Stack not found");
+        }
         let dir = path.join(server.stacksDir, stackName);
 
         if (!skipFSOperations) {
