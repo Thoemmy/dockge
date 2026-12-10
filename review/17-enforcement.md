@@ -31,6 +31,8 @@ and pass the "deploy anyway" flag through as the other handlers do. Better still
 
 ## 17.2 Every editor can "deploy anyway" — Medium (design)
 
+**Status: ✅ Fixed.** Admins only, as the README says. The permission check on the main host (before any handler, so also for remote hosts) treats every action sent with `{ force: true }` as the admin-only "deployAnyway": an editor gets "permission denied", logged in the audit log. Editors still see the enforcement dialog with the reasons, without the "… anyway" button and with the note "Only an admin can go ahead anyway." Tested in the e2e suite `review`.
+
 `decide()` lets any request that comes with a socket and `force: true` through
 (`actor.force && actor.socket`). The handlers take `force` straight from the client options, so
 every **editor** can override every block, including "unchecked" ones (the check couldn't run)

@@ -1668,5 +1668,6 @@
     "audit_sso_login": "Per Single Sign-on angemeldet",
     "audit_sso_login_failed": "Single Sign-on fehlgeschlagen",
     "audit_sso_user_created": "Konto bei der ersten Anmeldung per Single Sign-on angelegt",
-    "audit_sso_settings": "Single-Sign-on-Einstellungen geändert"
+    "audit_sso_settings": "Single-Sign-on-Einstellungen geändert",
+    "enforceAnywayAdminOnly": "Nur ein Admin kann trotzdem fortfahren."
 }

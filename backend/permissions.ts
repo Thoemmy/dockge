@@ -87,6 +87,9 @@ const ADMIN_EVENTS = [
     "saveJob", "deleteJob", "setJobEnabled", "runJob",
     // The host's own shell
     "mainTerminal",
+    // Not an event: any action sent with { force: true }, i.e. "Deploy
+    // anyway" past enforcement
+    "deployAnyway",
 ];
 
 const REQUIRED = new Map<string, Role>([

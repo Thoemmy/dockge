@@ -333,10 +333,13 @@ export class KontamaServer {
                 const rest = event === "agent" ? args.slice(2) : args;
                 // The host's own console (named "console") needs admin, also to type into or watch it
                 const consoleTerminal = [ "terminalInput", "terminalResize", "terminalJoin" ].includes(name) && rest[0] === "console";
-                if (mayCall(kontamaSocket.userRole, consoleTerminal ? "mainTerminal" : name)) {
+                // "Deploy anyway" past enforcement ({ force: true } on any action) is for admins
+                const forcing = rest.some(arg => typeof arg === "object" && arg !== null && (arg as { force?: unknown }).force === true);
+                const checked = consoleTerminal ? "mainTerminal" : forcing ? "deployAnyway" : name;
+                if (mayCall(kontamaSocket.userRole, checked)) {
                     return next();
                 }
-                log.warn("permissions", `Denied ${name} for user ${kontamaSocket.userID} (${kontamaSocket.userRole})`);
+                log.warn("permissions", `Denied ${checked === name ? name : `${name} (${checked})`} for user ${kontamaSocket.userID} (${kontamaSocket.userRole})`);
                 recordAudit({ action: "permission_denied",
                     socket: kontamaSocket,
                     ok: false,

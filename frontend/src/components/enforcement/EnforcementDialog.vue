@@ -23,6 +23,10 @@
             </li>
         </ul>
         <p class="enf-dialog__note">{{ $t(state.action === "pull" ? "enforceBlockedNotePull" : "enforceBlockedNote") }}</p>
+        <p v-if="!$root.can('admin')" class="enf-dialog__note enf-dialog__admin-only">{{ $t("enforceAnywayAdminOnly") }}</p>
+        <template v-if="!$root.can('admin')" #footer="{ cancel }">
+            <DkButton variant="outline-neutral" @click="cancel">{{ $t("Close") }}</DkButton>
+        </template>
     </DkModal>
 </template>
 
@@ -30,6 +34,7 @@
 /** Why images were blocked by enforcement, with a way to go ahead anyway */
 import { useI18n } from "vue-i18n";
 import DkModal from "../ui/DkModal.vue";
+import DkButton from "../ui/DkButton.vue";
 import { enforcementState as state } from "./enforcement";
 import type { BlockReason } from "./enforcement";
 

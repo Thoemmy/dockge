@@ -96,6 +96,35 @@ const PW = "Sh0tsPassw0rd!x";
 
   // NEXT
 
+  // ---- 17.2 Only admins can deploy anyway
+  r = await main("addUser", { username: "eddi", password: PW + "e", role: "editor" });
+  const eddiId = r.user?.id;
+  const ectx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  const e = await ectx.newPage();
+  await e.goto(BASE + "/");
+  await e.fill("#floatingInput", "eddi"); await e.fill("#floatingPassword", PW + "e"); await e.click("button[type=submit]");
+  await e.waitForSelector(".rail__item", { timeout: 15000 });
+  const eagent = (...args) => e.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
+  before = ups();
+  r = await eagent("restartStack", "gweb");
+  check("17.2 editor: blocked like everyone", !r.ok && r.msg === "enforcementBlocked", r);
+  for (const [ ev, ...args ] of [ [ "restartStack", "gweb", { force: true } ], [ "startStack", "gweb", { force: true } ], [ "gitSyncStack", "gweb", true, { force: true } ] ]) {
+    r = await eagent(ev, ...args);
+    check(`17.2 editor: ${ev} anyway refused`, !r.ok && r.msg !== "enforcementBlocked" && ups() === before, r);
+  }
+  const audit = (await main("auditPage", { category: "auth" })).entries ?? [];
+  check("17.2 refusal in the audit log", audit.some(x => x.action === "permission_denied" && x.username === "eddi"), audit.slice(0, 3));
+  await e.goto(BASE + "/compose/gweb");
+  await e.waitForSelector(".stack-toolbar", { timeout: 10000 });
+  const btn = e.locator(".stack-toolbar button:has-text('Restart'), .stack-toolbar button:has-text('Start')").first();
+  await btn.click();
+  await e.waitForSelector(".enforcement-dialog", { timeout: 20000 });
+  const dlg = await e.innerText(".enforcement-dialog");
+  check("17.2 editor: dialog shows why, no 'anyway' button", dlg.includes("localhost:5055/nginx:alpine") && !dlg.includes("Restart anyway") && dlg.includes("Only an admin can go ahead anyway"), dlg);
+  await e.waitForTimeout(600); await e.screenshot({ path: path.join(W, "review-enforce-editor.png") });
+  await ectx.close();
+  await main("deleteUser", eddiId);
+
   // Clean up
   await agent("setEnforcementSetting", "enabled", false);
   await agent("setScanSetting", "enabled", scanBefore);
