@@ -52,7 +52,7 @@ Fix these first (details and suggested fixes are in the linked files):
    original. [12](12-volumes-backups.md)
 3. ✅ **8.1 / 17.1 "Sync & deploy" from Git skips enforcement.** Blocked images start without a
    check or a log entry. [08](08-git-sync.md), [17](17-enforcement.md)
-4. **3.1 With OIDC, anyone who can sign in at the provider gets an account.** This includes Google
+4. ✅ **3.1 With OIDC, anyone who can sign in at the provider gets an account.** This includes Google
    and IdPs with self-registration. [03](03-oidc-sso.md)
 5. ✅ **1.1 / 19.1 / 19.2 Sessions never end.** JWTs have no expiry, logout has no server handler
    (the socket stays signed in), and the token sits in `localStorage` by default.
@@ -86,3 +86,4 @@ Findings fixed after the review, one commit each. The finding itself is marked *
 | [19.1](19-frontend.md) "Log out" doesn't end the session, and non-admins get a "permission denied" | New public `logout` handler: revokes the session, disconnects the socket and every other tab using the same session (`sessionEnded`), and writes a `logout` audit entry instead of `permission_denied`. The UI reloads to the sign-in page. e2e: `review.js`. |
 | [19.2](19-frontend.md) The never-expiring token is kept in `localStorage` by default | Partly: the token in `localStorage` now expires (30 days by default, adjustable down to 7) and is revoked on logout. An HttpOnly cookie was not done. |
 | [1.14](01-core-server.md) `changePassword` leaves the current browser with a dead token | `changePassword` returns a fresh token for the same session. It also failed outright before (`user.resetPassword is not a function`: `doubleCheckPassword` returns a plain bean); it now uses `User.resetPassword`. e2e: `review.js`. |
+| [3.1](03-oidc-sso.md) Anyone who can sign in at the provider gets an account | New setting “Allowed domains” in the single sign-on card (`oidcAllowedDomains`). With a list, an account is only made when the domain of the e-mail (not if the provider marks it `email_verified: false`) or of the username claim is listed; otherwise the sign-in is refused (“Your account's domain isn't allowed here”) and logged as `sso_login_failed`. An empty list means everyone, and the card then warns that anyone who can sign in at the provider gets an account with the default role. Existing accounts are not affected. e2e: `oidc.js`. |

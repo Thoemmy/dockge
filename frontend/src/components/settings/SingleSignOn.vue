@@ -52,6 +52,11 @@
                 </select>
             </SettingsRow>
 
+            <SettingsRow :label="$t('ssoAllowedDomains')" :hint="$t('ssoAllowedDomainsHint')" html-for="sso-allowed-domains" stacked>
+                <input id="sso-allowed-domains" v-model="form.allowedDomains" type="text" class="form-control" autocomplete="off" spellcheck="false" placeholder="example.com, example.org">
+                <p v-if="!form.allowedDomains.trim()" id="sso-open-warning" class="sso__warn">{{ $t("ssoOpenWarning", [ $t(`role_${form.defaultRole}`) ]) }}</p>
+            </SettingsRow>
+
             <SettingsRow :label="$t('ssoLabel')" :hint="$t('ssoLabelHint')" html-for="sso-label">
                 <input id="sso-label" v-model="form.label" type="text" class="form-control sso__select" maxlength="60" :placeholder="$t('ssoSignIn')">
             </SettingsRow>
@@ -90,6 +95,7 @@ interface OidcSettings {
     defaultRole: Role;
     usernameClaim: string;
     redirectUri: string;
+    allowedDomains: string[];
 }
 
 const ROLES: Role[] = [ "viewer", "editor", "admin" ];
@@ -116,6 +122,7 @@ const form = reactive({
     defaultRole: "viewer" as Role,
     usernameClaim: "preferred_username",
     redirectUri: "",
+    allowedDomains: "",
 });
 
 /**
@@ -131,6 +138,7 @@ function apply(s: OidcSettings) {
         label: s.label,
         defaultRole: s.defaultRole,
         usernameClaim: s.usernameClaim,
+        allowedDomains: s.allowedDomains.join(", "),
         // The address this page is open at, as a start: right behind a reverse proxy too
         redirectUri: s.redirectUri || `${window.location.origin}${CALLBACK_PATH}`,
     });
@@ -206,6 +214,12 @@ async function copy(text: string) {
         flex: 1;
         min-width: 0;
     }
+}
+
+.sso__warn {
+    margin: var(--dk-space-2) 0 0;
+    color: var(--dk-color-status-warning);
+    font-size: 0.875rem;
 }
 
 .sso__select {

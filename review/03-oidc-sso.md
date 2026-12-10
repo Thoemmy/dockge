@@ -18,6 +18,8 @@ over in the URL.
 
 ### 3.1 Anyone who can sign in at the provider gets an account — High (with public providers)
 
+**Status: ✅ Fixed.** New setting “Allowed domains” in the single sign-on card (`oidcAllowedDomains`). With a list, an account is only made when the domain of the e-mail (not if the provider marks it `email_verified: false`) or of the username claim is listed; otherwise the sign-in is refused (“Your account's domain isn't allowed here”) and logged as `sso_login_failed`. An empty list means everyone, and the card then warns that anyone who can sign in at the provider gets an account with the default role. Existing accounts are not affected. e2e: `oidc.js`.
+
 `oidcUser` (`backend/users.ts:406`) creates an account with the default
 role for every subject the provider vouches for. There is no allow-list
 of e-mail domains, groups, roles or a required claim. With providers the

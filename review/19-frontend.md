@@ -46,7 +46,7 @@ password change, also fixes 1.14. Add `logout` to `PUBLIC_EVENTS`.
 
 ## 19.2 The never-expiring token is kept in `localStorage` by default — Medium (design)
 
-**Status: 🟡 Partly fixed.**: the token in `localStorage` now expires (30 days by default, adjustable down to 7) and is revoked on logout. An HttpOnly cookie was not done.
+**Status: 🟡 Partly fixed.** The token in `localStorage` now expires (30 days by default, adjustable down to 7) and is revoked on logout. An HttpOnly cookie was not done.
 
 `remember` defaults to **on** (`localStorage.remember !== "0"`), so the JWT goes into
 `localStorage`. It has no expiry and survives browser restarts. Anything that can run script on

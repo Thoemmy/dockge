@@ -48,7 +48,7 @@
 </template>
 
 <script>
-const SSO_ERRORS = [ "ssoNotConfigured", "ssoProviderError", "ssoDenied", "ssoExpired", "ssoFailed", "ssoAccountOff" ];
+const SSO_ERRORS = [ "ssoNotConfigured", "ssoProviderError", "ssoDenied", "ssoExpired", "ssoFailed", "ssoAccountOff", "ssoDomainNotAllowed" ];
 
 export default {
     data() {

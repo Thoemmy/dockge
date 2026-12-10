@@ -139,6 +139,7 @@ http.createServer(async (req, res) => {
       nonce: f === "wrongnonce" ? "not-the-nonce" : entry.nonce,
       preferred_username: entry.user.preferred_username,
       ...(entry.user.email ? { email: entry.user.email } : {}),
+      ...("email_verified" in entry.user ? { email_verified: entry.user.email_verified } : {}),
       name: entry.user.name,
     };
     const saved = fault;
