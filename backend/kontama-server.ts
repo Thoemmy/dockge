@@ -61,6 +61,7 @@ import { SignatureSocketHandler } from "./agent-socket-handlers/signature-socket
 import { VulnScanner } from "./scans";
 import { SignatureChecker } from "./signatures";
 import { initDockerConfig } from "./registries";
+import { initToolCa } from "./tool-container";
 import { GitSync } from "./git-sync";
 import { ImageUpdateChecker } from "./image-updates";
 import { StatsHistory } from "./stack-details";
@@ -669,6 +670,7 @@ export class KontamaServer {
 
         // Registry logins (docker login) in the data folder, see registries.ts
         initDockerConfig(this.config.dataDir);
+        initToolCa(this.config.dataDir);
     }
 
     /**

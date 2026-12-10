@@ -36,6 +36,24 @@
             </SettingsRow>
         </SettingsCard>
 
+        <SettingsCard :title="$t('scanSourcesTitle')" :description="$t('scanSourcesDesc')">
+            <SettingsRow :label="$t('scanDbRepository')" :hint="$t('scanDbRepositoryHint')" html-for="scan-db-repository" stacked>
+                <form class="scans-page__image" @submit.prevent="save('dbRepository', dbRepository)">
+                    <input id="scan-db-repository" v-model="dbRepository" type="text" class="form-control" autocomplete="off" spellcheck="false" placeholder="mirror.gcr.io/aquasec/trivy-db:2" :disabled="!status">
+                    <DkButton type="submit" variant="outline-neutral" :disabled="!status || dbRepository.trim() === settings?.dbRepository">{{ $t("Save") }}</DkButton>
+                </form>
+            </SettingsRow>
+            <SettingsRow :label="$t('scanJavaDbRepository')" :hint="$t('scanJavaDbRepositoryHint')" html-for="scan-java-db-repository" stacked>
+                <form class="scans-page__image" @submit.prevent="save('javaDbRepository', javaDbRepository)">
+                    <input id="scan-java-db-repository" v-model="javaDbRepository" type="text" class="form-control" autocomplete="off" spellcheck="false" placeholder="mirror.gcr.io/aquasec/trivy-java-db:1" :disabled="!status">
+                    <DkButton type="submit" variant="outline-neutral" :disabled="!status || javaDbRepository.trim() === settings?.javaDbRepository">{{ $t("Save") }}</DkButton>
+                </form>
+            </SettingsRow>
+            <SettingsRow :label="$t('extraCaTitle')" :hint="$t('extraCaHint')">
+                <span id="scan-extra-ca" class="scans-page__value" :class="{ 'scans-page__value--error': !!settings?.extraCa?.error }">{{ extraCaText }}</span>
+            </SettingsRow>
+        </SettingsCard>
+
         <SettingsCard :title="$t('scanStatusTitle')">
             <template #actions>
                 <DkButton id="scan-all-now" size="sm" variant="outline-neutral" icon="shield-halved" :disabled="!settings?.enabled" :loading="starting" @click="scanAll">{{ $t("scanAllNow") }}</DkButton>
@@ -78,6 +96,8 @@ const endpoint = computed(() => hostFromRoute(route.query.host));
 const status = ref<ScanStatus | null>(null);
 const settings = computed(() => status.value?.settings);
 const image = ref("");
+const dbRepository = ref("");
+const javaDbRepository = ref("");
 const error = ref("");
 const starting = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -87,12 +107,33 @@ let timer: ReturnType<typeof setTimeout> | undefined;
  * @param next Status
  */
 function apply(next: ScanStatus) {
-    const imageChanged = status.value?.settings.image !== next.settings.image;
+    const before = status.value?.settings;
     status.value = next;
-    if (imageChanged) {
+    if (before?.image !== next.settings.image) {
         image.value = next.settings.image;
     }
+    if (before?.dbRepository !== next.settings.dbRepository) {
+        dbRepository.value = next.settings.dbRepository;
+    }
+    if (before?.javaDbRepository !== next.settings.javaDbRepository) {
+        javaDbRepository.value = next.settings.javaDbRepository;
+    }
 }
+
+/** Whether extra CA certificates are trusted, from NODE_EXTRA_CA_CERTS */
+const extraCaText = computed(() => {
+    const ca = settings.value?.extraCa;
+    if (!ca) {
+        return "–";
+    }
+    if (!ca.path) {
+        return t("extraCaNone");
+    }
+    if (ca.error) {
+        return t("extraCaError", [ ca.path, ca.error ]);
+    }
+    return t("extraCaLoaded", [ ca.count, ca.path ], ca.count);
+});
 
 /** Load the status, and again every few seconds while scans run */
 function load() {
@@ -130,6 +171,10 @@ function save(key: string, value: boolean | string) {
             apply(res.status);
             if (key === "image") {
                 image.value = res.status.settings.image;
+            } else if (key === "dbRepository") {
+                dbRepository.value = res.status.settings.dbRepository;
+            } else if (key === "javaDbRepository") {
+                javaDbRepository.value = res.status.settings.javaDbRepository;
             }
             root.toastSuccess(t("Saved"));
         } else {
@@ -172,6 +217,10 @@ const queueText = computed(() => {
 .scans-page__error {
     margin: 0;
     color: var(--dk-color-status-exited);
+}
+
+.scans-page__value--error {
+    color: var(--dk-color-danger);
 }
 
 .scans-page__image {

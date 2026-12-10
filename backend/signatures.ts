@@ -35,6 +35,7 @@ import childProcessAsync from "promisify-child-process";
 import crypto from "crypto";
 import { R } from "redbean-node";
 import { log } from "./log";
+import { runToolContainer, withCertificateHint } from "./tool-container";
 import { Settings } from "./settings";
 import { Stack } from "./stack";
 import { KontamaServer } from "./kontama-server";
@@ -747,7 +748,7 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
     const local = base.startsWith("http://");
     const ref = `${image.registry === "docker.io" ? "index.docker.io" : image.registry}/${image.repository}@${image.digest}`;
     const args = [
-        "run", "--rm", "--user", "0:0",
+        "--user", "0:0",
         ...(local ? [ "--network", "host" ] : []),
         "-v", `${CACHE_VOLUME}:/cache`,
         "-e", "TUF_ROOT=/cache/tuf",
@@ -776,7 +777,7 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
     }
     args.push(ref);
     try {
-        const res = await childProcessAsync.spawn("docker", args, {
+        const res = await runToolContainer(args, {
             encoding: "utf-8",
             maxBuffer: 16 * 1024 * 1024,
             timeout: COSIGN_TIMEOUT,
@@ -810,7 +811,7 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
     } catch (e) {
         const err = e as { stderr?: unknown; message?: unknown; killed?: boolean };
         const text = String(err.stderr ?? "").trim() || String(err.message ?? e);
-        const message = cosignError(text);
+        const message = withCertificateHint(cosignError(text));
         const invalid = /no matching (signatures|attestations)|none of the expected identities|expected identity not found|invalid signature|signature mismatch|failed to verify signature/i.test(text);
         return {
             status: invalid ? "invalid" : "error",
@@ -1248,5 +1249,5 @@ function registryError(e: unknown): string {
     if (err.name === "TimeoutError") {
         return "the registry did not answer";
     }
-    return (err.cause?.code ?? err.cause?.message ?? err.message ?? String(e)).slice(0, 300);
+    return withCertificateHint((err.cause?.code ?? err.cause?.message ?? err.message ?? String(e)).slice(0, 300));
 }

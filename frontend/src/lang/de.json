@@ -1612,5 +1612,17 @@
     "audit_user_updated": "Benutzer geändert",
     "audit_user_password_reset": "Passwort eines Benutzers gesetzt",
     "audit_user_removed": "Benutzer entfernt",
-    "audit_permission_denied": "Aktion abgelehnt: Rolle erlaubt es nicht"
+    "audit_permission_denied": "Aktion abgelehnt: Rolle erlaubt es nicht",
+    "scanSourcesTitle": "Downloads und Zertifikate",
+    "scanSourcesDesc": "Woher Trivy seine Schwachstellen-Datenbanken lädt und welchen zusätzlichen Root-Zertifikaten Kontama vertraut, für Netze mit einem Proxy, der HTTPS prüft, oder ohne direkten Internetzugang.",
+    "scanDbRepository": "Schwachstellen-Datenbank",
+    "scanDbRepositoryHint": "Ein OCI-Repository mit Trivys Datenbank, etwa ein Mirror oder ein Proxy-Cache in deiner Registry. Leer: Trivys Standard (mirror.gcr.io, dann ghcr.io). Mehrere durch Kommas getrennt.",
+    "scanJavaDbRepository": "Java-Datenbank",
+    "scanJavaDbRepositoryHint": "Dasselbe für die Datenbank der Java-Pakete (JAR-Dateien). Leer: Trivys Standard.",
+    "scanInvalidDbRepository": "Das ist keine Repository-Angabe, etwa harbor.example.com/proxy/aquasec/trivy-db:2.",
+    "extraCaTitle": "Zusätzliche Root-Zertifikate",
+    "extraCaHint": "Binde die PEM-Datei in Kontamas Container ein und setze NODE_EXTRA_CA_CERTS auf ihren Pfad. Kontama vertraut ihr und gibt sie an Trivy und cosign weiter.",
+    "extraCaNone": "Keine (NODE_EXTRA_CA_CERTS ist nicht gesetzt)",
+    "extraCaLoaded": "{0} Zertifikat aus {1} | {0} Zertifikate aus {1}",
+    "extraCaError": "{0}: {1}"
 }

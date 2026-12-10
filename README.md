@@ -91,6 +91,22 @@ services:
 | `KONTAMA_DATA_DIR` | `./data/` | Database, backups and settings |
 | `KONTAMA_ENABLE_CONSOLE` | `false` | Allow the console in the web UI |
 | `KONTAMA_SSL_KEY`, `KONTAMA_SSL_CERT`, `KONTAMA_SSL_KEY_PASSPHRASE` | | Serve HTTPS |
+| `NODE_EXTRA_CA_CERTS` | | PEM file with extra root certificates to trust, also given to Trivy and cosign |
+
+### Behind a proxy that inspects HTTPS
+
+Company networks often re-sign HTTPS traffic with their own root certificate. Kontama then can't check signatures or load threat data (`SELF_SIGNED_CERT_IN_CHAIN`), and Trivy can't download its database (`x509: certificate signed by unknown authority`). Give Kontama the company's root certificate:
+
+```yaml
+services:
+  kontama:
+    environment:
+      - NODE_EXTRA_CA_CERTS=/certs/company-root.pem
+    volumes:
+      - ./certs/company-root.pem:/certs/company-root.pem:ro
+```
+
+Kontama trusts it for its own requests and copies it, together with the usual certificates, into the Trivy and cosign containers it starts. Settings → Vulnerability scans shows whether it was loaded. If Trivy can't reach `mirror.gcr.io` at all, set a mirror or a proxy cache in your registry for its databases there.
 
 ## Coming from Dockge
 

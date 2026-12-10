@@ -9,6 +9,11 @@ export interface ScanSettings {
     afterUpdate: boolean;
     schedule: "off" | "daily" | "weekly";
     image: string;
+    /** Where Trivy downloads its databases, "" for its default */
+    dbRepository: string;
+    javaDbRepository: string;
+    /** Extra CA certificates from NODE_EXTRA_CA_CERTS */
+    extraCa: { path: string; count: number; error: string };
 }
 
 export interface ScanSummary {

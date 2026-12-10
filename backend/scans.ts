@@ -24,6 +24,8 @@ import { feedStatus, threatInfo, updateThreatData } from "./threat-intel";
 import type { FeedStatus, ThreatInfo } from "./threat-intel";
 import { normalizeRef, usersByImage } from "./images";
 import { dropPackages, parsePackages, storePackages } from "./sbom";
+import { extraCaStatus, runToolContainer, trivyDbOptions, validDbRepository, withCertificateHint } from "./tool-container";
+import type { ExtraCaStatus } from "./tool-container";
 
 export const DEFAULT_TRIVY_IMAGE = "aquasec/trivy:0.77.0";
 export const SCAN_SCHEDULES = [ "off", "daily", "weekly" ] as const;
@@ -44,6 +46,12 @@ export interface ScanSettings {
     schedule: ScanSchedule;
     /** Trivy image to run */
     image: string;
+    /** Where Trivy downloads its vulnerability database, "" for its default */
+    dbRepository: string;
+    /** The same for its Java database */
+    javaDbRepository: string;
+    /** Extra CA certificates (NODE_EXTRA_CA_CERTS), also given to Trivy */
+    extraCa: ExtraCaStatus;
 }
 
 export type ScanCounts = Record<Severity, number>;
@@ -192,17 +200,22 @@ export function priorityScore(severity: Severity, cvss: number, threat: ThreatIn
  * @returns Settings, with defaults
  */
 export async function scanSettings(): Promise<ScanSettings> {
-    const [ enabled, afterUpdate, schedule, image ] = await Promise.all([
+    const [ enabled, afterUpdate, schedule, image, dbRepository, javaDbRepository ] = await Promise.all([
         Settings.get("vulnScan"),
         Settings.get("vulnScanAfterUpdate"),
         Settings.get("vulnScanSchedule"),
         Settings.get("vulnScanImage"),
+        Settings.get("vulnScanDbRepository"),
+        Settings.get("vulnScanJavaDbRepository"),
     ]);
     return {
         enabled: enabled === true,
         afterUpdate: afterUpdate !== false,
         schedule: SCAN_SCHEDULES.includes(schedule) ? schedule : "weekly",
         image: typeof image === "string" && validTrivyImage(image) ? image : DEFAULT_TRIVY_IMAGE,
+        dbRepository: typeof dbRepository === "string" && validDbRepository(dbRepository) ? dbRepository : "",
+        javaDbRepository: typeof javaDbRepository === "string" && validDbRepository(javaDbRepository) ? javaDbRepository : "",
+        extraCa: extraCaStatus(),
     };
 }
 
@@ -226,11 +239,26 @@ export async function setScanSetting(key: unknown, value: unknown) {
         afterUpdate: [ "vulnScanAfterUpdate", v => typeof v === "boolean" ],
         schedule: [ "vulnScanSchedule", v => typeof v === "string" && (SCAN_SCHEDULES as readonly string[]).includes(v) ],
         image: [ "vulnScanImage", v => typeof v === "string" && validTrivyImage(v.trim()) ],
+        dbRepository: [ "vulnScanDbRepository", v => typeof v === "string" && validDbRepository(normalizeRepoList(v)) ],
+        javaDbRepository: [ "vulnScanJavaDbRepository", v => typeof v === "string" && validDbRepository(normalizeRepoList(v)) ],
     };
     if (typeof key !== "string" || !Object.hasOwn(keys, key) || !keys[key][1](value)) {
-        throw new ValidationError(key === "image" ? "scanInvalidImage" : "Invalid setting");
+        throw new ValidationError(key === "image" ? "scanInvalidImage" : key === "dbRepository" || key === "javaDbRepository" ? "scanInvalidDbRepository" : "Invalid setting");
+    }
+    if (key === "dbRepository" || key === "javaDbRepository") {
+        await Settings.set(keys[key][0], normalizeRepoList(value as string), "general");
+        return;
     }
     await Settings.set(keys[key][0], typeof value === "string" ? value.trim() : value as boolean, "general");
+}
+
+/**
+ * A list of repositories as typed: spaces and empty entries dropped
+ * @param value e.g. "a/trivy-db:2, b/trivy-db:2"
+ * @returns e.g. "a/trivy-db:2,b/trivy-db:2"
+ */
+function normalizeRepoList(value: string): string {
+    return value.split(",").map(item => item.trim()).filter(Boolean).join(",");
 }
 
 /**
@@ -314,13 +342,13 @@ export function parseTrivyReport(report: string): { findings: Finding[]; counts:
  * @returns Trivy's JSON report
  */
 async function runTrivy(target: string, trivyImage: string): Promise<string> {
-    const res = await childProcessAsync.spawn("docker", [
-        "run", "--rm",
+    const res = await runToolContainer([
         "-v", "/var/run/docker.sock:/var/run/docker.sock",
         "-v", `${CACHE_VOLUME}:/root/.cache/`,
         "-e", "TRIVY_NO_PROGRESS=true",
         trivyImage,
         "image", "--quiet", "--format", "json", "--scanners", "vuln", "--list-all-pkgs", "--image-src", "docker",
+        ...await trivyDbOptions(),
         target,
     ], {
         encoding: "utf-8",
@@ -348,13 +376,13 @@ export async function runTrivyRemote(ref: string, platform: string, trivyImage: 
         env.TRIVY_PASSWORD = creds.password;
         login.push("-e", "TRIVY_USERNAME", "-e", "TRIVY_PASSWORD");
     }
-    const res = await childProcessAsync.spawn("docker", [
-        "run", "--rm",
+    const res = await runToolContainer([
         "-v", `${CACHE_VOLUME}:/root/.cache/`,
         "-e", "TRIVY_NO_PROGRESS=true",
         ...login,
         trivyImage,
         "image", "--quiet", "--format", "json", "--scanners", "vuln", "--image-src", "remote",
+        ...await trivyDbOptions(),
         ...(platform ? [ "--platform", platform ] : []),
         ...(insecure ? [ "--insecure" ] : []),
         ref,
@@ -892,6 +920,15 @@ export function scanError(e: unknown): string {
     }
     const stderr = String(err?.stderr ?? "").trim();
     const lines = stderr.split("\n").map(line => line.trim()).filter(Boolean);
-    const line = lines.find(item => /FATAL|ERROR|Error/.test(item)) ?? lines[lines.length - 1] ?? err?.message ?? String(e);
-    return line.replace(/^.*?(FATAL|ERROR)\s*/, "").replace(/^Fatal error\s*/i, "").replace(/^run error:\s*/i, "").trim().slice(0, 300);
+    const at = lines.findIndex(item => /FATAL|ERROR|Error/.test(item));
+    let line = at >= 0 ? lines[at] : lines[lines.length - 1] ?? err?.message ?? String(e);
+    line = line.replace(/^.*?(FATAL|ERROR)\s*/, "").replace(/^Fatal error\s*/i, "").replace(/^run error:\s*/i, "").trim();
+    // "… 1 error occurred:" with the causes on the next lines, as "* GET …: x509: …"
+    if (at >= 0 && /errors? occurred:$/.test(line)) {
+        const causes = lines.slice(at + 1).filter(item => item.startsWith("*")).map(item => item.replace(/^\*\s*/, ""));
+        if (causes.length > 0) {
+            line = `${line} ${causes.join("; ")}`;
+        }
+    }
+    return withCertificateHint(line.slice(0, 600));
 }

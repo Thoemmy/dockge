@@ -23,6 +23,13 @@ with open(os.path.join(os.environ["E2E_WORK"], "scan-calls.log"), "a") as log:
     log.write(" ".join(sys.argv[1:]) + "\n")
 time.sleep(float(os.environ.get("FAKE_SCAN_SECONDS", "1.5")))
 
+# A database mirror behind a proxy with its own certificate: Trivy's error
+if "--db-repository" in sys.argv and "untrusted-mirror" in sys.argv[sys.argv.index("--db-repository") + 1]:
+    print("2026-12-10T10:48:13Z\tFATAL\tFatal error\tinit error: DB error: failed to download vulnerability DB: OCI artifact error: failed to download vulnerability DB: failed to download artifact from untrusted-mirror.example/trivy-db:2: OCI repository error: 1 error occurred:", file=sys.stderr)
+    print("\t* Get \"https://untrusted-mirror.example/v2/\": tls: failed to verify certificate: x509: certificate signed by unknown authority", file=sys.stderr)
+    print("", file=sys.stderr)
+    sys.exit(1)
+
 if target == "sha256:fff6":
     print("2026-12-07T12:00:00Z\tFATAL\tFatal error\trun error: image scan error: unable to inspect the image (sha256:fff6): no space left on device", file=sys.stderr)
     sys.exit(1)

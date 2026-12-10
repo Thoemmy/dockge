@@ -12,6 +12,7 @@
 import { R } from "redbean-node";
 import type { Knex } from "knex";
 import { log } from "./log";
+import { withCertificateHint } from "./tool-container";
 import { Settings } from "./settings";
 
 // Overridable for the UI tests, which serve fake feeds
@@ -160,7 +161,8 @@ export function updateThreatData(cves: string[]): Promise<void> {
                 await updateEpss(cves);
                 lastError = null;
             } catch (e) {
-                lastError = e instanceof Error ? e.message : String(e);
+                const cause = (e as { cause?: { code?: string; message?: string } })?.cause;
+                lastError = withCertificateHint(e instanceof Error ? e.message + (cause ? ` (${cause.code ?? cause.message})` : "") : String(e));
                 log.warn("threats", "Could not update the threat data: " + lastError);
             }
         })().finally(() => {
