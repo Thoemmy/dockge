@@ -143,7 +143,7 @@ export function warnUnlisted(events: Iterable<string>) {
         return;
     }
     warned = true;
-    const missing = [ ...events ].filter(event => !PUBLIC_EVENTS.has(event) && !REQUIRED.has(event) && event !== "agent" && event !== "disconnect");
+    const missing = [ ...events ].filter(event => !PUBLIC_EVENTS.has(event) && !REQUIRED.has(event) && ![ "agent", "disconnect", "error" ].includes(event));
     if (missing.length > 0) {
         log.warn("permissions", "Events without a role (admin only): " + missing.join(", "));
     }
