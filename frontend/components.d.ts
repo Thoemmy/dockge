@@ -15,6 +15,7 @@ declare module 'vue' {
     AttentionList: typeof import('./src/components/dashboard/AttentionList.vue')['default']
     AuditLog: typeof import('./src/components/logs/AuditLog.vue')['default']
     CommandPalette: typeof import('./src/components/palette/CommandPalette.vue')['default']
+    ComposeHints: typeof import('./src/components/stack/ComposeHints.vue')['default']
     Confirm: typeof import('./src/components/Confirm.vue')['default']
     DashPanel: typeof import('./src/components/dashboard/DashPanel.vue')['default']
     DiffFiles: typeof import('./src/components/stack/DiffFiles.vue')['default']

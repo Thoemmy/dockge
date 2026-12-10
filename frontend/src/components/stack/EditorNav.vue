@@ -13,6 +13,11 @@
                     >
                         <DkStatus v-if="!ctx.isAdd" :state="item.state ?? 'created'" hide-label decorative />
                         <span class="editor-nav__name">{{ item.name }}</span>
+                        <span v-if="hints?.perService.value[item.name]" class="editor-nav__hints" :title="$tc('composeHintsCount', hints.perService.value[item.name], [ hints.perService.value[item.name] ])">
+                            <font-awesome-icon icon="circle-info" aria-hidden="true" />
+                            {{ hints.perService.value[item.name] }}
+                            <span class="visually-hidden">{{ $tc("composeHintsCount", hints.perService.value[item.name], [ hints.perService.value[item.name] ]) }}</span>
+                        </span>
                         <span v-if="item.change" class="editor-nav__mark" :class="`editor-nav__mark--${item.change}`" :title="$t(item.change === 'new' ? 'serviceNew' : 'serviceModified')">
                             {{ item.change === "new" ? $t("new") : "M" }}
                             <span class="visually-hidden">{{ $t(item.change === "new" ? "serviceNew" : "serviceModified") }}</span>
@@ -70,6 +75,7 @@ import { useI18n } from "vue-i18n";
 import { parseDocument } from "yaml";
 import DkButton from "../ui/DkButton.vue";
 import DkStatus from "../ui/DkStatus.vue";
+import { useHintState } from "./composeHintsState";
 import { useStackContext } from "./context";
 import { serviceState } from "./services";
 
@@ -84,6 +90,7 @@ const emit = defineEmits<{
 }>();
 
 const ctx = useStackContext();
+const hints = useHintState();
 const { t } = useI18n();
 // Toasts live on the root component (main.ts)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -256,6 +263,19 @@ function addService() {
     color: var(--dk-color-text-muted);
     font-size: var(--dk-font-size-xs);
     font-weight: 400;
+}
+
+.editor-nav__hints {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--dk-color-status-warning);
+    font-size: var(--dk-font-size-xs);
+    font-weight: 600;
+
+    svg {
+        font-size: 0.85em;
+    }
 }
 
 .editor-nav__mark {
