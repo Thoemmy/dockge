@@ -18,6 +18,8 @@ every role check (area 2), which is the right place.
 
 ## 19.1 "Log out" doesn't end the session, and non-admins get a "permission denied" — Medium (bug)
 
+**Status: ✅ Fixed.** New public `logout` handler: revokes the session, disconnects the socket and every other tab using the same session (`sessionEnded`), and writes a `logout` audit entry instead of `permission_denied`. The UI reloads to the sign-in page. e2e: `review.js`.
+
 `logout()` emits `"logout"` and then deletes the token locally:
 
 ```ts
@@ -43,6 +45,8 @@ terminals, and (ideally) revokes the token. A per-user token version, bumped on 
 password change, also fixes 1.14. Add `logout` to `PUBLIC_EVENTS`.
 
 ## 19.2 The never-expiring token is kept in `localStorage` by default — Medium (design)
+
+**Status: 🟡 Partly fixed.**: the token in `localStorage` now expires (30 days by default, adjustable down to 7) and is revoked on logout. An HttpOnly cookie was not done.
 
 `remember` defaults to **on** (`localStorage.remember !== "0"`), so the JWT goes into
 `localStorage`. It has no expiry and survives browser restarts. Anything that can run script on

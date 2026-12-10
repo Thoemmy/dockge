@@ -141,6 +141,8 @@ export default defineComponent({
             this.storage().token = ssoToken;
         }
         this.initSocketIO();
+        // Sessions expire (backend/sessions.ts): an open tab renews its token
+        setInterval(() => this.renewToken(), 5 * 60 * 1000);
     },
     mounted() {
         return;
@@ -341,6 +343,12 @@ export default defineComponent({
             socket.on("refresh", () => {
                 location.reload();
             });
+
+            // The session was logged out in another tab or browser
+            socket.on("sessionEnded", () => {
+                this.storage().removeItem("token");
+                location.reload();
+            });
         },
 
         /**
@@ -383,6 +391,7 @@ export default defineComponent({
             this.getSocket().emit("login", {
                 username,
                 password,
+                remember: this.remember === true,
             }, (res) => {
                 if (res.ok) {
                     this.storage().token = res.token;
@@ -415,8 +424,39 @@ export default defineComponent({
                     this.loggedIn = true;
                     this.username = this.getJWTPayload()?.username;
                     this.afterLogin();
+                    this.renewToken();
                 }
             });
+        },
+
+        /**
+         * Get a fresh token once half of the current one's lifetime has passed
+         * @returns {void}
+         */
+        renewToken() {
+            const payload = this.getJWTPayload() as { exp?: number, iat?: number } | undefined;
+            if (!this.loggedIn || !payload?.exp || !payload.iat) {
+                return;
+            }
+            const now = Date.now() / 1000;
+            if (payload.exp - now > (payload.exp - payload.iat) / 2) {
+                return;
+            }
+            this.getSocket().emit("renewToken", (res) => {
+                if (res.ok && res.token) {
+                    this.storeToken(res.token);
+                }
+            });
+        },
+
+        /**
+         * Keep a new token for this session (renewal, password change)
+         * @param {string} token The token
+         * @returns {void}
+         */
+        storeToken(token : string) {
+            this.storage().token = token;
+            this.socketIO.token = token;
         },
 
         /**
@@ -424,7 +464,13 @@ export default defineComponent({
          * @returns {void}
          */
         logout() {
-            socket.emit("logout", () => { });
+            const wasIn = this.loggedIn;
+            // Ends the session on the server, in every tab using it
+            socket.emit("logout", () => {
+                if (wasIn) {
+                    location.reload();
+                }
+            });
             this.storage().removeItem("token");
             this.socketIO.token = null;
             this.loggedIn = false;

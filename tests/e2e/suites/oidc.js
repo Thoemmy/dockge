@@ -84,6 +84,9 @@ const head = url => new Promise((resolve, reject) => {
   await a.waitForSelector(".rail__item", { timeout: 15000 });
   check("signed in through the provider", true);
   check("token not left in the address", !a.url().includes("sso_token"), a.url());
+  // 3.4: an SSO session expires like any other (30 days with "Remember me", the default)
+  const ssoClaims = await a.evaluate(() => JSON.parse(atob(localStorage.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))));
+  check("SSO session token expires", ssoClaims.exp - ssoClaims.iat === 30 * 86400 && typeof ssoClaims.sid === "string" && ssoClaims.r === 1, ssoClaims);
   const me = await a.evaluate(() => { const r = document.querySelector("#app")._vnode.component.proxy; return { name: r.username, role: r.userRole, source: r.userSource }; });
   check("as alice, editor, from SSO", me.name === "alice" && me.role === "editor" && me.source === "oidc", me);
   let list = await users();

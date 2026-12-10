@@ -8,15 +8,13 @@ import { verifyPassword } from "./password-hash";
 import fs from "fs";
 import { AgentManager } from "./agent-manager";
 
-export interface JWTDecoded {
-    username : string;
-    h? : string;
-}
-
 export interface KontamaSocket extends Socket {
     userID: number;
     /** viewer, editor or admin (permissions.ts); set when signing in */
     userRole?: import("./permissions").Role;
+    /** Sign-in session (sessions.ts); set when signing in */
+    sessionId?: string;
+    sessionRemember?: boolean;
     consoleTerminal? : Terminal;
     instanceManager : AgentManager;
     endpoint : string;

@@ -64,6 +64,7 @@ const PW = "Sh0tsPassw0rd!x";
 
   // ---- 8.1 / 17.1 "Sync & deploy" from Git goes through enforcement
   execFileSync("bash", [ path.join(W, "gitreset.sh") ], { env: process.env });
+
   // The image with a critical CVE on the KEV list in the fake scan data
   execFileSync("sh", [ "-c", "cd gitsrv/work && sed -i 's#image: nginx:1.27#image: localhost:5055/nginx:alpine#' apps/web/compose.yaml && git commit -qam 'KEV image' && git push -q ../repos/homelab.git main 2>/dev/null" ], { cwd: W });
   // gitreset.sh may have just started the test Git server
@@ -93,6 +94,80 @@ const PW = "Sh0tsPassw0rd!x";
   check("8.1 admin can deploy anyway, logged", r.ok && ups() === before + 1 && act.some(e => e.stack === "gweb" && e.action === "enforce_override" && e.username === "admin"), r);
   r = await agent("gitSyncStack", "gweb");
   check("8.1 sync without deploy still works", r.ok, r);
+
+  // ---- 1.1 / 3.4 / 19.1 / 1.14 Sessions expire, renew, and end on logout
+  const { io } = require("socket.io-client");
+  const jwt = require("jsonwebtoken");
+  const sock = () => new Promise(res => { const c = io(BASE, { transports: [ "websocket" ], reconnection: false }); c.on("connect", () => res(c)); });
+  const ask = (c, ...a) => new Promise(res => c.emit(...a, res));
+  const claims = t => JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString());
+  const s1 = await sock();
+  r = await ask(s1, "login", { username: "admin", password: PW, remember: false });
+  let c1 = claims(r.token);
+  check("1.1 token without remember: 24 h, with a session id", r.ok && c1.exp - c1.iat === 86400 && typeof c1.sid === "string" && c1.r === 0, c1);
+  r = await ask(s1, "login", { username: "admin", password: PW, remember: true });
+  let c2 = claims(r.token);
+  check("1.1 token with remember: 30 days", r.ok && c2.exp - c2.iat === 30 * 86400 && c2.r === 1, c2);
+  r = await main("setSetting", "sessionHours", 5);
+  check("1.1 odd session length refused", !r.ok, r);
+  r = await main("setSetting", "sessionHours", 8);
+  const t8 = (await ask(s1, "login", { username: "admin", password: PW })).token;
+  check("1.1 session length setting used", r.ok && claims(t8).exp - claims(t8).iat === 8 * 3600, claims(t8));
+  await main("setSetting", "sessionHours", 24);
+  s1.close();
+  const secret = await new Promise((res, rej) => { const db = new (require("@louislam/sqlite3").Database)(path.join(W, "dk-data", "kontama.db"));
+    db.get("SELECT value FROM setting WHERE key = 'jwtSecret'", (e, row) => { db.close(); e ? rej(e) : res(row.value); }); });
+  const tryToken = async t => { const c = await sock(); const res = await ask(c, "loginByToken", t); c.close(); return res; };
+  r = await tryToken(jwt.sign({ username: "admin", h: c1.h }, secret));
+  check("1.1 old token without expiry refused", !r.ok, r);
+  r = await tryToken(jwt.sign({ username: "admin", h: c1.h, sid: "expired", r: 0, exp: Math.floor(Date.now() / 1000) - 10 }, secret));
+  check("1.1 expired token refused", !r.ok, r);
+  // Renewal keeps the session id and moves the expiry
+  const old = jwt.sign({ username: "admin", h: c1.h, sid: c1.sid, r: 0, iat: Math.floor(Date.now() / 1000) - 3600, exp: Math.floor(Date.now() / 1000) + 600 }, secret);
+  const sA = await sock(); const sB = await sock();
+  r = await ask(sA, "loginByToken", old);
+  const rB = await ask(sB, "loginByToken", old);
+  check("1.1 valid token signs in (two tabs)", r.ok && rB.ok, [ r, rB ]);
+  r = await ask(sA, "renewToken");
+  const renewed = r.token;
+  const cr = renewed ? claims(renewed) : {};
+  check("1.1 renewed token: same session, new expiry", r.ok && cr.sid === c1.sid && cr.exp - cr.iat === 86400, cr);
+  // Logout ends the session on the server, in the other tab too
+  let endedB = false; sB.on("sessionEnded", () => { endedB = true; });
+  const goneA = new Promise(res => sA.on("disconnect", res));
+  r = await ask(sA, "logout");
+  await Promise.race([ goneA, p.waitForTimeout(3000) ]); await p.waitForTimeout(300);
+  check("19.1 logout ok, socket and other tab disconnected", r.ok && !sA.connected && endedB && !sB.connected, { r, a: sA.connected, endedB, b: sB.connected });
+  r = await tryToken(old);
+  const r2 = await tryToken(renewed);
+  check("19.1 logged-out session's tokens refused", !r.ok && !r2.ok, [ r, r2 ]);
+  sA.close(); sB.close();
+  // A viewer's logout is allowed (no permission_denied noise)
+  r = await main("addUser", { username: "vic", password: PW + "v", role: "viewer" });
+  const vicId = r.user?.id;
+  const sV = await sock();
+  await ask(sV, "login", { username: "vic", password: PW + "v", remember: true });
+  // 1.14 Changing the password gives this browser a fresh token
+  r = await ask(sV, "changePassword", { currentPassword: PW + "v", newPassword: PW + "w" });
+  const fresh = r.token;
+  check("1.14 password change returns a token that works", r.ok && fresh && (await tryToken(fresh)).ok && claims(fresh).r === 1, r);
+  r = await ask(sV, "logout");
+  const vaudit = (await main("auditPage", { category: "auth" })).entries ?? [];
+  check("19.1 viewer can log out, logged as logout", r.ok && vaudit.some(x => x.action === "logout" && x.username === "vic")
+    && !vaudit.some(x => x.action === "permission_denied" && x.username === "vic"), vaudit.slice(0, 3));
+  sV.close();
+  await main("deleteUser", vicId);
+  // Settings page
+  await p.goto(BASE + "/settings/security");
+  await p.waitForSelector("#sessions-card", { timeout: 10000 });
+  await p.click("#session-hours-72"); await p.waitForTimeout(500);
+  let st = (await main("getSettings")).data ?? {};
+  check("1.1 sessions card saves the length", st.sessionHours === 72 && (await p.innerText("#sessions-card")).includes("With “Remember me”"), st.sessionHours);
+  await p.click("#remember-days-7"); await p.waitForTimeout(500);
+  st = (await main("getSettings")).data ?? {};
+  check("1.1 sessions card saves remember days", st.rememberDays === 7, st.rememberDays);
+  await p.locator("#sessions-card").screenshot({ path: path.join(W, "review-sessions.png") });
+  await main("setSetting", "sessionHours", 24); await main("setSetting", "rememberDays", 30);
 
   // NEXT
 
@@ -130,6 +205,15 @@ const PW = "Sh0tsPassw0rd!x";
   await agent("setScanSetting", "enabled", scanBefore);
   await agent("deleteStack", "gweb");
   execFileSync("bash", [ path.join(W, "gitreset.sh") ], { env: process.env });
+
+  // ---- 19.1 Logging out in the UI ends the session on the server
+  const uiToken = await p.evaluate(() => localStorage.token);
+  await p.goto(BASE + "/settings/account");
+  await p.click("#logout-btn");
+  await p.waitForSelector("#floatingInput", { timeout: 10000 });
+  r = await tryToken(uiToken);
+  check("19.1 UI logout: back at sign-in, token no longer works", !r.ok && !(await p.evaluate(() => localStorage.token)), r);
+  check("3.4 SSO link carries remember", (await p.locator("#sso-login").count()) === 0 || (await p.getAttribute("#sso-login", "href")).includes("remember="));
 
   console.log(`review: fails=${fails}`); await b.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

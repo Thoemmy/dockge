@@ -26,11 +26,11 @@ const LEVEL: Record<Role, number> = {
 };
 
 /** Events anyone may send, also before signing in */
-export const PUBLIC_EVENTS = new Set([ "setup", "login", "loginByToken", "oidcInfo" ]);
+export const PUBLIC_EVENTS = new Set([ "setup", "login", "loginByToken", "logout", "oidcInfo" ]);
 
 const VIEWER_EVENTS = [
     // Own account
-    "changePassword", "disconnectOtherSocketClients", "composerize",
+    "changePassword", "disconnectOtherSocketClients", "renewToken", "composerize",
     // Templates
     "templateList", "templateDetail", "templateBuild", "templateCatalogs",
     // Dashboard and details

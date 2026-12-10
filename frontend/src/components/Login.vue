@@ -9,7 +9,7 @@
                 </div>
 
                 <template v-if="sso.enabled">
-                    <a id="sso-login" class="w-100 btn btn-primary sso-button" href="/api/oidc/login">
+                    <a id="sso-login" class="w-100 btn btn-primary sso-button" :href="`/api/oidc/login?remember=${$root.remember ? 1 : 0}`">
                         <font-awesome-icon icon="right-to-bracket" aria-hidden="true" />
                         {{ sso.label || $t("ssoSignIn") }}
                     </a>

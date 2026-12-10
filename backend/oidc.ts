@@ -13,6 +13,7 @@
  * Second factors are the provider's business: Kontama asks for none.
  * Local accounts (the first admin, accounts for remote hosts) keep working.
  */
+import { issueToken } from "./sessions";
 import crypto from "crypto";
 import express from "express";
 import type { Express, Request, Response, Router as ExpressRouter } from "express";
@@ -68,6 +69,8 @@ interface Discovery {
 interface Flow {
     verifier: string;
     nonce: string;
+    /** "Remember me" on the login page */
+    remember: boolean;
     created: number;
 }
 
@@ -497,7 +500,7 @@ export class OidcRouter extends Router {
     create(_app: Express, server: KontamaServer): ExpressRouter {
         const router = express.Router();
 
-        router.get("/api/oidc/login", async (_req: Request, res: Response) => {
+        router.get("/api/oidc/login", async (req: Request, res: Response) => {
             res.setHeader("Cache-Control", "no-store");
             try {
                 const s = await oidcSettings();
@@ -514,6 +517,7 @@ export class OidcRouter extends Router {
                 const verifier = crypto.randomBytes(48).toString("base64url");
                 flows.set(state, { verifier,
                     nonce,
+                    remember: req.query.remember === "1",
                     created: Date.now() });
                 const url = new URL(doc.authorization_endpoint);
                 url.searchParams.set("response_type", "code");
@@ -587,7 +591,8 @@ export class OidcRouter extends Router {
                     return fail(res, "ssoAccountOff");
                 }
                 const bean = await R.findOne("user", " id = ? ", [ user.id ]) as User;
-                const token = User.createJWT(bean, server.jwtSecret);
+                // Sessions from single sign-on expire like any other (sessions.ts), and then go through the provider again
+                const { token } = await issueToken(server, bean, flow.remember === true);
                 log.info("oidc", `Signed in ${user.username} through single sign-on. IP=${info.ip}`);
                 recordAudit({ action: "sso_login",
                     ok: true,

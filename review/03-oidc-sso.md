@@ -60,6 +60,8 @@ a signed, encrypted cookie to hold the flow state instead of server memory.
 
 ### 3.4 SSO session tokens never expire and survive removal at the provider — Medium
 
+**Status: ✅ Fixed.** SSO sign-ins get the same expiring session token (with the login page's “Remember me”, passed as `/api/oidc/login?remember=`); after it expires the user goes through the provider again. e2e: `oidc.js`, `review.js`.
+
 The callback issues the normal Kontama JWT (`User.createJWT`), which has no
 expiry (see 1.1). For SSO accounts the password hash is random and never
 changes, so the token stays valid until the account is deactivated in

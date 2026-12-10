@@ -19,6 +19,8 @@ header. Several smaller bugs are in error handling and settings.
 
 ### 1.1 Session tokens (JWT) never expire — Medium
 
+**Status: ✅ Fixed.** Tokens carry an expiry and a session id (`backend/sessions.ts`). 24 h without “Remember me”, 30 days with it, both set under Settings → Security → Sessions; an open tab renews its token (`renewToken`). Old tokens without expiry are refused (everyone signs in once after the update). Logging out revokes the session id (`session_revoked` table). e2e: `review.js`.
+
 `User.createJWT` (`backend/models/user.ts:38`) signs `{ username, h }`
 with no `exp` claim, and `loginByToken`
 (`backend/socket-handlers/main-socket-handler.ts:76`) accepts any token
@@ -167,6 +169,8 @@ synchronously in socket handlers. Each call blocks the whole server
 terminal. Use the async variants.
 
 ### 1.14 `changePassword` leaves the current browser with a dead token — Low (bug)
+
+**Status: ✅ Fixed.** `changePassword` returns a fresh token for the same session. It also failed outright before (`user.resetPassword is not a function`: `doubleCheckPassword` returns a plain bean); it now uses `User.resetPassword`. e2e: `review.js`.
 
 After `changePassword`, the token stored in the browser carries the old
 password hash and becomes invalid, but no new token is returned in the

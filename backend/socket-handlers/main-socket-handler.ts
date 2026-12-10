@@ -13,11 +13,11 @@ import {
     checkLogin,
     KontamaSocket,
     doubleCheckPassword,
-    JWTDecoded,
     ValidationError
 } from "../util-server";
 import { passwordStrength } from "check-password-strength";
-import jwt from "jsonwebtoken";
+import { usernameOf } from "../activity";
+import { bindSession, issueToken, REMEMBER_DAYS, revokeSession, SESSION_HOURS, verifyToken } from "../sessions";
 import { Settings } from "../settings";
 import { IMAGE_CHECK_HOURS, ImageUpdateChecker } from "../image-updates";
 import fs, { promises as fsAsync } from "fs";
@@ -79,7 +79,7 @@ export class MainSocketHandler extends SocketHandler {
             log.info("auth", `Login by token. IP=${clientIP}`);
 
             try {
-                const decoded = jwt.verify(token, server.jwtSecret) as JWTDecoded;
+                const decoded = await verifyToken(server, token);
 
                 log.info("auth", "Username from JWT: " + decoded.username);
 
@@ -94,6 +94,7 @@ export class MainSocketHandler extends SocketHandler {
                     }
 
                     log.debug("auth", "afterLogin");
+                    bindSession(socket, decoded.sid, decoded.r === 1);
                     await server.afterLogin(socket, user);
                     log.debug("auth", "afterLogin ok");
 
@@ -158,6 +159,9 @@ export class MainSocketHandler extends SocketHandler {
             const user = await this.login(data.username, data.password);
 
             if (user) {
+                const remember = data.remember === true;
+                const session = await issueToken(server, user, remember);
+                bindSession(socket, session.sid, remember);
                 server.afterLogin(socket, user);
 
                 log.info("auth", `Successfully logged in user ${data.username}. IP=${clientIP}`);
@@ -168,7 +172,7 @@ export class MainSocketHandler extends SocketHandler {
 
                 callback({
                     ok: true,
-                    token: User.createJWT(user, server.jwtSecret),
+                    token: session.token,
                 });
             } else {
 
@@ -187,6 +191,52 @@ export class MainSocketHandler extends SocketHandler {
 
         });
 
+        // Renew the session token while a tab is open (sessions.ts)
+        socket.on("renewToken", async (callback : unknown) => {
+            try {
+                checkLogin(socket);
+                if (!socket.sessionId || await R.findOne("session_revoked", " sid = ? ", [ socket.sessionId ])) {
+                    throw new ValidationError("No session");
+                }
+                const user = await R.findOne("user", " id = ? AND active = 1 ", [ socket.userID ]) as User | null;
+                if (!user) {
+                    throw new ValidationError("authUserInactiveOrDeleted");
+                }
+                const session = await issueToken(server, user, socket.sessionRemember === true, socket.sessionId);
+                callbackResult({ ok: true,
+                    token: session.token }, callback);
+            } catch (e) {
+                callbackError(e, callback);
+            }
+        });
+
+        // Log out: the session ends on the server too, in every tab using it
+        socket.on("logout", async (callback : unknown) => {
+            const wasIn = Boolean(socket.userID);
+            const sid = socket.sessionId;
+            try {
+                if (sid) {
+                    await revokeSession(server, sid, socket.id);
+                }
+                if (wasIn) {
+                    recordAudit({ action: "logout",
+                        socket,
+                        username: await usernameOf(socket),
+                        ok: true });
+                }
+            } catch (e) {
+                log.warn("auth", "Logout: " + (e instanceof Error ? e.message : e));
+            }
+            socket.userID = 0;
+            socket.userRole = undefined;
+            socket.sessionId = undefined;
+            callbackResult({ ok: true }, callback);
+            if (wasIn) {
+                // Leaves its rooms, terminals and host connections behind
+                socket.disconnect(true);
+            }
+        });
+
         // Change Password
         socket.on("changePassword", async (password, callback) => {
             try {
@@ -200,17 +250,23 @@ export class MainSocketHandler extends SocketHandler {
                     throw new Error("Password is too weak. It should contain alphabetic and numeric characters. It must be at least 6 characters in length.");
                 }
 
-                let user = await doubleCheckPassword(socket, password.currentPassword);
-                await user.resetPassword(password.newPassword);
+                const checked = await doubleCheckPassword(socket, password.currentPassword);
+                // A plain bean here, without the model's methods
+                await User.resetPassword(checked.id, password.newPassword);
+                const user = await R.findOne("user", " id = ? ", [ checked.id ]) as User;
 
                 server.disconnectAllSocketClients(user.id, socket.id);
                 recordAudit({ action: "password_changed",
                     socket,
                     ok: true });
 
+                // The old token carries the old password hash: this browser gets a new one
+                const session = await issueToken(server, user, socket.sessionRemember === true, socket.sessionId);
+                bindSession(socket, session.sid, socket.sessionRemember === true);
                 callback({
                     ok: true,
                     msg: "Password has been updated successfully.",
+                    token: session.token,
                 });
 
             } catch (e) {
@@ -264,6 +320,8 @@ export class MainSocketHandler extends SocketHandler {
                     imageUpdateCheck: v => typeof v === "boolean",
                     imageUpdateHours: v => typeof v === "number" && IMAGE_CHECK_HOURS.includes(v),
                     auditRetentionDays: v => typeof v === "number" && AUDIT_RETENTION_DAYS.includes(v),
+                    sessionHours: v => typeof v === "number" && SESSION_HOURS.includes(v),
+                    rememberDays: v => typeof v === "number" && REMEMBER_DAYS.includes(v),
                 };
                 if (typeof key !== "string" || !Object.hasOwn(valid, key) || !valid[key](value)) {
                     throw new ValidationError("Invalid setting");
