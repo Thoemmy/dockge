@@ -35,7 +35,7 @@ Kontama started as a fork of [Dockge](https://github.com/louislam/dockge) by Lou
 
 **Everywhere**
 - 🕷️ **Several hosts:** manage stacks on several Docker hosts from one interface.
-- ⌘ **Command palette** and a layout made for phones. Complete in English and German; the other languages from Dockge are partly translated.
+- ⌘ **Command palette** and a layout made for phones. In English and German.
 - 📙 **File based:** your compose files stay on your drive as usual. `docker compose` works on them as before.
 
 ## 🔧 How to Install
@@ -202,7 +202,7 @@ Kontama shows in the web UI when a new release is out.
 
 - Bug reports: https://github.com/Thoemmy/kontama/issues
 - Questions and ideas: https://github.com/Thoemmy/kontama/discussions
-- Translations: see the [translation guide](./frontend/src/lang/README.md)
+- Translations: Kontama is in English and German; for another language, see the [translation guide](./frontend/src/lang/README.md)
 - Pull requests: please read the [guide](./CONTRIBUTING.md) first
 
 ## FAQ

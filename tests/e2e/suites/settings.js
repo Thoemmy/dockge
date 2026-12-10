@@ -54,6 +54,14 @@ const BASE = "http://localhost:5001";
   check("hostname cleared", !(await getSettings(p)).primaryHostname);
 
   // old routes
+  // Only complete languages; a language chosen before that is gone falls back to English
+  await p.goto(BASE + "/settings/general"); await p.waitForSelector("#settings-language", { timeout: 10000 });
+  const langs = await p.$$eval("#settings-language option", o => o.map(x => x.value));
+  check("languages: English and German", JSON.stringify(langs.sort()) === JSON.stringify([ "de", "en" ]), langs);
+  await p.evaluate(() => localStorage.setItem("locale", "fr"));
+  await p.reload(); await p.waitForSelector("#settings-language", { timeout: 10000 });
+  check("a removed language falls back to English", await p.inputValue("#settings-language") === "en" && await p.getAttribute("html", "lang") === "en");
+  await p.evaluate(() => localStorage.setItem("locale", "en"));
   await p.goto(BASE + "/settings/appearance"); await p.waitForTimeout(1000);
   check("appearance -> general", p.url().endsWith("/settings/general"), p.url());
   await p.goto(BASE + "/git"); await p.waitForTimeout(1200);

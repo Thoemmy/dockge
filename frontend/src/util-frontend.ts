@@ -1,4 +1,4 @@
-import { localeDirection, currentLocale } from "./i18n";
+import { currentLocale } from "./i18n";
 
 /**
  * Set the locale of the HTML page
@@ -7,6 +7,5 @@ import { localeDirection, currentLocale } from "./i18n";
 export function setPageLocale() {
     const html = document.documentElement;
     html.setAttribute("lang", currentLocale() );
-    html.setAttribute("dir", localeDirection() );
 }
 
