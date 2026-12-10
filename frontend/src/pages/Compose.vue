@@ -238,10 +238,11 @@ export default {
                     value: "compose",
                     label: this.$t("compose"),
                 },
-                {
+                // Container shells: editors and admins
+                ...(this.$root.can("editor") ? [{
                     value: "terminal",
                     label: this.$t("terminal"),
-                },
+                }] : []),
             ];
         },
 
@@ -521,7 +522,7 @@ export default {
          * @returns {object[]} Commands, see components/palette/commands.ts
          */
         paletteCommands() {
-            if (!this.stack.isManagedByKontama || this.processing) {
+            if (!this.stack.isManagedByKontama || this.processing || !this.$root.can("editor")) {
                 return [];
             }
 
@@ -676,7 +677,7 @@ export default {
                         delete query.tag;
                         delete query.update;
                         this.$router.replace({ query });
-                        if (edit !== undefined) {
+                        if (edit !== undefined && this.$root.can("editor")) {
                             this.isEditMode = true;
                             if (typeof retag === "string" && typeof tag === "string") {
                                 this.retagImage(retag, tag);
@@ -1040,6 +1041,9 @@ export default {
         },
 
         enableEditMode() {
+            if (!this.$root.can("editor")) {
+                return;
+            }
             this.isEditMode = true;
         },
 

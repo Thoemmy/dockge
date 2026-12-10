@@ -16,10 +16,12 @@
                     <input v-model="search" type="search" class="form-control form-control-sm" :placeholder="$t('searchVolumes')" :aria-label="$t('searchVolumes')">
                 </div>
                 <span class="volumes-toolbar__hint">{{ $t("volumeSizesHint") }}</span>
-                <DkButton v-if="selected.size > 0" size="sm" variant="danger" icon="trash" :disabled="!!working" @click="openBulk('selected')">{{ $t("removeSelected", [ selected.size ]) }}</DkButton>
-                <DkButton v-else-if="unusedCount > 0" size="sm" variant="outline-neutral" icon="broom" :disabled="!!working" @click="openBulk('unused')">{{ $t("removeUnusedVolumes", [ unusedCount ]) }}</DkButton>
+                <template v-if="$root.can('editor')">
+                    <DkButton v-if="selected.size > 0" size="sm" variant="danger" icon="trash" :disabled="!!working" @click="openBulk('selected')">{{ $t("removeSelected", [ selected.size ]) }}</DkButton>
+                    <DkButton v-else-if="unusedCount > 0" size="sm" variant="outline-neutral" icon="broom" :disabled="!!working" @click="openBulk('unused')">{{ $t("removeUnusedVolumes", [ unusedCount ]) }}</DkButton>
+                </template>
                 <DkButton size="sm" variant="outline-neutral" icon="rotate" :disabled="loading" :title="$t('measureNow')" :aria-label="$t('measureNow')" @click="load(true)" />
-                <DkButton size="sm" variant="outline-neutral" icon="plus" @click="openCreate">{{ $t("createVolume") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="plus" @click="openCreate">{{ $t("createVolume") }}</DkButton>
             </header>
 
             <p v-if="loading && volumes.length === 0" class="dk-panel__empty">{{ $t("loading") }}</p>
@@ -71,8 +73,8 @@
                                 </router-link>
                             </td>
                             <td class="volumes-table__actions">
-                                <DkButton size="sm" variant="outline-neutral" icon="box-archive" :disabled="!!working" :title="$t('backUpNow')" :aria-label="`${$t('backUpNow')}: ${vol.name}`" @click="backup(vol)" />
-                                <DkButton v-if="vol.status === 'unused'" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteVolume')" :aria-label="`${$t('deleteVolume')}: ${vol.name}`" @click="openDelete(vol)" />
+                                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="box-archive" :disabled="!!working" :title="$t('backUpNow')" :aria-label="`${$t('backUpNow')}: ${vol.name}`" @click="backup(vol)" />
+                                <DkButton v-if="vol.status === 'unused' && $root.can('editor')" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteVolume')" :aria-label="`${$t('deleteVolume')}: ${vol.name}`" @click="openDelete(vol)" />
                             </td>
                         </tr>
                     </tbody>
@@ -84,10 +86,10 @@
                     <div class="volume-card__top">
                         <VolumeName :volume="vol" :endpoint="endpoint" :to="volumeLink(vol.name, endpoint)" />
                         <DkMenu align="end" size="sm" icon="ellipsis" :aria-label="$t('volumeActions', [ vol.name ])">
-                            <DkMenuItem icon="box-archive" :disabled="!!working" @click="backup(vol)">{{ $t("backUpNow") }}</DkMenuItem>
+                            <DkMenuItem v-if="$root.can('editor')" icon="box-archive" :disabled="!!working" @click="backup(vol)">{{ $t("backUpNow") }}</DkMenuItem>
                             <DkMenuItem icon="folder-open" :to="volumeLink(vol.name, endpoint, 'files')">{{ $t("files") }}</DkMenuItem>
                             <DkMenuItem icon="clock-rotate-left" :to="volumeLink(vol.name, endpoint, 'backups')">{{ $t("backups") }}</DkMenuItem>
-                            <DkMenuItem v-if="vol.status === 'unused'" icon="trash" danger @click="openDelete(vol)">{{ $t("deleteVolume") }}</DkMenuItem>
+                            <DkMenuItem v-if="vol.status === 'unused' && $root.can('editor')" icon="trash" danger @click="openDelete(vol)">{{ $t("deleteVolume") }}</DkMenuItem>
                         </DkMenu>
                     </div>
                     <div class="volume-card__meta">

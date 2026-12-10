@@ -1,29 +1,31 @@
 <template>
     <div class="row-actions" role="group" :aria-label="$t('stackActionsFor', [ stack.name ])">
         <font-awesome-icon v-if="busy" icon="spinner" spin class="row-actions__busy" :title="$t('running')" />
-        <template v-if="active">
+        <template v-if="active && canEdit">
             <DkButton size="sm" variant="outline-neutral" icon="rotate" :disabled="busy" :title="$t('restartStack')" :aria-label="$t('restartStackNamed', [ stack.name ])" @click="run('restartStack')" />
             <DkButton size="sm" variant="outline-neutral" icon="stop" :disabled="busy" :title="$t('stopStack')" :aria-label="$t('stopStackNamed', [ stack.name ])" @click="run('stopStack')" />
         </template>
-        <DkButton v-else size="sm" variant="outline-neutral" icon="play" :disabled="busy" :title="$t('startStack')" :aria-label="$t('startStackNamed', [ stack.name ])" @click="run('startStack')" />
+        <DkButton v-else-if="canEdit" size="sm" variant="outline-neutral" icon="play" :disabled="busy" :title="$t('startStack')" :aria-label="$t('startStackNamed', [ stack.name ])" @click="run('startStack')" />
 
         <DkMenu align="end" size="sm" variant="outline-neutral" icon="ellipsis" :aria-label="$t('moreActionsFor', [ stack.name ])">
-            <DkMenuItem icon="cloud-arrow-down" :disabled="busy" @click="update">
+            <DkMenuItem v-if="canEdit" icon="cloud-arrow-down" :disabled="busy" @click="update">
                 {{ $t("updateStack") }}
             </DkMenuItem>
             <DkMenuItem icon="file-lines" :to="`${url}?tab=logs`">
                 {{ $t("logs") }}
             </DkMenuItem>
-            <DkMenuItem icon="pen" :to="`${url}?edit=1`">
-                {{ $t("editStack") }}
-            </DkMenuItem>
-            <DkMenuItem v-if="active" icon="stop" :disabled="busy" @click="run('downStack')">
-                {{ $t("downStack") }}
-            </DkMenuItem>
-            <DkMenuDivider />
-            <DkMenuItem icon="trash" danger :disabled="busy" @click="showDelete = true">
-                {{ $t("deleteStack") }}
-            </DkMenuItem>
+            <template v-if="canEdit">
+                <DkMenuItem icon="pen" :to="`${url}?edit=1`">
+                    {{ $t("editStack") }}
+                </DkMenuItem>
+                <DkMenuItem v-if="active" icon="stop" :disabled="busy" @click="run('downStack')">
+                    {{ $t("downStack") }}
+                </DkMenuItem>
+                <DkMenuDivider />
+                <DkMenuItem icon="trash" danger :disabled="busy" @click="showDelete = true">
+                    {{ $t("deleteStack") }}
+                </DkMenuItem>
+            </template>
         </DkMenu>
 
         <UpdateDialog v-if="showUpdate" v-model="showUpdate" :stack-name="stack.name" :volumes="volumes" @confirm="runUpdate" />
@@ -61,6 +63,8 @@ const props = defineProps<{
 const root = getCurrentInstance()?.proxy?.$root as any;
 
 const active = computed(() => props.stack.status === RUNNING);
+/** Viewers only get the logs link */
+const canEdit = computed(() => root.can("editor"));
 const endpoint = computed(() => props.stack.endpoint ?? "");
 const busy = ref(false);
 const showDelete = ref(false);

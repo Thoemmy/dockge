@@ -4,8 +4,8 @@
             <p class="volume-backups__where">{{ $t("backupsStoredIn") }} <code>data/backups/volumes/{{ volume.name }}/</code></p>
             <div class="volume-backups__buttons">
                 <input ref="fileInput" type="file" accept=".gz,.tgz,application/gzip" class="visually-hidden" tabindex="-1" aria-hidden="true" @change="upload">
-                <DkButton size="sm" variant="outline-neutral" icon="upload" :disabled="!!working" @click="fileInput?.click()">{{ $t("uploadBackup") }}</DkButton>
-                <DkButton size="sm" variant="primary" icon="box-archive" :loading="working === 'backup'" :disabled="!!working" @click="backup">{{ $t("backUpNow") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="upload" :disabled="!!working" @click="fileInput?.click()">{{ $t("uploadBackup") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" size="sm" variant="primary" icon="box-archive" :loading="working === 'backup'" :disabled="!!working" @click="backup">{{ $t("backUpNow") }}</DkButton>
             </div>
         </div>
 
@@ -42,8 +42,8 @@
                     </template>
                     <template v-else>
                         <DkButton size="sm" variant="outline-neutral" icon="download" :loading="working === `download-${item.id}`" :disabled="!!working" :title="$t('downloadBackup')" :aria-label="$t('downloadBackup')" @click="download(item)" />
-                        <DkButton size="sm" variant="outline-neutral" icon="rotate-left" :disabled="!!working || inUse" :title="inUse ? $t('restoreNeedsStop', [ runningUsers ]) : undefined" @click="confirming = item.id">{{ $t("restore") }}</DkButton>
-                        <DkButton size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteBackup')" :aria-label="$t('deleteBackup')" @click="remove(item)" />
+                        <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="rotate-left" :disabled="!!working || inUse" :title="inUse ? $t('restoreNeedsStop', [ runningUsers ]) : undefined" @click="confirming = item.id">{{ $t("restore") }}</DkButton>
+                        <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('deleteBackup')" :aria-label="$t('deleteBackup')" @click="remove(item)" />
                     </template>
                 </div>
             </li>

@@ -84,7 +84,7 @@
                 <div><font-awesome-icon icon="hard-drive" /></div>
                 {{ $t("volumes") }}
             </router-link>
-            <router-link to="/console">
+            <router-link v-if="$root.can('admin')" to="/console">
                 <div><font-awesome-icon icon="terminal" /></div>
                 {{ $t("console") }}
             </router-link>
@@ -194,12 +194,13 @@ export default {
                     label: this.$t("logsTitle"),
                     active: path.startsWith("/logs"),
                 },
-                {
+                // The host's own shell: admins only
+                ...(this.$root.can("admin") ? [{
                     to: "/console",
                     icon: "terminal",
                     label: this.$t("console"),
                     active: path.startsWith("/console"),
-                },
+                }] : []),
                 {
                     to: "/settings/general",
                     icon: "cog",

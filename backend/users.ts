@@ -1,0 +1,213 @@
+/**
+ * Local user accounts: list, add, change role or active state, set a new
+ * password, remove. Only admins reach these (permissions.ts).
+ *
+ * Kontama never ends up without an active admin: the last one can't be
+ * demoted, deactivated or removed, and nobody changes their own role or
+ * active state or removes themselves.
+ */
+import { R } from "redbean-node";
+import { passwordStrength } from "check-password-strength";
+import { generatePasswordHash } from "./password-hash";
+import { isRole } from "./permissions";
+import type { Role } from "./permissions";
+import { ValidationError } from "./util-server";
+import { forgetUsername } from "./activity";
+
+export interface UserInfo {
+    id: number;
+    username: string;
+    role: Role;
+    active: boolean;
+    twoFA: boolean;
+    createdDate: string | null;
+    lastLogin: string | null;
+}
+
+/** Usernames for new accounts: letters, digits and . _ @ -, 1–64 characters */
+const USERNAME = /^[A-Za-z0-9._@-]{1,64}$/;
+
+export const WEAK_PASSWORD = "Password is too weak. It should contain alphabetic and numeric characters. It must be at least 6 characters in length.";
+
+/**
+ * A database time as ISO text
+ * @param value Column value
+ * @returns ISO time, or null
+ */
+function iso(value: unknown): string | null {
+    if (!value) {
+        return null;
+    }
+    const time = new Date(String(value).includes("T") ? String(value) : String(value).replace(" ", "T") + "Z");
+    return Number.isNaN(time.getTime()) ? null : time.toISOString();
+}
+
+/**
+ * A row of the user table as the users page shows it
+ * @param row Row
+ * @returns User
+ */
+function toInfo(row: Record<string, unknown>): UserInfo {
+    return {
+        id: Number(row.id),
+        username: String(row.username),
+        role: isRole(row.role) ? row.role : "viewer",
+        active: Boolean(row.active),
+        twoFA: Boolean(row.twofa_status),
+        createdDate: iso(row.created_date),
+        lastLogin: iso(row.last_login),
+    };
+}
+
+/**
+ * All accounts
+ * @returns Users, by name
+ */
+export async function listUsers(): Promise<UserInfo[]> {
+    const rows = await R.knex("user").select("id", "username", "role", "active", "twofa_status", "created_date", "last_login").orderBy("username");
+    return rows.map(toInfo);
+}
+
+/**
+ * One account
+ * @param id User ID
+ * @returns User
+ */
+async function getUser(id: unknown): Promise<UserInfo> {
+    if (typeof id !== "number" || !Number.isInteger(id)) {
+        throw new ValidationError("Unknown user");
+    }
+    const row = await R.knex("user").where({ id }).first();
+    if (!row) {
+        throw new ValidationError("Unknown user");
+    }
+    return toInfo(row);
+}
+
+/**
+ * Throw if a password is too weak
+ * @param password Password
+ */
+export function checkPassword(password: unknown): asserts password is string {
+    if (typeof password !== "string" || password.length > 1000 || passwordStrength(password).value === "Too weak") {
+        throw new ValidationError(WEAK_PASSWORD);
+    }
+}
+
+/**
+ * Active admins other than one user
+ * @param exceptId User ID left out
+ * @returns How many
+ */
+async function otherActiveAdmins(exceptId: number): Promise<number> {
+    const row = await R.knex("user").where({ role: "admin",
+        active: true }).whereNot({ id: exceptId }).count("id as count").first();
+    return Number(row?.count ?? 0);
+}
+
+/**
+ * Add a local account
+ * @param data username, password, role
+ * @returns The new user
+ */
+export async function addUser(data: unknown): Promise<UserInfo> {
+    const { username, password, role } = (data ?? {}) as Record<string, unknown>;
+    if (typeof username !== "string" || !USERNAME.test(username)) {
+        throw new ValidationError("Username: 1 to 64 letters, digits or . _ @ -");
+    }
+    if (!isRole(role)) {
+        throw new ValidationError("Unknown role");
+    }
+    checkPassword(password);
+    const taken = await R.knex("user").whereRaw("lower(username) = ?", [ username.toLowerCase() ]).first();
+    if (taken) {
+        throw new ValidationError("This username is taken");
+    }
+    const [ id ] = await R.knex("user").insert({
+        username,
+        password: generatePasswordHash(password),
+        role,
+        active: true,
+        created_date: R.knex.fn.now(),
+    });
+    return getUser(Number(id));
+}
+
+/**
+ * Change an account's role or active state
+ * @param selfId The admin doing it
+ * @param id User ID
+ * @param changes role and/or active
+ * @returns The user before and after
+ */
+export async function updateUser(selfId: number, id: unknown, changes: unknown): Promise<{ before: UserInfo; after: UserInfo }> {
+    const before = await getUser(id);
+    const { role, active } = (changes ?? {}) as Record<string, unknown>;
+    const update: Record<string, unknown> = {};
+    if (role !== undefined) {
+        if (!isRole(role)) {
+            throw new ValidationError("Unknown role");
+        }
+        update.role = role;
+    }
+    if (active !== undefined) {
+        if (typeof active !== "boolean") {
+            throw new ValidationError("Active must be true or false");
+        }
+        update.active = active;
+    }
+    if (Object.keys(update).length === 0) {
+        return { before,
+            after: before };
+    }
+    if (before.id === selfId) {
+        throw new ValidationError("You can't change your own role or turn off your own account");
+    }
+    const staysAdmin = (update.role ?? before.role) === "admin" && (update.active ?? before.active) === true;
+    if (before.role === "admin" && before.active && !staysAdmin && await otherActiveAdmins(before.id) === 0) {
+        throw new ValidationError("Kontama needs at least one active admin");
+    }
+    await R.knex("user").where({ id: before.id }).update(update);
+    return { before,
+        after: await getUser(before.id) };
+}
+
+/**
+ * Set a new password for an account
+ * @param id User ID
+ * @param password New password
+ * @returns The user
+ */
+export async function resetUserPassword(id: unknown, password: unknown): Promise<UserInfo> {
+    const user = await getUser(id);
+    checkPassword(password);
+    await R.knex("user").where({ id: user.id }).update({ password: generatePasswordHash(password) });
+    return user;
+}
+
+/**
+ * Remove an account
+ * @param selfId The admin doing it
+ * @param id User ID
+ * @returns The removed user
+ */
+export async function deleteUser(selfId: number, id: unknown): Promise<UserInfo> {
+    const user = await getUser(id);
+    if (user.id === selfId) {
+        throw new ValidationError("You can't remove your own account");
+    }
+    if (user.role === "admin" && user.active && await otherActiveAdmins(user.id) === 0) {
+        throw new ValidationError("Kontama needs at least one active admin");
+    }
+    await R.knex("user").where({ id: user.id }).delete();
+    forgetUsername(user.id);
+    return user;
+}
+
+/**
+ * Note a successful sign-in
+ * @param id User ID
+ */
+export async function touchLogin(id: number): Promise<void> {
+    await R.knex("user").where({ id }).update({ last_login: R.knex.fn.now() });
+}

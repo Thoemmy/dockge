@@ -1,42 +1,5 @@
 <template>
     <div>
-        <SettingsCard v-if="!settings.disableAuth" :title="$t('settingsAccount')">
-            <SettingsRow :label="$t('Current User')">
-                <span class="security-user"><font-awesome-icon icon="user" aria-hidden="true" /> {{ $root.username }}</span>
-                <DkButton id="logout-btn" variant="outline-neutral" icon="sign-out-alt" @click="$root.logout">{{ $t("Logout") }}</DkButton>
-            </SettingsRow>
-        </SettingsCard>
-
-        <SettingsCard v-if="settingsLoaded && !settings.disableAuth" :title="$t('Change Password')" :description="$t('changePasswordDesc')">
-            <form class="security-password" autocomplete="off" @submit.prevent="savePassword">
-                <SettingsRow :label="$t('Current Password')" html-for="current-password">
-                    <input id="current-password" v-model="password.currentPassword" type="password" class="form-control security-input" autocomplete="current-password" required>
-                </SettingsRow>
-                <SettingsRow :label="$t('New Password')" html-for="new-password">
-                    <input id="new-password" v-model="password.newPassword" type="password" class="form-control security-input" autocomplete="new-password" required>
-                </SettingsRow>
-                <SettingsRow :label="$t('Repeat New Password')" html-for="repeat-new-password">
-                    <div class="security-field">
-                        <input
-                            id="repeat-new-password"
-                            v-model="password.repeatNewPassword"
-                            type="password"
-                            class="form-control security-input"
-                            :class="{ 'is-invalid': invalidPassword }"
-                            autocomplete="new-password"
-                            :aria-invalid="invalidPassword"
-                            aria-describedby="password-mismatch"
-                            required
-                        >
-                        <div v-if="invalidPassword" id="password-mismatch" class="invalid-feedback d-block">{{ $t("passwordNotMatchMsg") }}</div>
-                    </div>
-                </SettingsRow>
-                <div class="security-actions">
-                    <DkButton type="submit" variant="primary">{{ $t("Update Password") }}</DkButton>
-                </div>
-            </form>
-        </SettingsCard>
-
         <SettingsCard v-if="settingsLoaded" :title="$t('settingsAuthentication')" danger>
             <SettingsRow :label="settings.disableAuth ? $t('authDisabledTitle') : $t('authEnabledTitle')" :hint="settings.disableAuth ? $t('authDisabledHint') : $t('authEnabledHint')">
                 <DkButton v-if="settings.disableAuth" id="enableAuth-btn" variant="primary" icon="lock" @click="enableAuth">{{ $t("Enable Auth") }}</DkButton>
@@ -123,11 +86,8 @@ export default {
     data() {
         return {
             AUDIT_RETENTION: [ 30, 90, 365, 0 ],
-            invalidPassword: false,
             password: {
                 currentPassword: "",
-                newPassword: "",
-                repeatNewPassword: "",
             }
         };
     },
@@ -148,31 +108,7 @@ export default {
         },
     },
 
-    watch: {
-        "password.repeatNewPassword"() {
-            this.invalidPassword = false;
-        },
-    },
-
     methods: {
-        /** Check new passwords match before saving them */
-        savePassword() {
-            if (this.password.newPassword !== this.password.repeatNewPassword) {
-                this.invalidPassword = true;
-            } else {
-                this.$root
-                    .getSocket()
-                    .emit("changePassword", this.password, (res) => {
-                        this.$root.toastRes(res);
-                        if (res.ok) {
-                            this.password.currentPassword = "";
-                            this.password.newPassword = "";
-                            this.password.repeatNewPassword = "";
-                        }
-                    });
-            }
-        },
-
         /** Disable authentication for web app access */
         disableAuth() {
             this.settings.disableAuth = true;

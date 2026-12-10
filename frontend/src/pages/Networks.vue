@@ -16,8 +16,8 @@
                     <input v-model="search" type="search" class="form-control form-control-sm" :placeholder="$t('searchNetworks')" :aria-label="$t('searchNetworks')">
                 </div>
                 <span class="networks-toolbar__spacer" />
-                <DkButton size="sm" variant="outline-neutral" icon="broom" :disabled="removable.length === 0 || !!working" @click="showPrune = true">{{ $t("removeUnusedNetworks") }}</DkButton>
-                <DkButton size="sm" variant="outline-neutral" icon="plus" @click="openCreate">{{ $t("createNetwork") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="broom" :disabled="removable.length === 0 || !!working" @click="showPrune = true">{{ $t("removeUnusedNetworks") }}</DkButton>
+                <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="plus" @click="openCreate">{{ $t("createNetwork") }}</DkButton>
             </header>
 
             <p v-if="loading && networks.length === 0" class="dk-panel__empty">{{ $t("loading") }}</p>
@@ -52,7 +52,7 @@
                         <td><span class="net-status" :class="`net-status--${net.status}`"><span class="net-status__dot" aria-hidden="true" />{{ $t(`networkStatus_${net.status}`) }}</span></td>
                         <td><NetworkUsers :network="net" :endpoint="endpoint" /></td>
                         <td class="networks-table__actions">
-                            <DkButton v-if="canRemove(net)" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('removeNetwork')" :aria-label="`${$t('removeNetwork')}: ${net.name}`" @click="removeTarget = net" />
+                            <DkButton v-if="canRemove(net) && $root.can('editor')" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :title="$t('removeNetwork')" :aria-label="`${$t('removeNetwork')}: ${net.name}`" @click="removeTarget = net" />
                         </td>
                     </tr>
                 </tbody>
@@ -62,7 +62,7 @@
                 <li v-for="net in shown" :key="net.id" class="network-card" :data-network="net.name">
                     <div class="network-card__top">
                         <NetworkName :network="net" :endpoint="endpoint" />
-                        <DkButton v-if="canRemove(net)" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :aria-label="`${$t('removeNetwork')}: ${net.name}`" @click="removeTarget = net" />
+                        <DkButton v-if="canRemove(net) && $root.can('editor')" size="sm" variant="outline-neutral" icon="trash" :disabled="!!working" :aria-label="`${$t('removeNetwork')}: ${net.name}`" @click="removeTarget = net" />
                     </div>
                     <div class="network-card__meta">
                         <span class="net-status" :class="`net-status--${net.status}`"><span class="net-status__dot" aria-hidden="true" />{{ $t(`networkStatus_${net.status}`) }}</span>

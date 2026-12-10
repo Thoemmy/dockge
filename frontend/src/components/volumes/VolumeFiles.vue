@@ -13,10 +13,10 @@
                         <font-awesome-icon icon="folder-open" aria-hidden="true" /> /{{ currentDir }}
                     </span>
                     <span class="volume-files__buttons">
-                        <DkButton size="sm" variant="outline-neutral" icon="file-circle-plus" :title="$t('newFile')" :aria-label="$t('newFileIn', [ '/' + currentDir ])" @click="openName('newFile')" />
-                        <DkButton size="sm" variant="outline-neutral" icon="folder-plus" :title="$t('newFolder')" :aria-label="$t('newFolderIn', [ '/' + currentDir ])" @click="openName('newFolder')" />
+                        <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="file-circle-plus" :title="$t('newFile')" :aria-label="$t('newFileIn', [ '/' + currentDir ])" @click="openName('newFile')" />
+                        <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="folder-plus" :title="$t('newFolder')" :aria-label="$t('newFolderIn', [ '/' + currentDir ])" @click="openName('newFolder')" />
                         <input ref="fileInput" type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true" @change="pickUploads">
-                        <DkButton size="sm" variant="outline-neutral" icon="upload" :disabled="!!uploading" :title="$t('uploadFiles')" :aria-label="$t('uploadFilesInto', [ '/' + currentDir ])" @click="fileInput?.click()" />
+                        <DkButton v-if="$root.can('editor')" size="sm" variant="outline-neutral" icon="upload" :disabled="!!uploading" :title="$t('uploadFiles')" :aria-label="$t('uploadFilesInto', [ '/' + currentDir ])" @click="fileInput?.click()" />
                         <DkButton size="sm" variant="outline-neutral" icon="download" :title="$t('downloadVolume')" :aria-label="$t('downloadVolume')" @click="download('')" />
                         <DkButton size="sm" variant="outline-neutral" icon="rotate" :title="$t('refresh')" :aria-label="$t('refresh')" @click="reloadAll" />
                     </span>
@@ -65,10 +65,10 @@
                             <button v-if="row.entry.type !== 'link'" type="button" class="vf-row__action" :title="$t('download')" :aria-label="`${$t('download')}: ${row.entry.path}`" @click="download(row.entry.path)">
                                 <font-awesome-icon icon="download" aria-hidden="true" />
                             </button>
-                            <button type="button" class="vf-row__action" :title="$t('rename')" :aria-label="`${$t('rename')}: ${row.entry.path}`" @click="openRename(row.entry)">
+                            <button v-if="$root.can('editor')" type="button" class="vf-row__action" :title="$t('rename')" :aria-label="`${$t('rename')}: ${row.entry.path}`" @click="openRename(row.entry)">
                                 <font-awesome-icon icon="i-cursor" aria-hidden="true" />
                             </button>
-                            <button type="button" class="vf-row__action vf-row__action--danger" :title="$t('delete')" :aria-label="`${$t('delete')}: ${row.entry.path}`" @click="deleteTarget = row.entry">
+                            <button v-if="$root.can('editor')" type="button" class="vf-row__action vf-row__action--danger" :title="$t('delete')" :aria-label="`${$t('delete')}: ${row.entry.path}`" @click="deleteTarget = row.entry">
                                 <font-awesome-icon icon="trash" aria-hidden="true" />
                             </button>
                         </span>
@@ -303,7 +303,7 @@ const saving = ref(false);
 const editorEl = ref<HTMLElement | null>(null);
 const pendingOpen = ref<string | null>(null);
 const dirty = computed(() => !!editor.value?.info && editor.value.content !== editor.value.original);
-const editable = computed(() => !!editor.value?.info && !editor.value.info.binary && !editor.value.info.tooLarge && !editor.value.error);
+const editable = computed(() => root?.can("editor") && !!editor.value?.info && !editor.value.info.binary && !editor.value.info.tooLarge && !editor.value.error);
 
 const extensions = computed(() => {
     const path = editor.value?.path ?? "";

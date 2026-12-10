@@ -16,11 +16,11 @@
                 </div>
             </div>
             <DkMenu v-if="image" class="image-page__more" size="sm" variant="outline-neutral" icon="ellipsis" align="end" floating :aria-label="`${$t('actions')}: ${title}`">
-                <DkMenuItem v-if="image.tags.length > 0" icon="cloud-arrow-down" class="image-page__pull" :disabled="!!pulling" @click="pull(image.tags[0])">{{ $t("imagePullAgain") }}</DkMenuItem>
+                <DkMenuItem v-if="image.tags.length > 0 && $root.can('editor')" icon="cloud-arrow-down" class="image-page__pull" :disabled="!!pulling" @click="pull(image.tags[0])">{{ $t("imagePullAgain") }}</DkMenuItem>
                 <DkMenuItem v-if="image.tags.length > 0" icon="copy" class="image-page__copy" @click="copy(image.tags[0])">{{ $t("imageCopyRef") }}</DkMenuItem>
                 <DkMenuItem icon="copy" class="image-page__copy-id" @click="copy(image.id)">{{ $t("imageCopyId") }}</DkMenuItem>
-                <DkMenuItem v-if="repo && !pin?.core" icon="thumbtack" class="image-page__pin" @click="setPin(!pin)">{{ pin ? $t("imageUnpinAction") : $t("imagePinAction") }}</DkMenuItem>
-                <template v-if="image.users.length === 0">
+                <DkMenuItem v-if="repo && !pin?.core && $root.can('editor')" icon="thumbtack" class="image-page__pin" @click="setPin(!pin)">{{ pin ? $t("imageUnpinAction") : $t("imagePinAction") }}</DkMenuItem>
+                <template v-if="image.users.length === 0 && $root.can('editor')">
                     <DkMenuDivider />
                     <DkMenuItem icon="trash" danger class="image-page__remove" @click="removing = true">{{ $t("removeImage") }}</DkMenuItem>
                 </template>
@@ -40,7 +40,7 @@
                         <template #chip><UpdateCell :info="image.updateInfo" compact class="image-upd-chip" /></template>
                         <template #action>
                             <UpdateMenu v-if="updateActions" variant="outline-neutral" :image="asInfo" :endpoint="endpoint" :name="title" :busy="!!pulling" @pull="pull" />
-                            <DkButton v-else-if="image.tags.length > 0" id="image-update-check" size="sm" variant="outline-neutral" :loading="checkingUpdates" :disabled="checkingUpdates" @click="checkUpdates">{{ $t("imageCheck") }}</DkButton>
+                            <DkButton v-else-if="image.tags.length > 0 && $root.can('editor')" id="image-update-check" size="sm" variant="outline-neutral" :loading="checkingUpdates" :disabled="checkingUpdates" @click="checkUpdates">{{ $t("imageCheck") }}</DkButton>
                         </template>
                         <div v-if="currentTag" class="image-big">
                             {{ currentTag }}<template v-if="image.updateInfo?.newerTag"> → <span class="image-big__new">{{ image.updateInfo.newerTag }}</span></template>
@@ -78,7 +78,7 @@
                             <span v-else class="image-chip image-chip--good"><font-awesome-icon icon="check" aria-hidden="true" /> {{ $t("imageNoCritical") }}</span>
                         </template>
                         <template #action>
-                            <DkButton id="image-scan" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanning" :disabled="scanning" :title="scan ? $t('scanAgain') : $t('scanImage')" @click="scanNow">
+                            <DkButton v-if="$root.can('editor')" id="image-scan" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanning" :disabled="scanning" :title="scan ? $t('scanAgain') : $t('scanImage')" @click="scanNow">
                                 {{ $t("imageScanAction") }}
                             </DkButton>
                         </template>
@@ -107,7 +107,7 @@
                             <span v-else class="image-chip image-chip--muted">{{ $t("updNotChecked") }}</span>
                         </template>
                         <template #action>
-                            <DkButton id="image-sig-check" size="sm" variant="outline-neutral" icon="certificate" :loading="sigChecking" :disabled="sigChecking" @click="checkSignature">
+                            <DkButton v-if="$root.can('editor')" id="image-sig-check" size="sm" variant="outline-neutral" icon="certificate" :loading="sigChecking" :disabled="sigChecking" @click="checkSignature">
                                 {{ $t("imageCheck") }}
                             </DkButton>
                         </template>
@@ -306,7 +306,7 @@
             <section v-else-if="tab === 'origin'" id="image-panel-origin" role="tabpanel" aria-labelledby="image-tab-origin" class="dk-panel image-sig">
                 <header class="dk-panel__head">
                     <h2 id="image-sig-title" class="dk-panel__title">{{ $t("signature") }}</h2>
-                    <DkButton id="image-sig-check" size="sm" variant="outline-neutral" icon="certificate" :loading="sigChecking" :disabled="sigChecking" class="image-sig__check" @click="checkSignature">
+                    <DkButton v-if="$root.can('editor')" id="image-sig-check" size="sm" variant="outline-neutral" icon="certificate" :loading="sigChecking" :disabled="sigChecking" class="image-sig__check" @click="checkSignature">
                         {{ signature ? $t("sigCheckAgain") : $t("sigCheckNow") }}
                     </DkButton>
                 </header>
@@ -447,7 +447,7 @@
                 </template>
                 <template v-else>
                     <p>{{ scanError ? $t("imageScanFailed", [ scanError ]) : $t("scanNotScanned") }}</p>
-                    <DkButton id="image-scan" size="sm" variant="primary" icon="shield-halved" @click="scanNow">{{ $t("imageScanNow") }}</DkButton>
+                    <DkButton v-if="$root.can('editor')" id="image-scan" size="sm" variant="primary" icon="shield-halved" @click="scanNow">{{ $t("imageScanNow") }}</DkButton>
                 </template>
             </section>
 
@@ -460,7 +460,7 @@
                         · {{ $t("scanFixableCount", [ scan.fixable ]) }}
                     </span>
                     <router-link :to="{ path: '/security', query: endpoint ? { host: endpoint } : {} }" class="image-page__link image-scan__link">{{ $t("securityOpen") }}</router-link>
-                    <DkButton id="image-scan" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanning" :disabled="scanning" @click="scanNow">{{ $t("scanAgain") }}</DkButton>
+                    <DkButton v-if="$root.can('editor')" id="image-scan" size="sm" variant="outline-neutral" icon="shield-halved" :loading="scanning" :disabled="scanning" @click="scanNow">{{ $t("scanAgain") }}</DkButton>
                 </div>
                 <p v-if="!fullScan" class="dk-panel__empty">{{ $t("loading") }}</p>
                 <ScanFindings v-else v-model:layer="layerFilter" :scan="fullScan" :layers="numberedLayers" fill @open-layer="openLayer" />

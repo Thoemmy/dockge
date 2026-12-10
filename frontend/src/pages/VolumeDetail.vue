@@ -16,7 +16,7 @@
                     <span v-if="volume.anonymous" class="volume-page__badge">{{ $t("anonymous") }}</span>
                 </div>
             </div>
-            <div v-if="volume" class="volume-page__actions">
+            <div v-if="volume && $root.can('editor')" class="volume-page__actions">
                 <DkButton size="sm" variant="outline-neutral" icon="box-archive" :loading="working === 'backup'" :disabled="!!working" @click="backup">{{ $t("backUpNow") }}</DkButton>
                 <DkButton
                     size="sm"

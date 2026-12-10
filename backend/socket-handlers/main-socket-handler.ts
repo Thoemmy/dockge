@@ -45,6 +45,9 @@ export class MainSocketHandler extends SocketHandler {
                 const user = R.dispense("user");
                 user.username = username;
                 user.password = generatePasswordHash(password);
+                // The first account is the admin
+                user.role = "admin";
+                user.created_date = R.isoDateTime();
                 await R.store(user);
 
                 server.needSetup = false;

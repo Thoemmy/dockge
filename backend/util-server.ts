@@ -15,6 +15,8 @@ export interface JWTDecoded {
 
 export interface KontamaSocket extends Socket {
     userID: number;
+    /** viewer, editor or admin (permissions.ts); set when signing in */
+    userRole?: import("./permissions").Role;
     consoleTerminal? : Terminal;
     instanceManager : AgentManager;
     endpoint : string;

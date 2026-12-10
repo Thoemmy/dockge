@@ -30,6 +30,9 @@ export default defineComponent({
             loggedIn: false,
             allowLoginDialog: false,
             username: null,
+            // viewer, editor or admin (backend/permissions.ts); null until the server says
+            userRole: null as string | null,
+            userId: null as number | null,
             composeTemplate: "",
             // From an app template: .env, stack name and host for the new stack
             envTemplate: "",
@@ -137,6 +140,20 @@ export default defineComponent({
     },
     methods: {
 
+        /**
+         * Whether the signed-in user has at least a role. The server checks
+         * every action again; this only hides what they can't use.
+         * @param role viewer, editor or admin
+         * @returns Allowed
+         */
+        can(role : "viewer" | "editor" | "admin") : boolean {
+            const levels : Record<string, number> = { viewer: 0,
+                editor: 1,
+                admin: 2 };
+            // Until the server says, assume nothing is allowed beyond viewing
+            return (levels[this.userRole ?? ""] ?? -1) >= levels[role];
+        },
+
         endpointDisplayFunction(endpoint : string) {
             for (const [ k, v ] of Object.entries(this.$data.agentList)) {
                 if (endpoint) {
@@ -229,6 +246,19 @@ export default defineComponent({
             });
 
             // Custom Events
+
+            // Who is signed in, and with which role; sent again when an admin changes the role
+            socket.on("userInfo", (info : { id?: number; username?: string; role?: string }) => {
+                if (info.username) {
+                    this.username = info.username;
+                }
+                if (typeof info.id === "number") {
+                    this.userId = info.id;
+                }
+                if (info.role) {
+                    this.userRole = info.role;
+                }
+            });
 
             socket.on("info", (info) => {
                 this.info = info;
@@ -394,6 +424,8 @@ export default defineComponent({
             this.socketIO.token = null;
             this.loggedIn = false;
             this.username = null;
+            this.userRole = null;
+            this.userId = null;
             this.clearData();
         },
 

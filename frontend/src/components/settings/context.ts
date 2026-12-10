@@ -22,14 +22,24 @@ export interface SettingsContext {
 
 export const SETTINGS_CONTEXT: InjectionKey<SettingsContext> = Symbol("dk-settings-context");
 
-/** The settings pages, in menu order, by group */
+/**
+ * The settings pages, in menu order, by group. `role`: who sees the page;
+ * pages without one are for admins (their settings are admin-only on the
+ * server too).
+ */
 export const SETTINGS_PAGES = [
     { group: "settingsGroupPreferences",
         pages: [
+            { key: "account",
+                title: "myAccount",
+                icon: "user",
+                desc: "settingsAccountDesc",
+                role: "viewer" },
             { key: "general",
                 title: "general",
                 icon: "sliders",
-                desc: "settingsGeneralDesc" },
+                desc: "settingsGeneralDesc",
+                role: "viewer" },
             { key: "security",
                 title: "Security",
                 icon: "key",
@@ -37,6 +47,10 @@ export const SETTINGS_PAGES = [
         ] },
     { group: "settingsGroupServer",
         pages: [
+            { key: "users",
+                title: "users",
+                icon: "users",
+                desc: "settingsUsersDesc" },
             { key: "hosts",
                 title: "hostsAndAgents",
                 icon: "server",
@@ -83,6 +97,18 @@ export const SETTINGS_PAGES = [
             { key: "about",
                 title: "About",
                 icon: "circle-info",
-                desc: "" },
+                desc: "",
+                role: "viewer" },
         ] },
 ] as const;
+
+export type SettingsPage = typeof SETTINGS_PAGES[number]["pages"][number];
+
+/**
+ * The role a settings page needs
+ * @param page Page
+ * @returns Role
+ */
+export function pageRole(page: SettingsPage): "viewer" | "admin" {
+    return "role" in page ? page.role : "admin";
+}

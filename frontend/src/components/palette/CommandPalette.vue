@@ -142,7 +142,7 @@ function stackCommands(): PaletteCommand[] {
  * @returns Navigation commands
  */
 function gotoCommands(): PaletteCommand[] {
-    const page = (id: string, label: string, path: string, icon: string, keywords = ""): PaletteCommand => ({
+    const page = (id: string, label: string, path: string, icon: string, keywords = "", role: "viewer" | "editor" | "admin" = "viewer"): PaletteCommand | null => root.can(role) ? ({
         id: `goto:${id}`,
         section: "goto",
         label,
@@ -151,10 +151,10 @@ function gotoCommands(): PaletteCommand[] {
         run: () => {
             router.push(path);
         },
-    });
+    }) : null;
 
-    return [
-        page("compose", t("paletteNewStack"), "/compose", "plus", "compose create add"),
+    return ([
+        page("compose", t("paletteNewStack"), "/compose", "plus", "compose create add", "editor"),
         page("templates", t("appTemplates"), "/templates", "shapes", "template app catalog install portainer new stack"),
         page("home", t("home"), "/", "home", "dashboard"),
         page("stacks", t("stacks"), "/stacks", "layer-group", "stacks list table all overview"),
@@ -164,21 +164,23 @@ function gotoCommands(): PaletteCommand[] {
         page("backups", t("backups"), "/backups", "box-archive", "backup restore test retention volume space sicherung"),
         page("securityPage", t("Security"), "/security", "shield-halved", "vulnerability cve kev epss exploit trivy scan overview"),
         page("logs", t("logsTitle"), "/logs", "list", "logs activity history protokoll aktivität"),
-        page("audit-log", t("auditLog"), "/logs/audit", "list", "audit log sign in login security who changed"),
-        page("server-log", t("serverLog"), "/logs/server", "list", "server log backend kontama errors debug"),
-        page("console", t("console"), "/console", "terminal", "shell"),
+        page("audit-log", t("auditLog"), "/logs/audit", "list", "audit log sign in login security who changed", "admin"),
+        page("server-log", t("serverLog"), "/logs/server", "list", "server log backend kontama errors debug", "admin"),
+        page("console", t("console"), "/console", "terminal", "shell", "admin"),
+        page("account", `${t("Settings")} › ${t("myAccount")}`, "/settings/account", "user", "account password profile logout sign out konto"),
+        page("users", `${t("Settings")} › ${t("users")}`, "/settings/users", "users", "users accounts roles admin editor viewer benutzer", "admin"),
         page("general", `${t("Settings")} › ${t("general")}`, "/settings/general", "cog", "language theme dark light appearance hostname"),
-        page("security", `${t("Settings")} › ${t("Security")}`, "/settings/security", "cog", "password auth 2fa"),
-        page("hosts", `${t("Settings")} › ${t("hostsAndAgents")}`, "/settings/hosts", "server", "agent host remote server add"),
-        page("git", `${t("Settings")} › ${t("gitRepositories")}`, "/settings/git", "code-branch", "git github repository gitops import sync argo"),
-        page("templateCatalogs", `${t("Settings")} › ${t("templateCatalogs")}`, "/settings/templates", "shapes", "template catalog portainer arcane"),
-        page("registries", `${t("Settings")} › ${t("registries")}`, "/settings/registries", "warehouse", "registry login docker hub ghcr private credentials password token"),
-        page("scans", `${t("Settings")} › ${t("vulnerabilityScans")}`, "/settings/scans", "shield-halved", "vulnerability scan trivy cve security sbom"),
-        page("signatures", `${t("Settings")} › ${t("imageSignatures")}`, "/settings/signatures", "certificate", "signature signed cosign sigstore trust verify"),
-        page("imageUpdates", `${t("Settings")} › ${t("imageUpdateChecks")}`, "/settings/imageUpdates", "cloud-arrow-down", "image update registry check schedule"),
-        page("globalEnv", `${t("Settings")} › ${t("GlobalEnv")}`, "/settings/globalEnv", "cog", "env variables"),
+        page("security", `${t("Settings")} › ${t("Security")}`, "/settings/security", "cog", "password auth 2fa", "admin"),
+        page("hosts", `${t("Settings")} › ${t("hostsAndAgents")}`, "/settings/hosts", "server", "agent host remote server add", "admin"),
+        page("git", `${t("Settings")} › ${t("gitRepositories")}`, "/settings/git", "code-branch", "git github repository gitops import sync argo", "admin"),
+        page("templateCatalogs", `${t("Settings")} › ${t("templateCatalogs")}`, "/settings/templates", "shapes", "template catalog portainer arcane", "admin"),
+        page("registries", `${t("Settings")} › ${t("registries")}`, "/settings/registries", "warehouse", "registry login docker hub ghcr private credentials password token", "admin"),
+        page("scans", `${t("Settings")} › ${t("vulnerabilityScans")}`, "/settings/scans", "shield-halved", "vulnerability scan trivy cve security sbom", "admin"),
+        page("signatures", `${t("Settings")} › ${t("imageSignatures")}`, "/settings/signatures", "certificate", "signature signed cosign sigstore trust verify", "admin"),
+        page("imageUpdates", `${t("Settings")} › ${t("imageUpdateChecks")}`, "/settings/imageUpdates", "cloud-arrow-down", "image update registry check schedule", "admin"),
+        page("globalEnv", `${t("Settings")} › ${t("GlobalEnv")}`, "/settings/globalEnv", "cog", "env variables", "admin"),
         page("about", `${t("Settings")} › ${t("About")}`, "/settings/about", "cog", "version"),
-    ];
+    ] as (PaletteCommand | null)[]).filter((item): item is PaletteCommand => item !== null);
 }
 
 /** Filtered and sorted commands, in section order */
