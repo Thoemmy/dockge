@@ -1,0 +1,113 @@
+# 3. Single sign-on (OIDC)
+
+Files reviewed: `backend/oidc.ts`, `backend/users.ts` (`oidcUser`,
+`freeUsername`), `backend/socket-handlers/user-socket-handler.ts` (OIDC
+events), `frontend/src/sso-handoff.ts`, `frontend/src/mixins/socket.ts`
+(token storage).
+
+## Summary
+
+The OIDC client is carefully written: PKCE, nonce, state, issuer/audience/
+expiry checks, no `none` or HMAC algorithms, accounts linked by subject
+only. The main gaps are around *who* may sign in (no restriction at all),
+the `state` not being bound to the browser (login CSRF), an
+unauthenticated way to block SSO, and long-lived session tokens handed
+over in the URL.
+
+## Findings
+
+### 3.1 Anyone who can sign in at the provider gets an account — High (with public providers)
+
+`oidcUser` (`backend/users.ts:406`) creates an account with the default
+role for every subject the provider vouches for. There is no allow-list
+of e-mail domains, groups, roles or a required claim. With providers the
+README names — Google, or a Keycloak/Authentik realm with
+self-registration — this means *any Google user on the internet* gets a
+Kontama account. Even with the default role `viewer`, that person can read
+every `compose.yaml` and `.env` (database passwords, API keys, see 2.3) on
+every host. If an admin sets the default role to `editor` or `admin`, it is
+remote code execution on all hosts (deploying a stack is root on the host).
+
+**Fix:** add "allowed e-mail domains / groups / required claim" settings,
+and/or make new SSO accounts *inactive* until an admin approves them. At
+minimum, warn in the card when the default role is above viewer.
+
+### 3.2 `state` is not bound to the browser (login CSRF) — Medium
+
+`flows` (`oidc.ts:75`) is a server-wide map keyed by `state`. The callback
+only checks that the state exists, not that the *same browser* started the
+flow. An attacker can start a sign-in, authenticate at the provider as
+themselves, stop before following the callback, and send the callback URL
+(`/api/oidc/callback?code=…&state=…`) to a victim. The victim is then
+signed into the attacker's Kontama account; anything they do (paste a
+secret into a stack, upload a backup) happens in an account the attacker
+controls and can review.
+
+**Fix:** set a short-lived, `HttpOnly`, `SameSite=Lax` cookie with a random
+value at `/api/oidc/login` and store it in the flow; reject the callback
+when the cookie doesn't match.
+
+### 3.3 Unauthenticated SSO denial of service through the flow limit — Medium
+
+`/api/oidc/login` is public and adds a flow each time; at more than 1000
+open flows it refuses all new sign-ins (`oidc.ts:509`) for up to 10
+minutes. A single client can block single sign-on for everyone with 1000
+GET requests every 10 minutes. Each request may also trigger a discovery
+fetch to the provider.
+
+**Fix:** bind flows to a cookie (see 3.2) and limit per client IP, or use
+a signed, encrypted cookie to hold the flow state instead of server memory.
+
+### 3.4 SSO session tokens never expire and survive removal at the provider — Medium
+
+The callback issues the normal Kontama JWT (`User.createJWT`), which has no
+expiry (see 1.1). For SSO accounts the password hash is random and never
+changes, so the token stays valid until the account is deactivated in
+Kontama. Disabling the user or changing their groups at the provider has
+no effect on existing sessions. Provider-side MFA or conditional access
+policies are only applied once.
+
+**Fix:** give SSO sessions an expiry (for example the ID token's `exp` or a
+fixed 8–24 h), after which the user must go through the provider again.
+
+### 3.5 The long-lived session token travels in the URL — Low
+
+The callback redirects to `/#sso_token=<JWT>` (`oidc.ts:597`). The fragment
+is not sent to servers, and `sso-handoff.ts` removes it from history, but
+the full token is still in the `Location` header (visible to reverse
+proxies that log responses, browser extensions, and debugging tools).
+Because the token never expires (3.4), a leak is permanent.
+
+**Fix:** redirect with a one-time, short-lived code and exchange it over
+the socket for the session token.
+
+### 3.6 Spoofable client address in SSO audit entries — Low
+
+`requestInfo` (`oidc.ts:409`) has the same left-most `X-Forwarded-For`
+logic as `getClientIP` (see 1.3).
+
+### 3.7 `nbf` is not checked — Low
+
+`verifyIdToken` checks `exp` and `iat` but ignores `nbf`. Providers rarely
+set it, but a token marked "not before" a future time would be accepted.
+
+### 3.8 Provider-controlled text goes into logs and the audit log — Low
+
+`error_description` from the callback query string (attacker-controlled,
+no authentication needed) is written to the server log and the audit log
+(`oidc.ts:542`). It is truncated to 200 characters, but anyone can create
+`sso_login_failed` audit entries with arbitrary text, without limit.
+Combined with 2.7 this is a way to flood the audit log without an account.
+
+### 3.9 Client secret stored in plain text — Low
+
+`oidcClientSecret` is stored as a plain setting in the SQLite file. Anyone
+with a copy of `data/` (backups) gets it. Consider encrypting secrets at
+rest with a key outside the database, or at least documenting it.
+
+### 3.10 SSRF from the settings page — Low (admin only)
+
+`testOidcProvider` fetches `<issuer>/.well-known/openid-configuration` for
+any `https://` address (or `http://localhost`) and returns parts of the
+error. An admin can use it to probe internal HTTPS services from the
+Kontama host. Admins already have much more power, so this is low.
