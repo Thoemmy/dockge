@@ -1,0 +1,71 @@
+# Code review: risks and bugs per stack / feature
+
+Kontama's code is reviewed one area at a time. Each area has its own file
+with findings, ranked by severity. An area is ticked once its code has
+been read and its findings written down.
+
+Severity:
+
+- **High**: exploitable security issue, data loss, or a bug that breaks a
+  main feature.
+- **Medium**: security weakness that needs some precondition, or a bug
+  that shows up in realistic use.
+- **Low**: hardening, edge cases, maintainability.
+
+## Areas
+
+| # | Area | Main files | Findings | Status |
+|---|------|------------|----------|--------|
+| 1 | Core server, sockets and settings | `kontama-server.ts`, `socket-handler.ts`, `main-socket-handler.ts`, `settings.ts`, `database.ts`, `rate-limiter.ts`, `password-hash.ts`, `util-server.ts`, `env.ts` | [01-core-server.md](01-core-server.md) | ✅ Done |
+| 2 | Users, roles, permissions and audit log | `users.ts`, `permissions.ts`, `user-socket-handler.ts`, `audit.ts`, `models/user.ts` | [02-users-permissions-audit.md](02-users-permissions-audit.md) | ✅ Done |
+| 3 | Single sign-on (OIDC) | `oidc.ts`, `frontend/src/sso-handoff.ts` | [03-oidc-sso.md](03-oidc-sso.md) | ✅ Done |
+| 4 | Multi-host agents | `agent-manager.ts`, `agent-socket-handler.ts`, `agent-proxy-socket-handler.ts`, `manage-agent-socket-handler.ts`, `common/agent-socket.ts` | [04-agents-multi-host.md](04-agents-multi-host.md) | ✅ Done |
+| 5 | Stacks, compose editor and stack files | `stack.ts`, `stack-files.ts`, `docker-socket-handler.ts`, `files-socket-handler.ts`, `compose-hints.ts`, `common/compose-yaml.ts` | [05-stacks-editor-files.md](05-stacks-editor-files.md) | ✅ Done |
+| 6 | Stack details, resources and logs | `stack-details.ts`, `container-health.ts`, `log.ts` | [06-stack-details-resources.md](06-stack-details-resources.md) | ✅ Done |
+| 7 | Terminal and console | `terminal.ts`, `terminal-socket-handler.ts` | [07-terminal-console.md](07-terminal-console.md) | ✅ Done |
+| 8 | Git sync | `git-sync.ts`, `git-socket-handler.ts` | [08-git-sync.md](08-git-sync.md) | ✅ Done |
+| 9 | App templates | `templates.ts`, `template-socket-handler.ts` | [09-app-templates.md](09-app-templates.md) | ✅ Done |
+| 10 | Images and image updates | `images.ts`, `image-updates.ts`, `update-compare.ts`, `image-socket-handler.ts` | [10-images-updates.md](10-images-updates.md) | ✅ Done |
+| 11 | Registries | `registries.ts`, `registry-socket-handler.ts` | [11-registries.md](11-registries.md) | ✅ Done |
+| 12 | Volumes, volume files and backups | `volumes.ts`, `volume-files.ts`, `volume-backups.ts`, `backup-transfer.ts`, `backup-overview.ts`, `volume-socket-handler.ts` | [12-volumes-backups.md](12-volumes-backups.md) | ✅ Done |
+| 13 | Networks | `networks.ts`, `network-socket-handler.ts` | [13-networks.md](13-networks.md) | ✅ Done |
+| 14 | Scheduled jobs | `jobs.ts`, `job-socket-handler.ts` | [14-scheduled-jobs.md](14-scheduled-jobs.md) | ✅ Done |
+| 15 | Vulnerability scans, SBOM and threat data | `scans.ts`, `sbom.ts`, `threat-intel.ts`, `tool-container.ts`, `scan-socket-handler.ts` | [15-scans-sbom-threat-intel.md](15-scans-sbom-threat-intel.md) | ✅ Done |
+| 16 | Image signatures (cosign) | `signatures.ts`, `signature-socket-handler.ts` | [16-signatures.md](16-signatures.md) | ✅ Done |
+| 17 | Enforcement | `enforcement.ts`, `enforcement-socket-handler.ts` | [17-enforcement.md](17-enforcement.md) | ✅ Done |
+| 18 | Dashboard, activity and host overview | `dashboard-socket-handler.ts`, `activity.ts`, `host-overview.ts`, `check-version.ts`, `mask.ts` | [18-dashboard-activity.md](18-dashboard-activity.md) | ✅ Done |
+| 19 | Frontend (Vue app) | `frontend/src/**` | [19-frontend.md](19-frontend.md) | ✅ Done |
+| 20 | Build, Docker image, CI and scripts | `docker/`, `.github/workflows/`, `compose.yaml`, `extra/`, `package.json` | [20-build-docker-ci.md](20-build-docker-ci.md) | ✅ Done |
+
+All 20 areas are reviewed.
+
+## Most important findings
+
+Fix these first (details and suggested fixes are in the linked files):
+
+1. **5.1 Path traversal through stack names, up to `rm -rf`.** Stack names are only validated on
+   save. `getStack` (viewers) and `deleteStack`, start/stop and the other actions accept names like
+   `..` or `nextcloud/data`, so `deleteStack` can delete folders outside the stacks folder.
+   [05](05-stacks-editor-files.md)
+2. **12.1 Interrupted or slow uploads replace files with a truncated copy.** After the 60 s helper
+   timeout, or when the browser aborts, `cat` sees EOF and the partial file is moved over the
+   original. [12](12-volumes-backups.md)
+3. **8.1 / 17.1 "Sync & deploy" from Git skips enforcement.** Blocked images start without a
+   check or a log entry. [08](08-git-sync.md), [17](17-enforcement.md)
+4. **3.1 With OIDC, anyone who can sign in at the provider gets an account.** This includes Google
+   and IdPs with self-registration. [03](03-oidc-sso.md)
+5. **1.1 / 19.1 / 19.2 Sessions never end.** JWTs have no expiry, logout has no server handler
+   (the socket stays signed in), and the token sits in `localStorage` by default.
+   [01](01-core-server.md), [19](19-frontend.md)
+6. **5.2 The editor role is effectively root on the host**, and viewers can read secrets (2.3,
+   7.1, 12.4). Role descriptions should say so. [05](05-stacks-editor-files.md), [02](02-users-permissions-audit.md)
+7. **16.2 Unanchored signature identity regexes** (`alice@gmail.com` also matches
+   `malice@gmail.com`), and **16.1 registry passwords on cosign's command line**. [16](16-signatures.md)
+8. **14.1 Backup retention deletes backups of other jobs**, and **12.3 "remove unused volumes"
+   deletes named data volumes of stacks that are down**. [14](14-scheduled-jobs.md), [12](12-volumes-backups.md)
+9. **20.1 / 20.2 Supply chain.** The image is built on Dockge's mutable base image, and the jobs
+   that sign releases use actions pinned by tag. [20](20-build-docker-ci.md)
+
+A recurring bug pattern is worth one shared fix: "`docker inspect` of all containers fails if one
+container disappears in between" (6.1, 10.2, 12, 13.3). Another is "images are read from the
+compose file without `global.env`/override files" (5.4, 10.3, 14.8, 17.3).

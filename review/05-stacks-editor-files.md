@@ -1,0 +1,148 @@
+# 5. Stacks, compose editor and stack files
+
+Files reviewed: `backend/stack.ts`, `backend/agent-socket-handlers/docker-socket-handler.ts`,
+`backend/stack-files.ts`, `backend/agent-socket-handlers/files-socket-handler.ts`,
+`backend/compose-hints.ts`, `common/compose-yaml.ts`, terminal name helpers
+in `common/util-common.ts`.
+
+## Summary
+
+Saving a stack validates its name, but almost every other stack action
+does not, so names like `..` or `nextcloud/data` reach `path.join` and
+`docker compose` — including `deleteStack`, which ends in `rm -rf`. The
+Files tab's "leftover" detection reads the compose file differently from
+Docker and can offer used data folders for deletion. More generally, the
+editor role is equivalent to root on the host, which makes the
+editor/admin split weaker than it looks.
+
+## Findings
+
+### 5.1 Stack names are not validated outside `save` — path traversal up to `rm -rf` — High
+
+`Stack.validate()` (`stack.ts:139`) checks `^[a-z0-9_-]+$`, but only
+`save()` calls it. `getStack`, `deleteStack`, `startStack`, `stopStack`,
+`restartStack`, `updateStack`, `downStack`, `serviceStatusList`,
+`startService`, `stopService`, `restartService` all pass the raw string to
+`Stack.getStack` → `path.join(server.stacksDir, stackName)`
+(`stack.ts:451`). Any existing directory is accepted.
+
+- **Viewer, read:** `getStack("..")` or `getStack("../some/dir")` returns
+  that directory's `compose.yaml` and `.env` and starts a
+  `docker compose logs -f` there (`docker-socket-handler.ts:127`).
+- **Editor, delete outside the stacks folder:** `deleteStack(name)` runs
+  `docker compose down --remove-orphans` in the directory and, if that
+  exits 0, `fs.rm(this.path, { recursive: true, force: true })`
+  (`stack.ts:291`). Docker Compose searches *parent* directories for a
+  compose file, and `down` exits 0 even when nothing runs. So:
+  - `deleteStack("nextcloud/data")` takes down the `nextcloud` stack and
+    deletes its `data` folder;
+  - `deleteStack("")` or `"."` resolves to the stacks folder itself; if a
+    compose file is found there or above, *every stack folder* is deleted;
+  - on a source install (`npm start` in a checkout, which has
+    `compose.yaml` at its root), `deleteStack("../<path to kontama>")`
+    deletes Kontama's own install including `data/`.
+
+**Fix:** validate the name with the same regex in `Stack.getStack` (and the
+constructor), and assert that `path.resolve(dir)` is a direct child of
+`stacksDir` before any filesystem or compose call.
+
+### 5.2 The editor role is effectively root on the host — High (design risk)
+
+Editors can deploy any compose file (`deployStack`). Nothing restricts
+`privileged: true`, `pid: host`, `network_mode: host`, bind mounts of `/`
+or `/var/run/docker.sock`, or `cap_add`. An editor can therefore:
+
+- mount Kontama's `data/` folder and edit `kontama.db` to make themselves
+  admin (or read the stored passwords of remote hosts, see 4.1);
+- start a container with the host root mounted and own the machine.
+
+`enforcement` only looks at image trust and CVEs, not at these options.
+The README presents editor < admin as a permission boundary; in practice
+it is not one.
+
+**Fix:** document it clearly, and/or add an optional "safe compose" policy
+for editors that rejects privileged options, host namespaces, the Docker
+socket and bind mounts outside an allow-list.
+
+### 5.3 Files tab may offer *used* data folders for deletion — Medium (data loss)
+
+`composePaths` / `interpolate` (`stack-files.ts:149`, `:189`) decide which
+folders the stack uses by parsing the compose file themselves. They differ
+from Docker Compose in several ways:
+
+- `global.env` (which Kontama passes with `--env-file ../global.env`) is
+  not read — a mount like `${DATA_ROOT}/db:/var/lib/mysql` with
+  `DATA_ROOT` in `global.env` is "unknown" and skipped;
+- `compose.override.yaml`, `include:` and `extends:` are ignored;
+- `${VAR:?error}` and `$$` are not understood.
+
+A folder used only through one of these is marked `leftover` and
+`deletable` when no container currently mounts it (e.g. after
+`docker compose down`), and `deleteStackPath` will `rm -rf` it.
+
+**Fix:** ask Docker for the effective config
+(`docker compose config --format json` with the same `--env-file`
+options) instead of re-implementing interpolation; when in doubt, don't
+mark a folder deletable.
+
+### 5.4 Single-service actions ignore `global.env` and `.env` options — Medium (bug)
+
+`startService`, `stopService` and `restartService` (`stack.ts:718-746`)
+run `docker compose up -d <service>` etc. directly instead of using
+`getComposeOptions()`. When `global.env` exists, the stack is normally
+started with `--env-file ../global.env --env-file ./.env`; starting a
+single service *recreates* it without the global variables (Compose warns
+"variable is not set, defaulting to a blank string"), so the container
+can come up with empty passwords, wrong image tags or wrong paths.
+
+**Fix:** build all three commands with `this.getComposeOptions(...)`.
+
+### 5.5 Service names are passed as positional args without `--` — Low
+
+`serviceName` from the client goes straight into
+`docker compose up -d <serviceName>` and `docker compose exec <serviceName>
+<shell>`. A value starting with `-` is parsed as an option (e.g.
+`--build`, `--force-recreate`, `--privileged` for `exec`). Editors can do
+most of this anyway, but add a `--` separator or validate service names
+against the compose file.
+
+### 5.6 Terminal names can collide between stacks — Low
+
+Terminal names join parts with `-` (`common/util-common.ts:167-177`), and
+stack, service and endpoint names may contain `-`. Stack `a` + service
+`b-c` and stack `a-b` + service `c` both give
+`container-exec--a-b-c-0`. `joinContainerTerminal` re-uses an existing
+terminal by name, so opening a shell for one service can attach you to an
+existing shell in a different container. Use a separator that can't occur
+in names (e.g. `/` or `\u0000`) or encode the parts.
+
+### 5.7 Viewers can browse any host folder a stack mounts — Low
+
+`listStackFiles` with `root` (`stack-files.ts:309`) allows listing any
+host folder that the stack's compose file bind-mounts outside the stack
+folder, through a helper container if Kontama can't see it. If a stack
+mounts `/` or `/etc`, every viewer can list the host's file system (names,
+sizes, dates).
+
+### 5.8 Saves have no conflict detection and are not atomic — Low
+
+`Stack.save()` (`stack.ts:203`) overwrites `compose.yaml` and `.env` with
+`writeFileSync`. Two users editing the same stack silently overwrite each
+other (the frontend has `filesVersion`, but the backend doesn't check
+it), and a crash mid-write leaves a truncated compose file. Write to a
+temporary file and rename, and reject a save whose base `filesVersion` is
+older than the file on disk.
+
+### 5.9 Hidden compose hints: lost updates — Low
+
+`setHintHidden` (`compose-hints.ts:53`) reads the whole map from one
+setting, changes it, and writes it back. Two quick clicks (or two users)
+can overwrite each other's change. Minor, but easy to fix with a table
+row per stack.
+
+### 5.10 `~` in mount paths is resolved against Kontama's home — Low
+
+`hostPath` (`stack-files.ts:178`) expands `~` with `os.homedir()` of the
+Kontama process (`/root` in the container), while Docker Compose expands
+it for the user running `docker compose` on the host. Paths shown in the
+Files tab can point to the wrong folder.
