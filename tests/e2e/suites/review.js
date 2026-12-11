@@ -209,7 +209,8 @@ const PW = "Sh0tsPassw0rd!x";
   // ---- 19.1 Logging out in the UI ends the session on the server
   const uiToken = await p.evaluate(() => localStorage.token);
   await p.goto(BASE + "/settings/account");
-  await p.click("#logout-btn");
+  // Logging out reloads the page: wait for that, not just the sign-in form
+  await Promise.all([ p.waitForNavigation({ timeout: 10000 }), p.click("#logout-btn") ]);
   await p.waitForSelector("#floatingInput", { timeout: 10000 });
   r = await tryToken(uiToken);
   check("19.1 UI logout: back at sign-in, token no longer works", !r.ok && !(await p.evaluate(() => localStorage.token)), r);
