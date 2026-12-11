@@ -59,6 +59,8 @@ current). Recommend a narrow identity in the docs and the UI example:
 
 ## 20.3 CI runs no tests, and installs differently from the release — Medium (quality)
 
+**Status: ✅ Fixed.** CI installs with `npm ci` and a new job "UI tests" runs all e2e suites on every pull request and push to `master` (logs and screenshots attached on failure). `run.sh` also fails when the server warns about socket events missing from `permissions.ts`. Not done: separate unit tests; the e2e suites cover the listed functions through the UI and socket calls.
+
 `ci.yml` runs lint, `tsc` and the frontend build. Neither the Playwright e2e suite
 (`tests/e2e`) nor any unit tests run. The comment says "more things can be added later". For a
 codebase whose security rests on hand-written checks (role gate in `permissions.ts`, path
