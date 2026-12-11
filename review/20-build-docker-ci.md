@@ -37,6 +37,8 @@ by digest, and let Renovate/Dependabot bump it. If an external base is kept, pin
 
 ## 20.2 GitHub Actions are pinned by tag, while the release job can sign images — Medium (supply chain)
 
+**Status: ✅ Fixed.** All actions are pinned to a commit SHA with the version as a comment (same major versions; `setup-node` and the issue workflow's `checkout` moved from v3 to v4). Dependabot proposes new SHAs weekly (`.github/dependabot.yml`). The issue workflow's token is limited to `contents: read` and `issues: write`. README and workflow comments now recommend the identity `^https://github.com/Thoemmy/kontama/\.github/workflows/docker-release\.yml@refs/tags/v.*`, checked against the v1.0.0 certificate. The rule example in the UI still uses the owner (`^https://github.com/<owner>/.*`), because it is meant for any image of that owner.
+
 The release and nightly jobs hold `packages: write` and `id-token: write`, and use third-party
 actions by **mutable tag**: `docker/setup-qemu-action@v3`, `docker/setup-buildx-action@v3`,
 `docker/login-action@v3`, `docker/build-push-action@v6`, `sigstore/cosign-installer@v3`,
