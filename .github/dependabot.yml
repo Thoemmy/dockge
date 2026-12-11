@@ -1,0 +1,12 @@
+# Actions in .github/workflows are pinned to commit SHAs (the version is in
+# the comment). Dependabot proposes new SHAs once a week, grouped in one PR.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
