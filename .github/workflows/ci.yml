@@ -52,4 +52,44 @@ jobs:
 
       - name: Build
         run: npm run build:frontend
-      # more things can be add later like tests etc..
+
+  e2e:
+    name: UI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build:frontend
+
+      # All suites against a test server with a fake docker (tests/e2e/README.md)
+      - name: Run the UI tests
+        run: bash tests/e2e/run.sh
+
+      - name: Keep logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-logs
+          path: |
+            tests/e2e/.work/*.log
+            tests/e2e/.work/*.png
+          retention-days: 7
+          if-no-files-found: ignore

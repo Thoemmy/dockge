@@ -30,6 +30,12 @@ The fixture stacks are copied from `env/stacks`. The suites in `suites/` then ru
 
 The output of each suite (`<suite>.log`), the screenshots and the server log (`server.log`) stay in `.work` until the next run.
 
+After the suites, the run also fails if the server warned about socket events without a role in `backend/permissions.ts` (such events are admin only until they are listed).
+
+## In CI
+
+The `UI tests` job in `.github/workflows/ci.yml` runs all suites on every pull request and every push to `master`. When it fails, the suite logs, the server log and the screenshots are attached to the run as `e2e-logs` for 7 days.
+
 ## Suites
 
 | Suite | What it covers |
