@@ -79,7 +79,8 @@ jobs:
 
       # Keyless cosign signature (Sigstore). Kontama shows it as verified
       # with a trust rule such as ghcr.io/thoemmy/* signed by
-      # ^https://github.com/Thoemmy/kontama/.* (keep the .*). cosign 2 stores it as a
+      # ^https://github.com/Thoemmy/kontama/\.github/workflows/nightly-release\.yml@refs/heads/master
+      # (the narrowest identity; see the README). cosign 2 stores it as a
       # sha256-<digest>.sig tag next to the image.
       - name: Install cosign
         uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
