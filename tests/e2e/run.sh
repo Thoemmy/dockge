@@ -117,6 +117,13 @@ for t in $SUITES; do
     fi
 done
 
+# Every socket event needs a role in backend/permissions.ts; the server
+# warns once about events without one
+if grep -aq "Events without a role" "$W/server.log"; then
+    failed="$failed permissions"
+    echo "✗ permissions: $(grep -a -o "Events without a role.*" "$W/server.log" | head -1)"
+fi
+
 echo
 if [ -n "$failed" ]; then
     echo "Failed:$failed (logs and screenshots in $W)"
