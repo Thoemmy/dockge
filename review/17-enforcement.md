@@ -17,6 +17,8 @@ Enforcement can only be as good as its inputs, so several findings point back to
 
 ## 17.1 "Sync & deploy" from Git skips enforcement entirely — High
 
+**Status: ✅ Fixed.** Same fix as [8.1](08-git-sync.md): `gitSyncStack` with deploy now calls `enforceStack(…, "git_deploy", { socket, force })` before `deploy()`, like every other deploy path, and takes the same `{ force }` option. A blocked image is logged as `enforce_blocked` and nothing starts; the stack page shows the enforcement dialog for "Sync & deploy" as for a deploy. Tested in the e2e suite `review` (Git stack with an image on the KEV list: blocked, logged, override logged, sync without deploy unchanged).
+
 (Same issue as 8.1, repeated here because it defeats this feature.)
 `gitSyncStack` with `deploy === true` calls `s.deploy(socket)` directly. `deploy()` runs
 `docker compose up -d` with no `enforceStack` call. Only `deployUnattended()` (auto-deploy)
@@ -28,6 +30,8 @@ and pass the "deploy anyway" flag through as the other handlers do. Better still
 *into* `Stack.deploy/start/update` so no caller can forget it.
 
 ## 17.2 Every editor can "deploy anyway" — Medium (design)
+
+**Status: ✅ Fixed.** Admins only, as the README says. The permission check on the main host (before any handler, so also for remote hosts) treats every action sent with `{ force: true }` as the admin-only "deployAnyway": an editor gets "permission denied", logged in the audit log. Editors still see the enforcement dialog with the reasons, without the "… anyway" button and with the note "Only an admin can go ahead anyway." Tested in the e2e suite `review`.
 
 `decide()` lets any request that comes with a socket and `force: true` through
 (`actor.force && actor.socket`). The handlers take `force` straight from the client options, so

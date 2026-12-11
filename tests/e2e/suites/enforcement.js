@@ -59,7 +59,7 @@ const ups = stack => read("docker-calls.log").split("\n").filter(l => l.startsWi
 
   // Trust rules: a rule nginx's signature doesn't match
   await agent("setEnforcementSetting", "kev", false);
-  const rule = { pattern: "localhost:5055/*", kind: "keyless", identity: "^https://github.com/someone-else/", issuer: GH, note: "enforcement test" };
+  const rule = { pattern: "localhost:5055/*", kind: "keyless", identity: "^https://github.com/someone-else/.*", issuer: GH, note: "enforcement test" };
   let saved = await agent("saveSignatureRule", rule);
   const ruleId = saved.status.rules.find(x => x.note === "enforcement test")?.id;
   before = ups("demo");
@@ -84,7 +84,7 @@ const ups = stack => read("docker-calls.log").split("\n").filter(l => l.startsWi
   check("block logged", entries.some(e => e.stack === "demo" && e.action === "enforce_blocked"), entries.slice(0, 5));
 
   // A matching rule: the image passes
-  await agent("saveSignatureRule", { ...rule, id: ruleId, identity: "^https://github.com/nginx/" });
+  await agent("saveSignatureRule", { ...rule, id: ruleId, identity: "^https://github.com/nginx/.*" });
   before = ups("demo");
   r = await agent("startStack", "demo");
   check("trust rule met: starts", r.ok && ups("demo") === before + 1, r);

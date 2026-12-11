@@ -183,6 +183,7 @@
             <ul class="volumes-bulk__list">
                 <li v-for="volName in bulk?.names ?? []" :key="volName" class="volumes-mono">{{ volName }}</li>
             </ul>
+            <p v-if="bulk?.kind === 'unused' && keptNamed > 0" id="volumes-kept-named">{{ $tc("removeUnusedKeepsNamed", keptNamed, [ keptNamed ]) }}</p>
             <p v-if="bulk && bulk.backups > 0" class="mb-0">{{ $tc("removeVolumesBackupsStay", bulk.backups, [ bulk.backups ]) }}</p>
         </DkModal>
     </div>
@@ -395,7 +396,10 @@ function filtered(query: string): VolumeInfo[] {
 const selected = ref(new Set<string>());
 const selectable = computed(() => shown.value.filter(volume => volume.status === "unused"));
 const allSelected = computed(() => selectable.value.length > 0 && selectable.value.every(volume => selected.value.has(volume.name)));
-const unusedCount = computed(() => byStatus("unused").length);
+// "Remove unused" spares named volumes of stacks that are down (backend/volumes.ts)
+const prunable = computed(() => volumes.value.filter(volume => volume.prunable));
+const unusedCount = computed(() => prunable.value.length);
+const keptNamed = computed(() => byStatus("unused").length - prunable.value.length);
 
 /**
  * Choose a volume, or drop it
@@ -433,7 +437,7 @@ const bulk = ref<{ kind: "selected" | "unused"; names: string[]; bytes: number; 
  * @param kind The chosen ones, or every unused one
  */
 function openBulk(kind: "selected" | "unused") {
-    const list = kind === "unused" ? byStatus("unused") : volumes.value.filter(volume => selected.value.has(volume.name));
+    const list = kind === "unused" ? prunable.value : volumes.value.filter(volume => selected.value.has(volume.name));
     if (list.length === 0) {
         return;
     }

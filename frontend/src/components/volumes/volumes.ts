@@ -31,6 +31,8 @@ export interface VolumeInfo {
     users: MountUser[];
     status: MountStatus;
     anonymous: boolean;
+    /** "Remove unused" takes it: anonymous, or from a stack whose folder is gone */
+    prunable: boolean;
     backups: number;
     lastBackup: string | null;
 }

@@ -18,6 +18,8 @@ data folder are deleted.
 
 ## 12.1 An interrupted or slow file upload replaces the file with a truncated copy — High (bug, data loss)
 
+**Status: ✅ Fixed.** The upload route now requires `Content-Length` and passes it to the helper, which compares it with the bytes received and only then moves the file into place; otherwise the part file is removed and the answer is "The upload broke off; nothing was changed". A request that is aborted or fails stops the helper at once (before, it waited for the 60 s timeout). The timeout of an upload starts again whenever bytes arrive, so slow uploads of large files are no longer cut off. Tested in the e2e suite `review`.
+
 `uploadIntoVolume()` streams the HTTP body into the helper's stdin:
 
 ```sh
@@ -64,6 +66,8 @@ Backup downloads (`/api/volume-backups/download`) stream a plain file with `pipe
 block when headers were sent, so the client sees a failed download.
 
 ## 12.3 "Remove unused volumes" deletes named data volumes of stacks that are down — Medium
+
+**Status: ✅ Fixed.** Confirmed in the code. “Remove unused” now only takes anonymous volumes and leftovers of compose projects whose folder is gone from the stacks folder (`prunable` in `backend/volumes.ts`). Named volumes of stacks that are down stay, and the dialog says how many are kept; they can still be removed one by one or by choosing them. e2e: `voldetail.js`.
 
 `removeVolumes(server, "unused")` removes every volume with `status === "unused"`, meaning no
 container, running or stopped, mounts it. That includes the **named data volumes of every stack

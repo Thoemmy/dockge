@@ -13,6 +13,7 @@
  * Second factors are the provider's business: Kontama asks for none.
  * Local accounts (the first admin, accounts for remote hosts) keep working.
  */
+import { issueToken } from "./sessions";
 import crypto from "crypto";
 import express from "express";
 import type { Express, Request, Response, Router as ExpressRouter } from "express";
@@ -53,6 +54,8 @@ export interface OidcSettings {
     usernameClaim: typeof USERNAME_CLAIMS[number];
     /** The callback address, as registered at the provider */
     redirectUri: string;
+    /** New accounts only for these e-mail/username domains; empty: everyone */
+    allowedDomains: string[];
 }
 
 interface Discovery {
@@ -68,6 +71,8 @@ interface Discovery {
 interface Flow {
     verifier: string;
     nonce: string;
+    /** "Remember me" on the login page */
+    remember: boolean;
     created: number;
 }
 
@@ -142,9 +147,9 @@ function validRedirectUri(value: string): boolean {
  */
 export async function oidcSettings(): Promise<OidcSettings> {
     const get = (key: string) => Settings.get(key);
-    const [ enabled, issuer, clientId, secret, scopes, label, defaultRole, usernameClaim, redirectUri ] = await Promise.all([
+    const [ enabled, issuer, clientId, secret, scopes, label, defaultRole, usernameClaim, redirectUri, allowedDomains ] = await Promise.all([
         get("oidcEnabled"), get("oidcIssuer"), get("oidcClientId"), get("oidcClientSecret"), get("oidcScopes"),
-        get("oidcLabel"), get("oidcDefaultRole"), get("oidcUsernameClaim"), get("oidcRedirectUri"),
+        get("oidcLabel"), get("oidcDefaultRole"), get("oidcUsernameClaim"), get("oidcRedirectUri"), get("oidcAllowedDomains"),
     ]);
     return {
         enabled: enabled === true,
@@ -156,7 +161,36 @@ export async function oidcSettings(): Promise<OidcSettings> {
         defaultRole: isRole(defaultRole) ? defaultRole : "viewer",
         usernameClaim: (USERNAME_CLAIMS as readonly string[]).includes(usernameClaim) ? usernameClaim : "preferred_username",
         redirectUri: typeof redirectUri === "string" ? redirectUri : "",
+        allowedDomains: typeof allowedDomains === "string" ? parseDomains(allowedDomains) ?? [] : [],
     };
+}
+
+/**
+ * Read a list of domains ("example.com, example.org"; a leading @ is fine)
+ * @param text The list
+ * @returns The domains in lower case, or null if one isn't a domain
+ */
+export function parseDomains(text: string): string[] | null {
+    const list = text.split(/[\s,;]+/).map(d => d.trim().toLowerCase().replace(/^@/, "")).filter(d => d !== "");
+    if (list.some(d => d.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(d))) {
+        return null;
+    }
+    return [ ...new Set(list) ];
+}
+
+/**
+ * Whether a new account may be made for someone (allowed domains)
+ * @param s Settings
+ * @param email Their e-mail, if the provider vouches for it
+ * @param name Their username claim
+ * @returns Whether the domain of the e-mail or username is listed, or no list is set
+ */
+export function domainAllowed(s: OidcSettings, email: string, name: string): boolean {
+    if (s.allowedDomains.length === 0) {
+        return true;
+    }
+    const domains = [ email, name ].filter(v => v.includes("@")).map(v => v.slice(v.lastIndexOf("@") + 1).toLowerCase());
+    return domains.some(d => s.allowedDomains.includes(d));
 }
 
 /**
@@ -214,6 +248,15 @@ export async function setOidcSettings(data: unknown): Promise<OidcSettings> {
     if (d.clientSecret !== undefined && (typeof d.clientSecret !== "string" || d.clientSecret.length > 1000)) {
         throw new ValidationError("Invalid settings");
     }
+    // undefined keeps the stored list
+    let allowedDomains: string[] | undefined;
+    if (d.allowedDomains !== undefined) {
+        const parsed = typeof d.allowedDomains === "string" && d.allowedDomains.length <= 2000 ? parseDomains(d.allowedDomains) : null;
+        if (parsed === null) {
+            throw new ValidationError("ssoInvalidDomains");
+        }
+        allowedDomains = parsed;
+    }
     await Settings.setSettings("oidc", {
         oidcEnabled: d.enabled,
         oidcIssuer: issuer,
@@ -224,6 +267,7 @@ export async function setOidcSettings(data: unknown): Promise<OidcSettings> {
         oidcUsernameClaim: d.usernameClaim,
         oidcRedirectUri: redirectUri,
         ...(typeof d.clientSecret === "string" ? { oidcClientSecret: d.clientSecret.trim() } : {}),
+        ...(allowedDomains ? { oidcAllowedDomains: allowedDomains.join(", ") } : {}),
     });
     discoveries.clear();
     return oidcSettings();
@@ -497,7 +541,7 @@ export class OidcRouter extends Router {
     create(_app: Express, server: KontamaServer): ExpressRouter {
         const router = express.Router();
 
-        router.get("/api/oidc/login", async (_req: Request, res: Response) => {
+        router.get("/api/oidc/login", async (req: Request, res: Response) => {
             res.setHeader("Cache-Control", "no-store");
             try {
                 const s = await oidcSettings();
@@ -514,6 +558,7 @@ export class OidcRouter extends Router {
                 const verifier = crypto.randomBytes(48).toString("base64url");
                 flows.set(state, { verifier,
                     nonce,
+                    remember: req.query.remember === "1",
                     created: Date.now() });
                 const url = new URL(doc.authorization_endpoint);
                 url.searchParams.set("response_type", "code");
@@ -566,8 +611,19 @@ export class OidcRouter extends Router {
                 }
                 const pick = (key: string) => typeof claims[key] === "string" && claims[key] !== "" ? String(claims[key]) : "";
                 const name = pick(s.usernameClaim) || pick("preferred_username") || pick("email") || sub;
-                const email = pick("email");
-                const { user, created } = await oidcUser(`${doc.issuer}|${sub}`, name, email, s.defaultRole);
+                // An address the provider says is not verified doesn't count for the allowed domains
+                const email = claims.email_verified === false ? "" : pick("email");
+                const subject = `${doc.issuer}|${sub}`;
+                if (!domainAllowed(s, email, name) && !await R.findOne("user", " oidc_subject = ? ", [ subject ])) {
+                    log.warn("oidc", `No account made for ${name}: not in the allowed domains. IP=${info.ip}`);
+                    recordAudit({ action: "sso_login_failed",
+                        ok: false,
+                        username: name.slice(0, 255),
+                        detail: `not in the allowed domains (${email || name})`,
+                        ...info });
+                    return fail(res, "ssoDomainNotAllowed");
+                }
+                const { user, created } = await oidcUser(subject, name, email || pick("email"), s.defaultRole);
                 if (created) {
                     log.info("oidc", `Made the account ${user.username} (${user.role}) for ${name} on first sign-in`);
                     recordAudit({ action: "sso_user_created",
@@ -587,7 +643,8 @@ export class OidcRouter extends Router {
                     return fail(res, "ssoAccountOff");
                 }
                 const bean = await R.findOne("user", " id = ? ", [ user.id ]) as User;
-                const token = User.createJWT(bean, server.jwtSecret);
+                // Sessions from single sign-on expire like any other (sessions.ts), and then go through the provider again
+                const { token } = await issueToken(server, bean, flow.remember === true);
                 log.info("oidc", `Signed in ${user.username} through single sign-on. IP=${info.ip}`);
                 recordAudit({ action: "sso_login",
                     ok: true,

@@ -31,6 +31,8 @@ default to `viewer` (or drop the default so inserts must name a role).
 
 ### 2.2 `reset-password` resets the first row, not an admin — Medium (bug)
 
+**Status: ✅ Fixed.** `npm run reset-password` now asks for the username (it lists the local admins and offers the first one as default), or takes `--username <name>`. It refuses accounts from single sign-on, turns a turned-off account on again, and refuses passwords that are too weak, as the settings page does. Checked by hand against a copy of the test database (default admin, weak password refused, unknown name refused).
+
 `extra/reset-password.ts:34` uses `R.findOne("user")`, i.e. the lowest
 row. With several users this may be a viewer, an SSO account (which then
 gets a password even though password login refuses it) or a deactivated

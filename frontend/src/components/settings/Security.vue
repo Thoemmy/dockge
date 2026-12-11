@@ -7,6 +7,43 @@
             </SettingsRow>
         </SettingsCard>
 
+        <SettingsCard v-if="settingsLoaded && !settings.disableAuth" id="sessions-card" :title="$t('sessionsTitle')" :description="$t('sessionsDesc')">
+            <SettingsRow :label="$t('sessionHoursLabel')">
+                <div class="segmented" role="radiogroup" :aria-label="$t('sessionHoursLabel')">
+                    <button
+                        v-for="n in SESSION_HOURS"
+                        :id="`session-hours-${n}`"
+                        :key="n"
+                        type="button"
+                        role="radio"
+                        class="segmented__item"
+                        :class="{ active: sessionHours === n }"
+                        :aria-checked="sessionHours === n"
+                        @click="sessionHours !== n && settingsContext.saveSetting('sessionHours', n)"
+                    >
+                        {{ $tc("sessionHours", n, [ n ]) }}
+                    </button>
+                </div>
+            </SettingsRow>
+            <SettingsRow :label="$t('rememberDaysLabel')">
+                <div class="segmented" role="radiogroup" :aria-label="$t('rememberDaysLabel')">
+                    <button
+                        v-for="n in REMEMBER_DAYS"
+                        :id="`remember-days-${n}`"
+                        :key="n"
+                        type="button"
+                        role="radio"
+                        class="segmented__item"
+                        :class="{ active: rememberDays === n }"
+                        :aria-checked="rememberDays === n"
+                        @click="rememberDays !== n && settingsContext.saveSetting('rememberDays', n)"
+                    >
+                        {{ $tc("sessionDays", n, [ n ]) }}
+                    </button>
+                </div>
+            </SettingsRow>
+        </SettingsCard>
+
         <SingleSignOn />
 
         <SettingsCard v-if="settingsLoaded" :title="$t('auditLog')" :description="$t('auditRetentionDesc')">
@@ -86,6 +123,9 @@ export default {
     data() {
         return {
             AUDIT_RETENTION: [ 30, 90, 365, 0 ],
+            // As in backend/sessions.ts
+            SESSION_HOURS: [ 8, 24, 72, 168 ],
+            REMEMBER_DAYS: [ 7, 30, 90 ],
             password: {
                 currentPassword: "",
             }
@@ -101,6 +141,14 @@ export default {
         },
         settingsLoaded() {
             return this.settingsContext.settingsLoaded;
+        },
+        sessionHours() {
+            const hours = this.settings.sessionHours;
+            return this.SESSION_HOURS.includes(hours) ? hours : 24;
+        },
+        rememberDays() {
+            const days = this.settings.rememberDays;
+            return this.REMEMBER_DAYS.includes(days) ? days : 30;
         },
         auditRetention() {
             const days = this.settings.auditRetentionDays;

@@ -1,6 +1,7 @@
 // Volume page: overview, files (full editing), backups tab; list sorting and bulk remove
 const { chromium } = require("playwright");
 const fs = require("fs");
+const path = require("path");
 let fails = 0;
 const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "" : "  -> " + JSON.stringify(x))); if (!ok) fails++; };
 const S = process.env.E2E_WORK;
@@ -35,7 +36,14 @@ const NC = VOLS + "/nextcloud_nextcloud-data";
   // Only unused volumes can be chosen
   const disabled = await p.$$eval(".volumes-page section:first-of-type tbody .volumes-table__check input", xs => xs.map(x => x.disabled));
   check("in-use rows can't be chosen", disabled.some(Boolean) && disabled.some(x => !x), disabled);
-  check("remove unused button", await p.locator("button:has-text('Remove unused (2)')").count() === 1);
+  // 12.3 "Remove unused" spares old-wiki_data: its stack folder is still there, only down
+  check("12.3 remove unused counts only the anonymous volume", await p.locator("button:has-text('Remove unused (1)')").count() === 1);
+  await p.click("button:has-text('Remove unused (1)')");
+  await p.waitForSelector(".modal-content:visible");
+  const pruneDlg = await p.innerText(".modal-content:visible");
+  check("12.3 dialog: anonymous volume only, says the named one stays", pruneDlg.includes("3f1c2a9b8e7d") && !pruneDlg.includes("old-wiki_data") && pruneDlg.includes("1 named volume of a stack that is down is kept"), pruneDlg);
+  await p.click(".modal-content:visible .modal-footer button:has-text('Cancel')");
+  await p.waitForTimeout(300);
   await p.screenshot({ path: S + "/vd-list.png" });
 
   // Bulk: choose one unused volume, see the dialog, cancel
@@ -194,6 +202,14 @@ const NC = VOLS + "/nextcloud_nextcloud-data";
   check("unknown volume: message", (await p.innerText(".volume-page")).includes("There is no volume named"));
 
   fs.rmSync(up, { force: true });
+  // 12.3 Remove unused over the socket: anonymous and leftovers of stacks whose folder is gone
+  fs.appendFileSync(path.join(S, "volumes.jsonl"), JSON.stringify({ Name: "gone-app_data", Labels: { "com.docker.compose.project": "gone-app" }, CreatedAt: "2026-01-01T00:00:00Z", Size: "1MB" }) + "\n");
+  const pruned = await p.evaluate(() => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", "removeVolumes", "unused", r)));
+  check("12.3 removes the anonymous volume and the gone stack's, keeps old-wiki_data", JSON.stringify((pruned.removed ?? []).sort()) === JSON.stringify([ "3f1c2a9b8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b", "gone-app_data" ])
+    && fs.readFileSync(path.join(S, "volumes.jsonl"), "utf-8").includes("old-wiki_data"), pruned);
+  // Put the anonymous volume back for the suites after this one
+  fs.appendFileSync(path.join(S, "volumes.jsonl"), JSON.stringify({ Name: "3f1c2a9b8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1f0e9d8c7b6a5f4e3d2c1b", Labels: {}, CreatedAt: "2026-03-01T10:00:00Z", Size: "12kB" }) + "\n");
+
   check("no page errors", errors.length === 0, errors);
   await b.close(); console.log(`voldetail: fails=${fails}`); process.exit(fails ? 1 : 0);
 })().catch(async e => { console.error(String(e).slice(0, 400)); process.exit(1); });

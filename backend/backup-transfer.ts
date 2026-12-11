@@ -206,7 +206,7 @@ export class BackupTransferRouter extends Router {
                     fail(res, 403, "The upload link has expired, please try again");
                     return;
                 }
-                await uploadIntoVolume(ticket.volume, ticket.path, name, ticket.overwrite === true, req);
+                await uploadIntoVolume(ticket.volume, ticket.path, name, ticket.overwrite === true, req, Number(req.headers["content-length"] ?? NaN));
                 res.json({ ok: true });
             } catch (e) {
                 log.warn("backupTransfer", "File upload failed: " + (e instanceof Error ? e.message : e));

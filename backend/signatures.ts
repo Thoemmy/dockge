@@ -252,6 +252,18 @@ export async function signatureRules(): Promise<SignatureRule[]> {
 }
 
 /**
+ * The identity pattern as cosign gets it: it must match the whole
+ * certificate identity, not just a part of it (cosign's own regexp search
+ * is unanchored, so "alice@gmail.com" would accept "malice@gmail.com").
+ * A rule that allows anything after a prefix ends in ".*".
+ * @param identity The rule's pattern, with or without ^ and $
+ * @returns ^(?:pattern)$
+ */
+export function wholeIdentity(identity: string): string {
+    return `^(?:${identity.replace(/^\^/, "").replace(/(?<!\\)\$$/, "")})$`;
+}
+
+/**
  * The rule for an image: the most specific (longest) matching pattern
  * @param rules Rules
  * @param name registry/repository
@@ -771,7 +783,7 @@ async function runCosign(cosignImage: string, rule: SignatureRule, image: LocalI
         args.push("--registry-username", client.creds.username, "--registry-password", client.creds.password);
     }
     if (rule.kind === "keyless") {
-        args.push("--certificate-identity-regexp", rule.identity, "--certificate-oidc-issuer", rule.issuer);
+        args.push("--certificate-identity-regexp", wholeIdentity(rule.identity), "--certificate-oidc-issuer", rule.issuer);
     } else {
         args.push("--key", "env://COSIGN_PUBLIC_KEY");
     }

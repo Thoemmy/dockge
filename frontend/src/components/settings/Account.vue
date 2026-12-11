@@ -83,8 +83,11 @@ function savePassword() {
         invalidPassword.value = true;
         return;
     }
-    root.getSocket().emit("changePassword", { ...password }, (res: { ok: boolean }) => {
+    root.getSocket().emit("changePassword", { ...password }, (res: { ok: boolean, token?: string }) => {
         root.toastRes(res);
+        if (res.ok && res.token) {
+            root.storeToken(res.token);
+        }
         if (res.ok) {
             password.currentPassword = "";
             password.newPassword = "";

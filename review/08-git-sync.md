@@ -16,6 +16,8 @@ the Git repository (and its token) effectively has root on the host.
 
 ### 8.1 "Sync and deploy" bypasses enforcement — High
 
+**Status: ✅ Fixed.** `gitSyncStack` with deploy now calls `enforceStack(…, "git_deploy", { socket, force })` before `deploy()`, like every other deploy path, and takes the same `{ force }` option. A blocked image is logged as `enforce_blocked` and nothing starts; the stack page shows the enforcement dialog for "Sync & deploy" as for a deploy. Tested in the e2e suite `review` (Git stack with an image on the KEV list: blocked, logged, override logged, sync without deploy unchanged).
+
 `gitSyncStack` with `deploy = true` (`git-socket-handler.ts:201`) calls
 `s.deploy(socket)` directly. Every other deploy path calls `enforceStack`
 first: `deployStack`, `startStack`, `restartStack` and the Git

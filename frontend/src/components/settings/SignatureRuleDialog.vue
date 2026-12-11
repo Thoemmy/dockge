@@ -123,10 +123,10 @@ watch([ pattern, kind, identity, issuer, publicKey, provIdentity, provIssuer, re
     error.value = "";
 });
 
-/** An identity that fits the pattern, e.g. ^https://github.com/myorg/ for ghcr.io/myorg/* */
+/** An identity that fits the pattern, e.g. ^https://github.com/myorg/.* for ghcr.io/myorg/* */
 const identityExample = computed(() => {
     const owner = /^ghcr\.io\/([^/*]+)/.exec(fullPattern(pattern.value || "ghcr.io/myorg/*"))?.[1] ?? "myorg";
-    return `^https://github.com/${owner}/`;
+    return `^https://github.com/${owner}/.*`;
 });
 
 /** Save; on an error the dialog stays open and says why */

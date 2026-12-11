@@ -211,6 +211,22 @@ fs.appendFileSync(path.join(S, "images.jsonl"),
   check("phone: no sideways scroll", await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await m.screenshot({ path: path.join(S, "jobs-phone.png") });
 
+  // 14.1 Each job's retention counts only its own backups (daily keep 1, weekly keep 3)
+  const mk = async (frequency, keep) => (await agent("saveJob", null, { kind: "backup", targetType: "volume", target: "paperless_data", frequency, weekday: 0, time: "04:00", keep })).job.id;
+  const dailyId = await mk("daily", 1);
+  const weeklyId = await mk("weekly", 3);
+  const runTwice = async id => { let run = null; for (let i = 0; i < 2; i++) { run = await (agent("runJob", id), waitRun(id, run?.lastRunAt)); await p.waitForTimeout(1100); } };
+  const ofJob = id => backupsOf("paperless_data", "scheduled").filter(b => b.job === id).length;
+  await runTwice(dailyId);
+  await runTwice(weeklyId);
+  check("14.1 second job keeps its own and leaves the first job's", ofJob(weeklyId) === 2 && ofJob(dailyId) === 1, backupsOf("paperless_data", "scheduled").map(b => b.job));
+  await runTwice(dailyId);
+  check("14.1 daily job (keep 1) no longer removes the weekly backups", ofJob(weeklyId) === 2 && ofJob(dailyId) === 1, backupsOf("paperless_data", "scheduled").map(b => b.job));
+  const ov = (await agent("backupOverview")).backups?.filter(b => b.volume === "paperless_data" && b.reason === "scheduled" && [ dailyId, weeklyId ].includes(b.job)) ?? [];
+  check("14.1 backup overview: retention per job", ov.filter(b => b.job === weeklyId).every(b => b.retention?.jobId === weeklyId && b.retention.keep === 3)
+    && ov.filter(b => b.job === dailyId).every(b => b.retention?.jobId === dailyId && b.retention.keep === 1) && ov.length === 3, ov.map(b => b.retention));
+  await agent("deleteJob", dailyId); await agent("deleteJob", weeklyId);
+
   check("no page errors", errors.length === 0, errors);
   await b.close();
   console.log(fails ? `${fails} FAILED` : "all passed");

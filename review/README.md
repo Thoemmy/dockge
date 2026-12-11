@@ -43,25 +43,25 @@ All 20 areas are reviewed.
 
 Fix these first (details and suggested fixes are in the linked files):
 
-1. **5.1 Path traversal through stack names, up to `rm -rf`.** Stack names are only validated on
+1. ✅ **5.1 Path traversal through stack names, up to `rm -rf`.** Stack names are only validated on
    save. `getStack` (viewers) and `deleteStack`, start/stop and the other actions accept names like
    `..` or `nextcloud/data`, so `deleteStack` can delete folders outside the stacks folder.
    [05](05-stacks-editor-files.md)
-2. **12.1 Interrupted or slow uploads replace files with a truncated copy.** After the 60 s helper
+2. ✅ **12.1 Interrupted or slow uploads replace files with a truncated copy.** After the 60 s helper
    timeout, or when the browser aborts, `cat` sees EOF and the partial file is moved over the
    original. [12](12-volumes-backups.md)
-3. **8.1 / 17.1 "Sync & deploy" from Git skips enforcement.** Blocked images start without a
+3. ✅ **8.1 / 17.1 "Sync & deploy" from Git skips enforcement.** Blocked images start without a
    check or a log entry. [08](08-git-sync.md), [17](17-enforcement.md)
-4. **3.1 With OIDC, anyone who can sign in at the provider gets an account.** This includes Google
+4. ✅ **3.1 With OIDC, anyone who can sign in at the provider gets an account.** This includes Google
    and IdPs with self-registration. [03](03-oidc-sso.md)
-5. **1.1 / 19.1 / 19.2 Sessions never end.** JWTs have no expiry, logout has no server handler
+5. ✅ **1.1 / 19.1 / 19.2 Sessions never end.** JWTs have no expiry, logout has no server handler
    (the socket stays signed in), and the token sits in `localStorage` by default.
    [01](01-core-server.md), [19](19-frontend.md)
 6. **5.2 The editor role is effectively root on the host**, and viewers can read secrets (2.3,
    7.1, 12.4). Role descriptions should say so. [05](05-stacks-editor-files.md), [02](02-users-permissions-audit.md)
-7. **16.2 Unanchored signature identity regexes** (`alice@gmail.com` also matches
+7. ✅ **16.2 Unanchored signature identity regexes** (`alice@gmail.com` also matches
    `malice@gmail.com`), and **16.1 registry passwords on cosign's command line**. [16](16-signatures.md)
-8. **14.1 Backup retention deletes backups of other jobs**, and **12.3 "remove unused volumes"
+8. ✅ **14.1 Backup retention deletes backups of other jobs**, and **12.3 "remove unused volumes"
    deletes named data volumes of stacks that are down**. [14](14-scheduled-jobs.md), [12](12-volumes-backups.md)
 9. **20.1 / 20.2 Supply chain.** The image is built on Dockge's mutable base image, and the jobs
    that sign releases use actions pinned by tag. [20](20-build-docker-ci.md)
@@ -69,3 +69,25 @@ Fix these first (details and suggested fixes are in the linked files):
 A recurring bug pattern is worth one shared fix: "`docker inspect` of all containers fails if one
 container disappears in between" (6.1, 10.2, 12, 13.3). Another is "images are read from the
 compose file without `global.env`/override files" (5.4, 10.3, 14.8, 17.3).
+
+## Fix log
+
+Findings fixed after the review, one commit each. The finding itself is marked **Status: ✅ Fixed** in its file.
+
+| Finding | Fix |
+|---|---|
+| [5.1](05-stacks-editor-files.md) Stack names are not validated outside `save` | Every stack action now goes through `Stack.getStack`, which accepts only a plain folder name (`^[a-z0-9_-]+$`) and answers "Stack not found" otherwise; `delete()` also checks that the folder is directly inside the stacks folder before `rm`. Tested in the e2e suite `review` (getStack/deleteStack/startStack with `..`, `../decoy`, `nextcloud/data`, `""`, …). |
+| [12.1](12-volumes-backups.md) An interrupted or slow file upload replaces the file with a truncated copy | The upload route now requires `Content-Length` and passes it to the helper, which compares it with the bytes received and only then moves the file into place; otherwise the part file is removed and the answer is "The upload broke off; nothing was changed". A request that is aborted or fails stops the helper at once (before, it waited for the 60 s timeout). The timeout of an upload starts again whenever bytes arrive, so slow uploads of large files are no longer cut off. Tested in the e2e suite `review`. |
+| [8.1](08-git-sync.md) "Sync and deploy" bypasses enforcement | `gitSyncStack` with deploy now calls `enforceStack(…, "git_deploy", { socket, force })` before `deploy()`, like every other deploy path, and takes the same `{ force }` option. A blocked image is logged as `enforce_blocked` and nothing starts; the stack page shows the enforcement dialog for "Sync & deploy" as for a deploy. Tested in the e2e suite `review` (Git stack with an image on the KEV list: blocked, logged, override logged, sync without deploy unchanged). |
+| [17.1](17-enforcement.md) "Sync & deploy" from Git skips enforcement entirely | Same fix as [8.1](08-git-sync.md): `gitSyncStack` with deploy now calls `enforceStack(…, "git_deploy", { socket, force })` before `deploy()`, like every other deploy path, and takes the same `{ force }` option. A blocked image is logged as `enforce_blocked` and nothing starts; the stack page shows the enforcement dialog for "Sync & deploy" as for a deploy. Tested in the e2e suite `review` (Git stack with an image on the KEV list: blocked, logged, override logged, sync without deploy unchanged). |
+| [17.2](17-enforcement.md) Every editor can "deploy anyway" | Admins only, as the README says. The permission check on the main host (before any handler, so also for remote hosts) treats every action sent with `{ force: true }` as the admin-only "deployAnyway": an editor gets "permission denied", logged in the audit log. Editors still see the enforcement dialog with the reasons, without the "… anyway" button and with the note "Only an admin can go ahead anyway." Tested in the e2e suite `review`. |
+| [1.1](01-core-server.md) Session tokens (JWT) never expire | Tokens carry an expiry and a session id (`backend/sessions.ts`). 24 h without “Remember me”, 30 days with it, both set under Settings → Security → Sessions; an open tab renews its token (`renewToken`). Old tokens without expiry are refused (everyone signs in once after the update). Logging out revokes the session id (`session_revoked` table). e2e: `review.js`. |
+| [3.4](03-oidc-sso.md) SSO session tokens never expire and survive removal at the provider | SSO sign-ins get the same expiring session token (with the login page's “Remember me”, passed as `/api/oidc/login?remember=`); after it expires the user goes through the provider again. e2e: `oidc.js`, `review.js`. |
+| [19.1](19-frontend.md) "Log out" doesn't end the session, and non-admins get a "permission denied" | New public `logout` handler: revokes the session, disconnects the socket and every other tab using the same session (`sessionEnded`), and writes a `logout` audit entry instead of `permission_denied`. The UI reloads to the sign-in page. e2e: `review.js`. |
+| [19.2](19-frontend.md) The never-expiring token is kept in `localStorage` by default | Partly: the token in `localStorage` now expires (30 days by default, adjustable down to 7) and is revoked on logout. An HttpOnly cookie was not done. |
+| [1.14](01-core-server.md) `changePassword` leaves the current browser with a dead token | `changePassword` returns a fresh token for the same session. It also failed outright before (`user.resetPassword is not a function`: `doubleCheckPassword` returns a plain bean); it now uses `User.resetPassword`. e2e: `review.js`. |
+| [3.1](03-oidc-sso.md) Anyone who can sign in at the provider gets an account | New setting “Allowed domains” in the single sign-on card (`oidcAllowedDomains`). With a list, an account is only made when the domain of the e-mail (not if the provider marks it `email_verified: false`) or of the username claim is listed; otherwise the sign-in is refused (“Your account's domain isn't allowed here”) and logged as `sso_login_failed`. An empty list means everyone, and the card then warns that anyone who can sign in at the provider gets an account with the default role. Existing accounts are not affected. e2e: `oidc.js`. |
+| [2.2](02-users-permissions-audit.md) `reset-password` resets the first row, not an admin | `npm run reset-password` now asks for the username (it lists the local admins and offers the first one as default), or takes `--username <name>`. It refuses accounts from single sign-on, turns a turned-off account on again, and refuses passwords that are too weak, as the settings page does. Checked by hand against a copy of the test database (default admin, weak password refused, unknown name refused). |
+| [16.2](16-signatures.md) Identity regexes are unanchored, so "contains" is enough | Kontama now anchors the pattern itself: cosign gets `^(?:pattern)$` (`wholeIdentity` in `backend/signatures.ts`), so it has to match the whole certificate identity; a rule that allows anything after a prefix ends in `.*`. A migration adds `.*` to saved patterns that started with `^` and had no end, so they keep meaning “starts with”; patterns without `^` now match exactly (fail closed). The dialog's example and hint say so. e2e: `signatures.js` (`github.com/nginx/` and `^https://github.com/nginx/` no longer accept the nginx workflow; `…/.*` does). |
+| [14.1](14-scheduled-jobs.md) Backup retention deletes backups made by *other* jobs | Confirmed in the code. Backups now record the job that made them (`job` in the backup's JSON), and a job's retention counts only its own scheduled backups; backups from before the change (no job recorded) count for every job, as before. The backup overview ranks retention per job too. e2e: `jobs.js` (daily keep 1 and weekly keep 3 on the same volume: the daily job no longer removes the weekly backups). |
+| [12.3](12-volumes-backups.md) "Remove unused volumes" deletes named data volumes of stacks that are down | Confirmed in the code. “Remove unused” now only takes anonymous volumes and leftovers of compose projects whose folder is gone from the stacks folder (`prunable` in `backend/volumes.ts`). Named volumes of stacks that are down stay, and the dialog says how many are kept; they can still be removed one by one or by choosing them. e2e: `voldetail.js`. |

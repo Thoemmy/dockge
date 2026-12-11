@@ -16,7 +16,7 @@ import { forgetHints, hiddenHints, setHintHidden } from "../compose-hints";
  * @param rest Arguments after the fixed ones
  * @returns Options and callback
  */
-function optionsAndCallback(rest: unknown[]): { options: { force?: unknown; backup?: unknown }; callback: unknown } {
+export function optionsAndCallback(rest: unknown[]): { options: { force?: unknown; backup?: unknown }; callback: unknown } {
     const callback = rest[rest.length - 1];
     const options = rest.length > 1 && typeof rest[0] === "object" && rest[0] !== null ? rest[0] as { force?: unknown; backup?: unknown } : {};
     return {

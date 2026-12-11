@@ -50,6 +50,8 @@ const TIMEOUT = 60 * 1000;
 const EXIT_MISSING = 3;
 const EXIT_EXISTS = 4;
 const EXIT_TOO_LARGE = 5;
+/** An upload ended before all its bytes arrived */
+const EXIT_INCOMPLETE = 6;
 
 /**
  * A path inside the volume: relative, normalized, never above the volume
@@ -93,6 +95,8 @@ interface RunOptions {
     maxOutput?: number;
     /** Killed after this long; one minute by default */
     timeoutMs?: number;
+    /** With a stream as input: the timeout starts again whenever bytes arrive */
+    idleTimeout?: boolean;
 }
 
 interface RunResult {
@@ -127,7 +131,8 @@ export function runInVolume(volume: string, script: string, args: string[], opti
         const max = options.maxOutput ?? 16 * 1024 * 1024;
         let stdout = "";
         let stderr = "";
-        const timer = setTimeout(() => child.kill("SIGKILL"), options.timeoutMs ?? TIMEOUT);
+        const kill = () => child.kill("SIGKILL");
+        let timer = setTimeout(kill, options.timeoutMs ?? TIMEOUT);
         if (options.output) {
             out.pipe(options.output, { end: false });
         } else {
@@ -157,7 +162,23 @@ export function runInVolume(volume: string, script: string, args: string[], opti
             if (typeof options.input === "string") {
                 child.stdin.end(options.input);
             } else {
-                options.input.pipe(child.stdin);
+                const input = options.input;
+                if (options.idleTimeout) {
+                    input.on("data", () => {
+                        clearTimeout(timer);
+                        timer = setTimeout(kill, options.timeoutMs ?? TIMEOUT);
+                    });
+                }
+                // A source that breaks off (browser gone, relay failed) must
+                // not look like the end of the file: stop the helper
+                input.on("error", kill);
+                input.on("aborted", kill);
+                input.on("close", () => {
+                    if ((input as Readable & { complete?: boolean }).complete === false) {
+                        kill();
+                    }
+                });
+                input.pipe(child.stdin);
             }
         }
     });
@@ -177,6 +198,9 @@ function check(res: RunResult, what: string) {
     }
     if (res.code === EXIT_EXISTS) {
         throw new ValidationError("A file or folder with that name already exists");
+    }
+    if (res.code === EXIT_INCOMPLETE) {
+        throw new ValidationError("The upload broke off; nothing was changed");
     }
     if (res.code === EXIT_TOO_LARGE) {
         throw new ValidationError("The file is too large to open here; download it instead");
@@ -383,16 +407,22 @@ export async function streamVolumePath(volume: string, rel: string, type: "file"
  * @param overwrite Replace a file of that name
  * @param input The file's bytes
  */
-export async function uploadIntoVolume(volume: string, dir: string, name: string, overwrite: boolean, input: Readable) {
+export async function uploadIntoVolume(volume: string, dir: string, name: string, overwrite: boolean, input: Readable, size: number) {
+    if (!Number.isSafeInteger(size) || size < 0) {
+        throw new ValidationError("The upload has no size");
+    }
     const target = dir ? `${dir}/${name}` : name;
     const script = [
         `[ -d "$(dirname "/v/$1")" ] || exit ${EXIT_MISSING}`,
         overwrite ? `[ -d "/v/$1" ] && exit ${EXIT_EXISTS}` : `[ -e "/v/$1" ] && exit ${EXIT_EXISTS}`,
         "new=1; [ -e \"/v/$1\" ] && new=0",
         "cat > \"/v/$1.kontama-upload\" || { rm -f \"/v/$1.kontama-upload\"; exit 1; }",
+        // Only a complete file replaces anything: an upload that broke off is thrown away
+        `[ "$(wc -c < "/v/$1.kontama-upload" | tr -d " ")" = "$2" ] || { rm -f "/v/$1.kontama-upload"; exit ${EXIT_INCOMPLETE}; }`,
         "mv \"/v/$1.kontama-upload\" \"/v/$1\"",
         `[ "$new" = 1 ] && { ${TAKE_OWNER}; }`,
         "exit 0",
     ].join("; ");
-    check(await runInVolume(volume, script, [ target ], { input }), "upload the file");
+    check(await runInVolume(volume, script, [ target, String(size) ], { input,
+        idleTimeout: true }), "upload the file");
 }

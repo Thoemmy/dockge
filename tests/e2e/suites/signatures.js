@@ -61,21 +61,21 @@ const GH = "https://token.actions.githubusercontent.com";
   check("rule: bad key refused", await bad({ pattern: "nginx", kind: "key", publicKey: "not a key" }, "sigRuleBadKey"));
 
   // Keyless rule that matches
-  let r = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/nginx", kind: "keyless", identity: "^https://github.com/nginx/", issuer: GH, note: "nginx CI" });
+  let r = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/nginx", kind: "keyless", identity: "^https://github.com/nginx/.*", issuer: GH, note: "nginx CI" });
   check("rule saved", r.ok && r.status.rules.length === 1 && r.status.rules[0].id.length >= 8, r);
   const nginxRule = r.status.rules[0];
   await checkNow(p, [ NGINX ]);
   s = await sigs(p);
   check("keyless: verified with signer and issuer", s[NGINX].status === "verified" && s[NGINX].signer.includes("github.com/nginx/docker-nginx") && s[NGINX].issuer === GH && s[NGINX].rule === "localhost:5055/nginx", s[NGINX]);
   const call = verifyCalls().at(-1) ?? "";
-  check("cosign: keyless flags, http registry, host network", call.includes("--certificate-identity-regexp ^https://github.com/nginx/") && call.includes(`--certificate-oidc-issuer ${GH}`)
+  check("cosign: keyless flags, http registry, host network", call.includes("--certificate-identity-regexp ^(?:https://github.com/nginx/.*)$") && call.includes(`--certificate-oidc-issuer ${GH}`)
     && call.includes("--allow-http-registry") && call.includes("--network host") && call.includes("kontama-cosign-cache:/cache") && call.endsWith(s[NGINX].digest), call);
   check("cosign 3: old .sig format asked for", call.includes("--new-bundle-format=false"), call);
   const pv = s[NGINX].provenance ?? {};
   check("provenance verified: repository, workflow, ref, commit, run", pv.status === "verified" && pv.repository === "https://github.com/nginx/docker-nginx" && pv.workflow === ".github/workflows/build.yml"
     && pv.ref === "refs/heads/main" && pv.commit === "0123456789abcdef0123456789abcdef01234567" && pv.runUrl.includes("/actions/runs/123"), pv);
   const att = attestCalls().at(-1) ?? "";
-  check("verify-attestation: SLSA type, bundles, same identity", att.includes("--type slsaprovenance1") && att.includes("--new-bundle-format=true") && att.includes("--certificate-identity-regexp ^https://github.com/nginx/"), att);
+  check("verify-attestation: SLSA type, bundles, same identity", att.includes("--type slsaprovenance1") && att.includes("--new-bundle-format=true") && att.includes("--certificate-identity-regexp ^(?:https://github.com/nginx/.*)$"), att);
 
   // No signature, but a provenance verified with the rule's signer: attested
   fs.writeFileSync(NOSIG, "");
@@ -110,7 +110,7 @@ const GH = "https://token.actions.githubusercontent.com";
   check("dialog: no such option for key rules", await p.locator("#sig-rule-require").count() === 0);
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   // A key rule always requires its signature: a keyless provenance from CI must not stand in for the key
-  await agent(p, "saveSignatureRule", { ...nginxRule, kind: "key", publicKey: GOOD_KEY, provIdentity: "^https://github.com/nginx/", provIssuer: GH });
+  await agent(p, "saveSignatureRule", { ...nginxRule, kind: "key", publicKey: GOOD_KEY, provIdentity: "^https://github.com/nginx/.*", provIssuer: GH });
   await checkNow(p, [ NGINX ]);
   s = await sigs(p);
   check("key rule: provenance verified, but not signed with the key is no attestation", s[NGINX].status === "unsigned" && s[NGINX].provenance?.status === "verified" && s[NGINX].attested === false, s[NGINX]);
@@ -120,8 +120,16 @@ const GH = "https://token.actions.githubusercontent.com";
   await checkNow(p, [ NGINX ]);
   check("signature back: verified again", (await sigs(p))[NGINX].status === "verified");
 
+  // 16.2 The identity has to match the whole certificate identity, not a part of it
+  for (const [ identity, want ] of [ [ "github.com/nginx/", "invalid" ], [ "^https://github.com/nginx/", "invalid" ], [ "https://github.com/nginx/docker-nginx/.*", "verified" ], [ "^https://github.com/nginx/.*", "verified" ] ]) {
+    await agent(p, "saveSignatureRule", { ...nginxRule, identity });
+    await checkNow(p, [ NGINX ]);
+    const got = (await sigs(p))[NGINX];
+    check(`16.2 identity ${identity}: ${want}`, got.status === want && (verifyCalls().at(-1) ?? "").includes(`--certificate-identity-regexp ^(?:${identity.replace(/^\^/, "")})$`), got);
+  }
+
   // ... and one that doesn't
-  await agent(p, "saveSignatureRule", { ...nginxRule, identity: "^https://github.com/someone-else/" });
+  await agent(p, "saveSignatureRule", { ...nginxRule, identity: "^https://github.com/someone-else/.*" });
   await checkNow(p, [ NGINX ]);
   s = await sigs(p);
   check("keyless: other signer is invalid, with cosign's reason", s[NGINX].status === "invalid" && s[NGINX].message.includes("none of the expected identities"), s[NGINX]);
@@ -177,7 +185,7 @@ const GH = "https://token.actions.githubusercontent.com";
   const gh = (await sigs(p))["sha256:gha1"];
   check("fallback tag: signature bundle found and verified", gh?.format === "bundle" && gh.status === "verified" && !gh.provenance, gh);
   // Keyless: cosign 3 prints no signer for a bundle; it's read from the bundle's certificate
-  const acme = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/ghcrapp", kind: "keyless", identity: "^https://github.com/acme/", issuer: GH });
+  const acme = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/ghcrapp", kind: "keyless", identity: "^https://github.com/acme/.*", issuer: GH });
   await checkNow(p, [ "sha256:gha1" ]);
   const gk = (await sigs(p))["sha256:gha1"];
   check("bundle: signer and issuer from its certificate", gk?.status === "verified" && gk.signer === "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1" && gk.issuer === GH, gk);
@@ -185,7 +193,7 @@ const GH = "https://token.actions.githubusercontent.com";
   // Signed with a key, plus a keyless provenance (Arcane): cosign 3's keyless
   // verify passes on the provenance, which must not count as the signature
   fs.appendFileSync(IMAGES, '{"ID":"sha256:kya1","Repository":"localhost:5055/keyapp","Tag":"1","Size":"10MB","CreatedAt":"2026-12-01 09:00:00 +0100 CET"}\n');
-  const kr = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/keyapp", kind: "keyless", identity: "^https://github.com/acme/", issuer: GH });
+  const kr = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/keyapp", kind: "keyless", identity: "^https://github.com/acme/.*", issuer: GH });
   await checkNow(p, [ "sha256:kya1" ]);
   const ky = (await sigs(p))["sha256:kya1"];
   check("key-signed bundle under a keyless rule: not verified", ky?.status === "invalid" && /made with a key/.test(ky.message) && !ky.signer && !ky.issuer, ky);
@@ -204,17 +212,17 @@ const GH = "https://token.actions.githubusercontent.com";
   const badProv = await agent(p, "saveSignatureRule", { pattern: "localhost:5055/keyapp", kind: "key", publicKey: GOOD_KEY, provIdentity: "(", provIssuer: GH });
   check("provenance signer: bad expression refused", !badProv.ok && badProv.msg === "sigRuleBadIdentity", badProv);
   const kid = kk.status.rules.find(x => x.pattern === "localhost:5055/keyapp").id;
-  await agent(p, "saveSignatureRule", { id: kid, pattern: "localhost:5055/keyapp", kind: "key", publicKey: GOOD_KEY, provIdentity: "^https://github.com/acme/", provIssuer: GH });
+  await agent(p, "saveSignatureRule", { id: kid, pattern: "localhost:5055/keyapp", kind: "key", publicKey: GOOD_KEY, provIdentity: "^https://github.com/acme/.*", provIssuer: GH });
   const attestBefore2 = attestCalls().length;
   await checkNow(p, [ "sha256:kya1" ]);
   const kp = (await sigs(p))["sha256:kya1"];
   const att2 = attestCalls().slice(attestBefore2).join("\n");
   check("key rule + provenance signer: signature by key, provenance verified keyless", kp?.status === "verified" && kp.signer === "key" && kp.provenance?.status === "verified" && kp.provenance.repository === "https://github.com/acme/keyapp", kp);
-  check("key rule + provenance signer: verify-attestation keyless, without the key", att2.includes("--certificate-identity-regexp ^https://github.com/acme/") && !att2.includes("--key"), att2);
+  check("key rule + provenance signer: verify-attestation keyless, without the key", att2.includes("--certificate-identity-regexp ^(?:https://github.com/acme/.*)$") && !att2.includes("--key"), att2);
   await p.goto(BASE + "/settings/signatures"); await p.waitForSelector(".sig-rule[data-rule='localhost:5055/keyapp']", { timeout: 10000 });
   check("rule list: provenance signer shown", (await p.innerText(".sig-rule[data-rule='localhost:5055/keyapp']")).includes("provenance: ^https://github.com/acme/"));
   await p.locator(".sig-rule[data-rule='localhost:5055/keyapp'] .sig-rule-edit").click(); await p.waitForSelector("#sig-rule-prov-identity");
-  check("dialog: provenance section open and prefilled", await p.locator(".sig-rule-form__prov").evaluate(d => d.open) && (await p.inputValue("#sig-rule-prov-identity")) === "^https://github.com/acme/" && (await p.inputValue("#sig-rule-prov-issuer")) === GH);
+  check("dialog: provenance section open and prefilled", await p.locator(".sig-rule-form__prov").evaluate(d => d.open) && (await p.inputValue("#sig-rule-prov-identity")) === "^https://github.com/acme/.*" && (await p.inputValue("#sig-rule-prov-issuer")) === GH);
   await p.screenshot({ path: S + "/signatures-dialog-prov.png" });
   await p.keyboard.press("Escape"); await p.waitForTimeout(300);
   await agent(p, "deleteSignatureRule", kid);
@@ -231,7 +239,7 @@ const GH = "https://token.actions.githubusercontent.com";
   check("dialog: short Docker Hub name shown in full", (await p.innerText("#sig-rule-pattern-hint")).includes("docker.io/library/nginx"));
   await p.fill("#sig-rule-pattern", "localhost:5055/nginx");
   check("dialog: GitHub Actions issuer by default", (await p.inputValue("#sig-rule-issuer")) === GH);
-  await p.fill("#sig-rule-identity", "^https://github.com/nginx/"); await p.fill("#sig-rule-note", "nginx CI");
+  await p.fill("#sig-rule-identity", "^https://github.com/nginx/.*"); await p.fill("#sig-rule-note", "nginx CI");
   await p.screenshot({ path: S + "/signatures-dialog.png" });
   await p.click(".modal .btn-primary"); await p.waitForSelector(".sig-rule[data-rule='localhost:5055/nginx']");
   check("dialog: rule added", await p.locator(".sig-rule").count() === 2 && (await p.innerText(".sig-rule[data-rule='localhost:5055/nginx']")).includes("GitHub Actions"));

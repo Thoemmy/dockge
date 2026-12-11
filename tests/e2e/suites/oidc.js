@@ -84,6 +84,9 @@ const head = url => new Promise((resolve, reject) => {
   await a.waitForSelector(".rail__item", { timeout: 15000 });
   check("signed in through the provider", true);
   check("token not left in the address", !a.url().includes("sso_token"), a.url());
+  // 3.4: an SSO session expires like any other (30 days with "Remember me", the default)
+  const ssoClaims = await a.evaluate(() => JSON.parse(atob(localStorage.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))));
+  check("SSO session token expires", ssoClaims.exp - ssoClaims.iat === 30 * 86400 && typeof ssoClaims.sid === "string" && ssoClaims.r === 1, ssoClaims);
   const me = await a.evaluate(() => { const r = document.querySelector("#app")._vnode.component.proxy; return { name: r.username, role: r.userRole, source: r.userSource }; });
   check("as alice, editor, from SSO", me.name === "alice" && me.role === "editor" && me.source === "oidc", me);
   let list = await users();
@@ -170,6 +173,35 @@ const head = url => new Promise((resolve, reject) => {
   const carol = (await users()).find(u => u.email === "carol@example.com");
   check("viewer by default, named by e-mail", carol?.role === "viewer" && carol.username === "carol@example.com", carol);
 
+  // ---- 3.1 Allowed domains: new accounts only for listed e-mail/username domains
+  r = await main("setOidcSettings", { ...good, clientSecret: undefined, allowedDomains: "corp.example, not a domain!" });
+  check("3.1 a list with a non-domain is refused", !r.ok && r.msg === "ssoInvalidDomains", r);
+  r = await main("setOidcSettings", { ...good, clientSecret: undefined, allowedDomains: "@Corp.example; example.org" });
+  check("3.1 domains saved, cleaned up", r.ok && JSON.stringify(r.settings.allowedDomains) === JSON.stringify([ "corp.example", "example.org" ]), r.settings);
+  const ssoAs = async user => {
+    await anon.clearCookies(); await a.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await control({ user, fault: "ok" });
+    await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
+    await a.click("#sso-login");
+    await a.waitForSelector(".rail__item, #sso-error", { timeout: 15000 }).catch(() => {});
+    return { in: await a.locator(".rail__item").count() > 0, error: await a.locator("#sso-error").innerText().catch(() => "") };
+  };
+  let res = await ssoAs({ sub: "u-5005", preferred_username: "dave", email: "dave@other.example", name: "Dave" });
+  let denied = (await main("auditPage", { category: "auth" })).entries?.find(x => x.action === "sso_login_failed");
+  check("3.1 other domain: no account, told why, logged", !res.in && /domain isn't allowed/.test(res.error) && !(await users()).some(u => u.username === "dave")
+    && /allowed domains/.test(String(denied?.detail)), { res, detail: denied?.detail });
+  res = await ssoAs({ sub: "u-6006", preferred_username: "erin", email: "erin@corp.example", name: "Erin" });
+  check("3.1 listed domain: account made", res.in && (await users()).some(u => u.username === "erin"), res);
+  res = await ssoAs({ sub: "u-7007", preferred_username: "frank", email: "frank@corp.example", email_verified: false, name: "Frank" });
+  check("3.1 unverified e-mail doesn't count", !res.in && !(await users()).some(u => u.username === "frank"), res);
+  res = await ssoAs({ sub: "u-8008", preferred_username: "gina@example.org", name: "Gina" });
+  check("3.1 username with a listed domain counts", res.in, res);
+  res = await ssoAs({ sub: "u-4004", preferred_username: "carol", email: "carol@example.com", name: "Carol" });
+  check("3.1 existing account outside the list still signs in", res.in, res);
+  r = await main("setOidcSettings", { ...good, clientSecret: undefined, usernameClaim: "email" });
+  check("3.1 saving without the field keeps the list", r.ok && r.settings.allowedDomains.length === 2, r.settings);
+  await main("setOidcSettings", { ...good, clientSecret: undefined, defaultRole: "viewer", usernameClaim: "email", allowedDomains: "" });
+
   // ---- Audit
   const auth = (await main("auditPage", { category: "auth" })).entries ?? [];
   check("audit: made, signed in, settings", [ "sso_user_created", "sso_login", "sso_login_failed", "sso_settings" ].every(x => auth.some(i => i.action === x)), [ ...new Set(auth.map(i => i.action)) ]);
@@ -182,9 +214,12 @@ const head = url => new Promise((resolve, reject) => {
   await p.click("#sso-test");
   await p.waitForSelector("#sso-test-result", { timeout: 10000 });
   check("test from the card", /The provider answers: sign-in at localhost:5070/.test(await p.innerText("#sso-test-result")));
+  check("3.1 warning while anyone gets an account", (await p.innerText("#sso-open-warning").catch(() => "")).includes("Anyone who can sign in at the provider gets an account with the role Viewer"));
+  await p.fill("#sso-allowed-domains", "corp.example");
   await p.selectOption("#sso-default-role", "editor");
   await p.click("#sso-save");
   await p.waitForTimeout(800);
+  check("3.1 domains saved from the card, warning gone", JSON.stringify((await main("getOidcSettings")).settings.allowedDomains) === '["corp.example"]' && await p.locator("#sso-open-warning").count() === 0);
   check("saved from the card, secret kept", (await main("getOidcSettings")).settings.defaultRole === "editor" && (await main("getOidcSettings")).settings.hasSecret);
   check("no 2FA on the security page", !/Two Factor|2FA/i.test(await p.innerText(".settings__content")));
   await p.locator("#sso-form").screenshot({ path: S + "/oidc-settings.png" });
@@ -194,6 +229,7 @@ const head = url => new Promise((resolve, reject) => {
   const de = await p.innerText(".settings__content");
   check("German", /Single Sign-on \(OIDC\)/.test(de) && /Rolle neuer Konten/.test(de) && /Client-Secret/.test(de), de.slice(0, 300));
   await p.evaluate(() => localStorage.setItem("locale", "en"));
+  await main("setOidcSettings", { ...good, clientSecret: undefined, allowedDomains: "" });
 
   // ---- Users page shows the source
   await p.goto(BASE + "/settings/users");

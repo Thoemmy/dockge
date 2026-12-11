@@ -961,17 +961,17 @@ export default {
         /**
          * Write Git's files into the stack folder; with deploy, `compose up` afterwards
          * @param {boolean} deploy Deploy after syncing
+         * @param {boolean} force Deploy even when enforcement blocks images
          */
-        syncFromGit(deploy) {
+        syncFromGit(deploy, force) {
             this.processing = true;
             if (deploy) {
                 this.bindTerminal();
                 this.revealOutput();
             }
-            this.$root.emitAgent(this.endpoint, "gitSyncStack", this.stack.name, deploy, (res) => {
-                this.processing = false;
-                this.$root.toastRes(res);
+            this.$root.emitAgent(this.endpoint, "gitSyncStack", this.stack.name, deploy, { force: force === true }, (res) => {
                 this.loadStack();
+                this.gated(res, "deploy", () => this.syncFromGit(deploy, true));
             });
         },
 

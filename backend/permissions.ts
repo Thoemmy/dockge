@@ -26,11 +26,11 @@ const LEVEL: Record<Role, number> = {
 };
 
 /** Events anyone may send, also before signing in */
-export const PUBLIC_EVENTS = new Set([ "setup", "login", "loginByToken", "oidcInfo" ]);
+export const PUBLIC_EVENTS = new Set([ "setup", "login", "loginByToken", "logout", "oidcInfo" ]);
 
 const VIEWER_EVENTS = [
     // Own account
-    "changePassword", "disconnectOtherSocketClients", "composerize",
+    "changePassword", "disconnectOtherSocketClients", "renewToken", "composerize",
     // Templates
     "templateList", "templateDetail", "templateBuild", "templateCatalogs",
     // Dashboard and details
@@ -87,6 +87,9 @@ const ADMIN_EVENTS = [
     "saveJob", "deleteJob", "setJobEnabled", "runJob",
     // The host's own shell
     "mainTerminal",
+    // Not an event: any action sent with { force: true }, i.e. "Deploy
+    // anyway" past enforcement
+    "deployAnyway",
 ];
 
 const REQUIRED = new Map<string, Role>([

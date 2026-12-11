@@ -5,6 +5,8 @@ import { AgentSocket } from "../../common/agent-socket";
 import { GitSync } from "../git-sync";
 import { Stack } from "../stack";
 import { recordUserActivity } from "../activity";
+import { enforceStack } from "../enforcement";
+import { optionsAndCallback } from "./docker-socket-handler";
 
 /**
  * Stacks loaded from Git, per host (each agent keeps its own repositories).
@@ -198,11 +200,13 @@ export class GitSocketHandler extends AgentSocketHandler {
         });
 
         // Write Git's files into the stack folder; with deploy, `compose up` afterwards
-        agentSocket.on("gitSyncStack", async (name : unknown, deploy : unknown, callback) => {
+        agentSocket.on("gitSyncStack", async (name : unknown, deploy : unknown, ...rest : unknown[]) => {
+            // (name, callback), (name, deploy, callback) or (name, deploy, { force }, callback)
             if (typeof deploy === "function") {
-                callback = deploy;
+                rest = [ deploy ];
                 deploy = false;
             }
+            const { options, callback } = optionsAndCallback(rest);
             try {
                 checkLogin(socket);
                 const stack = stackName(name);
@@ -210,6 +214,8 @@ export class GitSocketHandler extends AgentSocketHandler {
                 await recordUserActivity(socket, stack, "git_sync", undefined, commit.slice(0, 7));
                 if (deploy === true) {
                     const s = await Stack.getStack(server, stack);
+                    await enforceStack(server, s, "git_deploy", { socket,
+                        force: options.force === true });
                     await s.deploy(socket);
                     await recordUserActivity(socket, stack, "deploy");
                     s.joinCombinedTerminal(socket);
