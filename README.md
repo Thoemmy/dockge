@@ -166,11 +166,11 @@ Every release image is signed with cosign (keyless, from GitHub Actions) and car
 
 ```bash
 cosign verify ghcr.io/thoemmy/kontama:1 \
-  --certificate-identity-regexp '^https://github.com/Thoemmy/kontama/' \
+  --certificate-identity-regexp '^https://github.com/Thoemmy/kontama/.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-In Kontama, a trust rule for `ghcr.io/thoemmy/*` with the same identity and issuer shows it as verified.
+In Kontama, a trust rule for `ghcr.io/thoemmy/*` with the same identity and issuer shows it as verified. Kontama's identity patterns must match the whole identity, so keep the `.*` at the end.
 
 ## Coming from Dockge
 
