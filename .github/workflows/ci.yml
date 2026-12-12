@@ -105,3 +105,5 @@ jobs:
             tests/e2e/.work/*.png
           retention-days: 7
           if-no-files-found: ignore
+          # The work folder is .work, and hidden files are left out by default
+          include-hidden-files: true
