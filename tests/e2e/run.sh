@@ -133,7 +133,11 @@ for t in $SUITES; do
     if [ "$fl" -gt 0 ] || [ "$ok" -eq 0 ]; then
         failed="$failed $t"
         echo "✗ $t: $ok passed, $fl failed ($took)"
-        echo "$out" | grep -E "^FAIL|Error" | head -5 | sed 's/^/    /'
+        # The failed checks and the end of the output, so the CI log shows
+        # what went wrong without downloading the artifact
+        echo "$out" | grep -E "^FAIL" | head -5 | sed 's/^/    /'
+        echo "    --- last lines of $t.log ---"
+        echo "$out" | tail -n 25 | sed 's/^/    /'
     else
         echo "✓ $t: $ok passed ($took)"
     fi
