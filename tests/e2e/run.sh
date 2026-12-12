@@ -3,6 +3,7 @@
 #
 #   tests/e2e/run.sh              all suites (about 25 minutes)
 #   tests/e2e/run.sh settings git only these
+#   tests/e2e/run.sh --group 2    one of the four groups (CI runs them side by side)
 #
 # Each run starts from a fresh work folder (tests/e2e/.work): fixture stacks,
 # a new database with the test admin, fake images, volumes and networks, a
@@ -20,8 +21,24 @@ export DOCKER_CONFIG="$W/docker-config"
 export KONTAMA_KEV_URL="http://localhost:5055/kev.json"
 export KONTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures enforcement activity logs jobs backups hints health users tlsca oidc review"
-SUITES="${*:-$ALL}"
+# Four groups of about the same length, in the order of a full run. A new
+# suite goes into one of them.
+GROUP1="auto git area details editor mobile5 stack palette dash interact theme logs8 images"
+GROUP2="volumes update picker files bugs networks transfer fixes16 gitint templates"
+GROUP3="arcane rowactions voldetail history settings registries scans security sbom imagedetail updates"
+GROUP4="signatures enforcement activity logs jobs backups hints health users tlsca oidc review"
+ALL="$GROUP1 $GROUP2 $GROUP3 $GROUP4"
+if [ "${1:-}" = "--group" ]; then
+    case "${2:-}" in
+        1) SUITES="$GROUP1" ;;
+        2) SUITES="$GROUP2" ;;
+        3) SUITES="$GROUP3" ;;
+        4) SUITES="$GROUP4" ;;
+        *) echo "Groups: 1 to 4"; exit 2 ;;
+    esac
+else
+    SUITES="${*:-$ALL}"
+fi
 
 for s in $SUITES; do
     [ -f "$E2E/suites/$s.js" ] || { echo "No suite named $s. Suites: $ALL"; exit 2; }
