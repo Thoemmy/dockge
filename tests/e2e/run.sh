@@ -102,18 +102,20 @@ for t in $SUITES; do
     [ "$t" = updates ] && cp images.seed images.jsonl
     [ "$t" = enforcement ] && cp images.seed images.jsonl
     [ "$t" = jobs ] && cp images.seed images.jsonl
+    started=$SECONDS
     out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "$E2E/suites/$t.js" 2>&1)
     code=$?
+    took="$((SECONDS - started)) s"
     echo "$out" > "$W/$t.log"
     ok=$(echo "$out" | grep -cE "^(ok|PASS)")
     fl=$(echo "$out" | grep -c "^FAIL")
     [ "$code" -ne 0 ] && fl=$((fl + 1))
     if [ "$fl" -gt 0 ] || [ "$ok" -eq 0 ]; then
         failed="$failed $t"
-        echo "✗ $t: $ok passed, $fl failed"
+        echo "✗ $t: $ok passed, $fl failed ($took)"
         echo "$out" | grep -E "^FAIL|Error" | head -5 | sed 's/^/    /'
     else
-        echo "✓ $t: $ok passed"
+        echo "✓ $t: $ok passed ($took)"
     fi
 done
 
@@ -126,7 +128,7 @@ fi
 
 echo
 if [ -n "$failed" ]; then
-    echo "Failed:$failed (logs and screenshots in $W)"
+    echo "Failed:$failed after $((SECONDS / 60)) min (logs and screenshots in $W)"
     exit 1
 fi
-echo "All passed (screenshots in $W)"
+echo "All passed in $((SECONDS / 60)) min (screenshots in $W)"
