@@ -57,7 +57,9 @@ const sh = (c) => execSync(c, { cwd: S, encoding: "utf8" });
   check("button counts 2", (await p.textContent(".modal-footer")).includes("Import 2 stacks"));
   await p.screenshot({ path: S + "/git-import.png" });
   await p.click(".modal-footer >> text=Import 2 stacks");
-  await p.waitForSelector(".git-stack", { timeout: 15000 }); await p.waitForTimeout(11000); // stack list refresh carries the state
+  await p.waitForSelector(".git-stack", { timeout: 15000 });
+  // The stack list refresh carries the state: wait for it, not a fixed time
+  await p.waitForFunction(() => { const s = [ ...document.querySelectorAll(".git-stack") ]; return s.length === 2 && s.every(e => e.innerText.includes("synced")); }, null, { timeout: 15000 }).catch(() => {});
   const stacks = await p.$$eval(".git-stack", x => x.map(e => e.innerText.replace(/\s+/g, " ")));
   check("stacks listed synced", stacks.length === 2 && stacks.every(s => s.includes("synced")), stacks);
   check("files written, .env not", fs.existsSync(S + "/dk-stacks/web/config/nginx.conf") && !fs.existsSync(S + "/dk-stacks/web/.env"));
