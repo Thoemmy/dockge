@@ -142,3 +142,18 @@ jobs:
           subject-name: ghcr.io/thoemmy/kontama
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+      # Check right away what users check: the signature, made by this
+      # workflow on this ref, and the build provenance
+      - name: Verify the signature and the provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/thoemmy/kontama
+          DIGEST: ${{ steps.build.outputs.digest }}
+          WORKFLOW: docker-release.yml
+        run: |
+          cosign verify "$IMAGE@$DIGEST" \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/$WORKFLOW@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/$WORKFLOW"

@@ -67,12 +67,14 @@ const PW = "Sh0tsPassw0rd!x";
 
   // The image with a critical CVE on the KEV list in the fake scan data
   execFileSync("sh", [ "-c", "cd gitsrv/work && sed -i 's#image: nginx:1.27#image: localhost:5055/nginx:alpine#' apps/web/compose.yaml && git commit -qam 'KEV image' && git push -q ../repos/homelab.git main 2>/dev/null" ], { cwd: W });
-  // gitreset.sh may have just started the test Git server
+  // gitreset.sh may have just started the test Git server: try again on any
+  // error for up to 10 s (refused or reset while it starts)
   for (let i = 0; i < 40; i++) {
     r = await agent("gitAddRepo", { url: "http://localhost:5050/homelab.git" });
-    if (r.ok || !/ECONNREFUSED/.test(r.msg ?? "")) break;
+    if (r.ok) break;
     await p.waitForTimeout(250);
   }
+  check("8.1 repository added", r.ok, r);
   const repoList = await agent("gitRepoList");
   const repoId = repoList.repos?.[0]?.id;
   r = await agent("gitImportStacks", repoId, [ { path: "apps/web", name: "gweb" } ]);

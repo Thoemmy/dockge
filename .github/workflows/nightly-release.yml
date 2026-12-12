@@ -1,13 +1,18 @@
 name: Docker Image - Nightly
 
 # Every merge to master pushes ghcr.io/thoemmy/kontama:nightly (amd64 and
-# arm64 only, to keep it quick). Can also be started by hand.
+# arm64 only, to keep it quick). Can also be started by hand. Changes to the
+# workflows build it too, so an update of an action in the release steps
+# shows here before the next release.
 on:
   push:
     branches: [master]
     paths-ignore:
       - "*.md"
-      - ".github/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/DISCUSSION_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/config/**"
   workflow_dispatch:
 
 permissions: {}
@@ -100,3 +105,18 @@ jobs:
           subject-name: ${{ steps.image.outputs.name }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+      # Check right away what users check: the signature, made by this
+      # workflow on this ref, and the build provenance
+      - name: Verify the signature and the provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          WORKFLOW: nightly-release.yml
+        run: |
+          cosign verify "$IMAGE@$DIGEST" \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/$WORKFLOW@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/$WORKFLOW"

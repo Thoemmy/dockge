@@ -1,11 +1,17 @@
 # Actions in .github/workflows are pinned to commit SHAs (the version is in
-# the comment). Dependabot proposes new SHAs once a week, grouped in one PR.
+# the comment). Dependabot proposes new SHAs once a week, grouped in one PR;
+# major versions come as PRs of their own. Pull requests that change the
+# release or nightly workflow run .github/workflows/release-check.yml.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    # Only versions out for a week: a hijacked release is usually found
+    # and pulled within days
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
