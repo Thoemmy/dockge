@@ -184,7 +184,9 @@ const head = url => new Promise((resolve, reject) => {
     await a.goto(BASE + "/"); await a.waitForSelector("#sso-login", { timeout: 10000 });
     await a.click("#sso-login");
     await a.waitForSelector(".rail__item, #sso-error", { timeout: 15000 }).catch(() => {});
-    return { in: await a.locator(".rail__item").count() > 0, error: await a.locator("#sso-error").innerText().catch(() => "") };
+    // Read the error only if there is one: innerText would wait 30 s for it
+    const error = await a.locator("#sso-error").count() ? await a.locator("#sso-error").innerText() : "";
+    return { in: await a.locator(".rail__item").count() > 0, error };
   };
   let res = await ssoAs({ sub: "u-5005", preferred_username: "dave", email: "dave@other.example", name: "Dave" });
   let denied = (await main("auditPage", { category: "auth" })).entries?.find(x => x.action === "sso_login_failed");
