@@ -9,14 +9,27 @@ const check = (n, ok, x) => { console.log((ok ? "ok   " : "FAIL ") + n + (ok ? "
 const W = process.env.E2E_WORK;
 const BASE = "http://localhost:5001";
 const PW = "Sh0tsPassw0rd!x";
+// Logins are limited to 20 a minute for the whole server, and the suites
+// before this one log in a lot: wait and try again when the limit is hit
+const LIMITED = "Too frequently, try again later.";
+const uiLogin = async (page, user, pw) => {
+  const until = Date.now() + 90000;
+  for (;;) {
+    await page.fill("#floatingInput", user); await page.fill("#floatingPassword", pw); await page.click("button[type=submit]");
+    try { return await page.waitForSelector(".rail__item", { timeout: 5000 }); } catch (err) {
+      if (Date.now() > until) throw err;
+      await page.waitForTimeout(3000);
+      if (await page.locator(".rail__item").count()) return;
+    }
+  }
+};
 
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   const p = await ctx.newPage();
   await p.goto(BASE + "/");
-  await p.fill("#floatingInput", "admin"); await p.fill("#floatingPassword", PW); await p.click("button[type=submit]");
-  await p.waitForSelector(".rail__item", { timeout: 15000 });
+  await uiLogin(p, "admin", PW);
   const main = (...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.getSocket().emit(...a, r)), args);
   const agent = (...args) => p.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
 
@@ -101,7 +114,15 @@ const PW = "Sh0tsPassw0rd!x";
   const { io } = require("socket.io-client");
   const jwt = require("jsonwebtoken");
   const sock = () => new Promise(res => { const c = io(BASE, { transports: [ "websocket" ], reconnection: false }); c.on("connect", () => res(c)); });
-  const ask = (c, ...a) => new Promise(res => c.emit(...a, res));
+  const emit = (c, ...a) => new Promise(res => c.emit(...a, res));
+  const ask = async (c, ...a) => {
+    const until = Date.now() + 90000;
+    for (;;) {
+      const res = await emit(c, ...a);
+      if (a[0] !== "login" || res?.msg !== LIMITED || Date.now() > until) return res;
+      await new Promise(w => setTimeout(w, 3000));
+    }
+  };
   const claims = t => JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString());
   const s1 = await sock();
   r = await ask(s1, "login", { username: "admin", password: PW, remember: false });
@@ -179,8 +200,7 @@ const PW = "Sh0tsPassw0rd!x";
   const ectx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
   const e = await ectx.newPage();
   await e.goto(BASE + "/");
-  await e.fill("#floatingInput", "eddi"); await e.fill("#floatingPassword", PW + "e"); await e.click("button[type=submit]");
-  await e.waitForSelector(".rail__item", { timeout: 15000 });
+  await uiLogin(e, "eddi", PW + "e");
   const eagent = (...args) => e.evaluate(a => new Promise(r => document.querySelector("#app")._vnode.component.proxy.emitAgent("", ...a, r)), args);
   before = ups();
   r = await eagent("restartStack", "gweb");
