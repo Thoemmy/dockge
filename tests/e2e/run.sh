@@ -46,7 +46,8 @@ done
 for cmd in node python3 git; do
     command -v "$cmd" > /dev/null || { echo "$cmd is needed"; exit 2; }
 done
-if ! (cd "$E2E_REPO" && node -e 'process.exit(require("fs").existsSync(require("playwright").chromium.executablePath()) ? 0 : 1)') 2> /dev/null; then
+# Start the browser once: the full Chromium or only its headless shell will do
+if ! (cd "$E2E_REPO" && node -e 'require("playwright").chromium.launch().then(b => b.close()).then(() => process.exit(0), () => process.exit(1))') 2> /dev/null; then
     echo "The Playwright browser is missing. Install it once with: npx playwright install chromium"
     exit 2
 fi
