@@ -51,7 +51,8 @@ const lines = f => read(f).trim().split("\n").filter(Boolean);
   const id = (ca.find(l => l.startsWith("create ")) ?? "").split(" ")[1];
   check("create, cp, start, rm of one container", !!id && [ "create", "cp", "start", "rm" ].every(step => ca.some(l => l.startsWith(`${step} ${id}`))) && !ca.some(l => l.includes("without CA")), ca);
   check("no --rm on create (removed afterwards)", !ca.find(l => l.startsWith("create "))?.includes("--rm"), ca[0]);
-  check("nothing left behind", fs.readdirSync(path.join(S, "created")).length === 0, fs.readdirSync(path.join(S, "created")));
+  // Only this scan's container: a background scan may still be running
+  check("nothing left behind", !!id && !fs.readdirSync(path.join(S, "created")).some(f => f.startsWith(id)), fs.readdirSync(path.join(S, "created")));
   const bundle = read("dk-data/tool-ca-bundle.pem");
   const testCa = read("extra-ca.pem").trim();
   const count = (bundle.match(/BEGIN CERTIFICATE/g) ?? []).length;

@@ -210,9 +210,14 @@ const PW = "Sh0tsPassw0rd!x";
   const uiToken = await p.evaluate(() => localStorage.token);
   await p.goto(BASE + "/settings/account");
   await p.click("#logout-btn");
-  await p.waitForSelector("#floatingInput", { timeout: 10000 });
+  // Logging out reloads the page, sometimes more than once: ask until it settles
+  let leftToken = "?";
+  for (let i = 0; i < 40 && leftToken !== null; i++) {
+    await p.waitForTimeout(250);
+    leftToken = await p.evaluate(() => document.querySelector("#floatingInput") ? (localStorage.token ?? null) : "?").catch(() => "?");
+  }
   r = await tryToken(uiToken);
-  check("19.1 UI logout: back at sign-in, token no longer works", !r.ok && !(await p.evaluate(() => localStorage.token)), r);
+  check("19.1 UI logout: back at sign-in, token no longer works", !r.ok && leftToken === null, [ r, leftToken ]);
   check("3.4 SSO link carries remember", (await p.locator("#sso-login").count()) === 0 || (await p.getAttribute("#sso-login", "href")).includes("remember="));
 
   console.log(`review: fails=${fails}`); await b.close(); process.exit(fails ? 1 : 0);

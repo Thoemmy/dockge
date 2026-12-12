@@ -3,6 +3,7 @@
 #
 #   tests/e2e/run.sh              all suites (about 25 minutes)
 #   tests/e2e/run.sh settings git only these
+#   tests/e2e/run.sh --group 2    one of the four groups (CI runs them side by side)
 #
 # Each run starts from a fresh work folder (tests/e2e/.work): fixture stacks,
 # a new database with the test admin, fake images, volumes and networks, a
@@ -20,8 +21,24 @@ export DOCKER_CONFIG="$W/docker-config"
 export KONTAMA_KEV_URL="http://localhost:5055/kev.json"
 export KONTAMA_EPSS_URL="http://localhost:5055/epss"
 
-ALL="auto git area details editor mobile5 stack palette dash interact theme logs8 images volumes update picker files bugs networks transfer fixes16 gitint templates arcane rowactions voldetail history settings registries scans security sbom imagedetail updates signatures enforcement activity logs jobs backups hints health users tlsca oidc review"
-SUITES="${*:-$ALL}"
+# Four groups of about the same length, in the order of a full run. A new
+# suite goes into one of them.
+GROUP1="auto git area details editor mobile5 stack palette dash interact theme logs8 images"
+GROUP2="volumes update picker files bugs networks transfer fixes16 gitint templates"
+GROUP3="arcane rowactions voldetail history settings registries scans security sbom imagedetail updates"
+GROUP4="signatures enforcement activity logs jobs backups hints health users tlsca oidc review"
+ALL="$GROUP1 $GROUP2 $GROUP3 $GROUP4"
+if [ "${1:-}" = "--group" ]; then
+    case "${2:-}" in
+        1) SUITES="$GROUP1" ;;
+        2) SUITES="$GROUP2" ;;
+        3) SUITES="$GROUP3" ;;
+        4) SUITES="$GROUP4" ;;
+        *) echo "Groups: 1 to 4"; exit 2 ;;
+    esac
+else
+    SUITES="${*:-$ALL}"
+fi
 
 for s in $SUITES; do
     [ -f "$E2E/suites/$s.js" ] || { echo "No suite named $s. Suites: $ALL"; exit 2; }
@@ -102,24 +119,33 @@ for t in $SUITES; do
     [ "$t" = updates ] && cp images.seed images.jsonl
     [ "$t" = enforcement ] && cp images.seed images.jsonl
     [ "$t" = jobs ] && cp images.seed images.jsonl
+    started=$SECONDS
     out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "$E2E/suites/$t.js" 2>&1)
     code=$?
+    took="$((SECONDS - started)) s"
     echo "$out" > "$W/$t.log"
     ok=$(echo "$out" | grep -cE "^(ok|PASS)")
     fl=$(echo "$out" | grep -c "^FAIL")
     [ "$code" -ne 0 ] && fl=$((fl + 1))
     if [ "$fl" -gt 0 ] || [ "$ok" -eq 0 ]; then
         failed="$failed $t"
-        echo "✗ $t: $ok passed, $fl failed"
+        echo "✗ $t: $ok passed, $fl failed ($took)"
         echo "$out" | grep -E "^FAIL|Error" | head -5 | sed 's/^/    /'
     else
-        echo "✓ $t: $ok passed"
+        echo "✓ $t: $ok passed ($took)"
     fi
 done
 
+# Every socket event needs a role in backend/permissions.ts; the server
+# warns once about events without one
+if grep -aq "Events without a role" "$W/server.log"; then
+    failed="$failed permissions"
+    echo "✗ permissions: $(grep -a -o "Events without a role.*" "$W/server.log" | head -1)"
+fi
+
 echo
 if [ -n "$failed" ]; then
-    echo "Failed:$failed (logs and screenshots in $W)"
+    echo "Failed:$failed after $((SECONDS / 60)) min (logs and screenshots in $W)"
     exit 1
 fi
-echo "All passed (screenshots in $W)"
+echo "All passed in $((SECONDS / 60)) min (screenshots in $W)"
