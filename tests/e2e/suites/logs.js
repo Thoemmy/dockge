@@ -78,7 +78,7 @@ const SECRET = "Sup3rSecret!x9";
   await failedRow.click();
   await p.waitForSelector(".audit-detail", { timeout: 3000 }).catch(() => {});
   const detail = await p.locator(".audit-detail").innerText().catch(() => "");
-  check("row opens: address and browser", /AuditTestBrowser/.test(detail) && /address/i.test(detail) && /127\.0\.0\.1/.test(detail), detail.slice(0, 300));
+  check("row opens: address and browser", /AuditTestBrowser/.test(detail) && /address/i.test(detail) && /127\.0\.0\.1|::1/.test(detail), detail.slice(0, 300));
   await p.waitForTimeout(600); await p.screenshot({ path: path.join(S, "logs-audit.png") });
 
   await p.click("#audit-kind-auth");
