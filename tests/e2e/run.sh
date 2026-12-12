@@ -120,7 +120,9 @@ for t in $SUITES; do
     [ "$t" = enforcement ] && cp images.seed images.jsonl
     [ "$t" = jobs ] && cp images.seed images.jsonl
     started=$SECONDS
-    out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "$E2E/suites/$t.js" 2>&1)
+    timing=()
+    [ "${E2E_TIMING:-}" = 1 ] && timing=(--require "$W/timing.js")
+    out=$(NODE_PATH="$E2E_REPO/node_modules" timeout 300 node "${timing[@]}" "$E2E/suites/$t.js" 2>&1)
     code=$?
     took="$((SECONDS - started)) s"
     echo "$out" > "$W/$t.log"
