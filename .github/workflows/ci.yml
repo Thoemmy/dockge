@@ -12,6 +12,11 @@ on:
 
 permissions: {}
 
+# A new push to a pull request cancels its runs that are still going
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     name: ${{ matrix.os }}
@@ -79,8 +84,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-fund --no-audit
 
+      # The suites run headless, so the headless shell is enough
       - name: Install the Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Build
         run: npm run build:frontend

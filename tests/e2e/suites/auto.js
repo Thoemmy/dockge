@@ -100,7 +100,8 @@ const LS = '[{"Name":"web","Status":"running(1)","ConfigFiles":"/x/web/compose.y
   const act = await p.textContent(".activity, body");
   check("activity: auto-deployed", act.includes("auto-deployed from Git") && act.includes("auto-deploy waiting") && act.includes("auto-deploy turned on"));
   await sock("gitSetAutoDeploy", "web", { autoDeploy: true, backupFirst: false });
-  await p.goto("http://localhost:5001/git"); await p.waitForSelector(".git-stack"); await p.waitForTimeout(11000);
+  await p.goto("http://localhost:5001/git"); await p.waitForSelector(".git-stack");
+  await p.waitForFunction(() => document.querySelector(".git-stack")?.textContent.includes("auto-deploy"), null, { timeout: 15000 }).catch(() => {});
   check("git page: auto chip", (await p.textContent(".git-stack")).includes("auto-deploy"), await p.textContent(".git-stack"));
 
   check("no page errors", errors.length === 0, errors);

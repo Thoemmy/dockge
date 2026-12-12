@@ -86,7 +86,8 @@ const STACK = S + "/dk-stacks/my2fa";
   await p.waitForURL(/\/compose$/, { timeout: 20000 }); await p.waitForTimeout(1500);
   const ed2 = await p.innerText(".stack-editor");
   check("container compose with chosen port", ed2.includes("3300:3000/tcp") && ed2.includes("./workdir:/opt/adguardhome/work"), ed2.slice(0, 500));
-  await p.click("button:has-text('Discard')").catch(() => {});
+  // Only if there is one: a click on a missing button waits 30 s
+  if (await p.locator("button:has-text('Discard')").count()) await p.click("button:has-text('Discard')");
 
   // catalog URL: a bad one is refused, the list keeps only the default
   await p.goto("http://localhost:5001/templates"); await p.waitForSelector(".template-card", { timeout: 30000 });

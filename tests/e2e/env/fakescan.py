@@ -21,7 +21,7 @@ import time
 target = sys.argv[-1]
 with open(os.path.join(os.environ["E2E_WORK"], "scan-calls.log"), "a") as log:
     log.write(" ".join(sys.argv[1:]) + "\n")
-time.sleep(float(os.environ.get("FAKE_SCAN_SECONDS", "1.5")))
+time.sleep(float(os.environ.get("FAKE_SCAN_SECONDS", "0.4")))
 
 # A database mirror behind a proxy with its own certificate: Trivy's error
 if "--db-repository" in sys.argv and "untrusted-mirror" in sys.argv[sys.argv.index("--db-repository") + 1]:
